@@ -3,7 +3,7 @@ import { decodeBudgetDocument, type BudgetDocument } from '../domain/budgetDocum
 
 /** The baseline household, read afresh each time so a test can change it. */
 export function baselineDocument(): BudgetDocument {
-  const document = decodeBudgetDocument(JSON.parse(readFileSync(new URL('../../docs/fixtures/plan-transfers-baseline.json', import.meta.url), 'utf8')))
+  const document = decodeBudgetDocument(JSON.parse(readFileSync('docs/fixtures/plan-transfers-baseline.json', 'utf8')))
   if (!document) throw new Error('Invalid baseline household fixture')
   return document
 }

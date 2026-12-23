@@ -1,0 +1,75 @@
+import type { AccountData, BankMove, PotLink } from '../domain/accountData'
+import { readMoveAnswer } from '../domain/bankMoveAnswers'
+import { isoTime } from '../domain/bankMoveNames'
+import type { BudgetDocument } from '../domain/budgetDocument'
+import type { AccountConnection, AccountRows, SourceAccountRow, SourcePotRow } from './accountsApi'
+
+/** The server's rows, as the money rules read them. */
+
+type Budget = Pick<BudgetDocument, 'budget'>
+type Source = { potId: string; row: SourceAccountRow | SourcePotRow; account?: SourceAccountRow }
+
+/** Every source that's linked, with the North pot it's for. An account is linked to its main pot, so to none while it has no main pot. */
+function linkedSources(rows: AccountRows, document: Budget): Source[] {
+  const sources: Source[] = [
+    ...rows.accounts.flatMap(row => {
+      const main = row.northAccountId && document.budget.pots.find(pot => pot.main && pot.accountId === row.northAccountId)
+      return main ? [{ potId: main.id, row, account: row }] : []
+    }),
+    ...rows.pots.flatMap(row => row.northPotId ? [{ potId: row.northPotId, row, account: rows.accounts.find(account => account.id === row.accountId) }] : []),
+  ]
+  // A pot has one balance. One made the main balance after it was linked follows its account.
+  return sources.filter((source, index) => sources.findIndex(other => other.potId === source.potId) === index)
+}
+
+/**
+ * The linked pots, their readings and their moves. The database's times come in its own form, and records are compared
+ * by their times as text, so each is put in the form North's own records use.
+ */
+export function accountDataFor(rows: AccountRows, document: Budget): AccountData {
+  const links = linkedSources(rows, document).flatMap(({ potId, row }): PotLink[] => row.countsFrom ? [{
+    potId, provider: row.provider, sourceId: row.id, countsFrom: isoTime(row.countsFrom), movedBeforePence: row.movedBeforePence ?? 0,
+    heldAtStartPence: 'heldAtStartPence' in row ? row.heldAtStartPence ?? 0 : 0, unexplainedPence: 'unexplainedPence' in row ? row.unexplainedPence : 0,
+  }] : [])
+  const linked = new Set(links.map(link => link.sourceId))
+  return {
+    links,
+    // North counts in pounds only.
+    readings: rows.readings.filter(row => linked.has(row.sourceId) && row.currency === 'GBP')
+      .map(({ sourceId, pence, trueAt, confirmedAt }) => ({ sourceId, pence, trueAt: isoTime(trueAt), confirmedAt: isoTime(confirmedAt) })),
+    moves: rows.moves.filter(row => linked.has(row.potId)).map(({ accountId, providerId, potId, pence, at, label, pairId, fromOtherAccount, sentBy, afterPaymentIn, paymentInBy, accepted }): BankMove => ({
+      sourceAccountId: accountId, providerId, sourcePotId: potId, pence, at: isoTime(at), label, fromOtherAccount, afterPaymentIn,
+      ...pairId ? { pairId } : {}, ...sentBy ? { sentBy } : {}, ...paymentInBy ? { paymentInBy } : {},
+      // Agreed is agreed, even when what it was can't be read.
+      ...accepted === undefined ? {} : { accepted: readMoveAnswer(accepted) ?? true },
+    })),
+  }
+}
+
+/** The connection that reads a source. The other adult's linked pot can come without its account, and there is one connection for each provider, so it's theirs. */
+const connectionOf = (rows: AccountRows, { row, account }: Source): AccountConnection | undefined => account
+  ? rows.connections.find(connection => connection.id === account.connectionId)
+  : rows.connections.find(connection => connection.state !== 'ended' && connection.provider === row.provider && connection.adultId === row.ownerAdultId)
+
+/** When the bank behind a linked pot was last read in full, or, with no pot, the oldest of them all. Nothing if one never was. */
+export function lastGoodFor(rows: AccountRows, document: Budget, potId?: string): string | undefined {
+  const times = linkedSources(rows, document).filter(source => potId === undefined || source.potId === potId).map(source => connectionOf(rows, source)?.lastGoodUpdateAt)
+  return times.length && times.every(time => time !== undefined) ? times.map(isoTime).sort()[0] : undefined
+}
+
+/** The connections the server refreshes when this adult asks: their own, and any that feeds a joint account. */
+export function refreshable(rows: AccountRows, membershipId: string): AccountConnection[] {
+  if (rows.stopped) return []
+  return rows.connections.filter(row => row.state !== 'ended' && (row.membershipId === membershipId || rows.accounts.some(account => account.joint && account.connectionId === row.id)))
+}
+
+/** The IDs of the connections that feed a linked pot. */
+export const feeding = (rows: AccountRows, document: Budget): Set<string> => new Set(linkedSources(rows, document).flatMap(source => connectionOf(rows, source)?.id ?? []))
+
+/** Only what's linked, for keeping on the device. What an adult hasn't linked isn't needed to show the budget. */
+export function linkedOnly(rows: AccountRows): AccountRows {
+  const pots = rows.pots.filter(row => row.northPotId)
+  const accounts = rows.accounts.filter(row => row.northAccountId || pots.some(pot => pot.accountId === row.id))
+  const linked = new Set([...pots, ...accounts.filter(row => row.northAccountId)].map(row => row.id))
+  return { ...rows, accounts, pots, readings: rows.readings.filter(row => linked.has(row.sourceId)), moves: rows.moves.filter(row => linked.has(row.potId)) }
+}
