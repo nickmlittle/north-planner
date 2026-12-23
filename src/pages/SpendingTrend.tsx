@@ -1,5 +1,5 @@
 import { useMemo, useState, type Dispatch, type SetStateAction } from 'react'
-import { ChevronRight, FileText } from 'lucide-react'
+import { FileText } from 'lucide-react'
 import { contentIcon, PageLayout, TrendChart, trendEndTexts, useMobilePresentation } from '../components/ui'
 import { useToast } from '../components/ui/useToast'
 import { destinationNames } from '../domain/accountNames'
@@ -13,11 +13,11 @@ import { holdsMore, homeSections } from '../domain/homeSections'
 import { householdState } from '../domain/householdState'
 import { potDetail } from '../domain/potDetail'
 import { recordMonths } from '../domain/spendingRecord'
-import { monthToSort, recordedDay, sideTrend, type PotTrend } from '../domain/spendingTrend'
+import { recordedDay, sideTrend, type PotTrend } from '../domain/spendingTrend'
 import { formatGBP } from '../formatting/money'
 import { longDay, longDayDate } from '../formatting/date'
 import { formatMonth, monthName } from '../formatting/month'
-import { fixedCostsLine, potLine, savingsLine, sectionSentence, stillToSort } from '../formatting/trendWords'
+import { fixedCostsLine, potLine, savingsLine, sectionSentence } from '../formatting/trendWords'
 import { useViewerPerson } from '../state/transferPerson'
 import { BudgetOptionsMenu } from './BudgetOptionsMenu'
 import { shortAccountLabels } from './budgetLabels'
@@ -69,7 +69,7 @@ export function SpendingTrend({ document, setDocument, month, onMonthChange, onO
   const [openPotId, setOpenPotId] = useState<string | null>(null)
 
   // What the page works out from the document: kept while only a sheet or a toast changes.
-  const { state, recorded, sections, toSort } = useMemo(() => {
+  const { state, recorded, sections } = useMemo(() => {
     const accounts = shortAccountLabels(document.budget.accounts, document.household.adults)
     const naming = { nameDestination: destinationNamer(document), nameAccount: (id: string) => accounts.get(id) ?? 'Account' }
     const state = householdState(document, today, person, naming)
@@ -78,7 +78,7 @@ export function SpendingTrend({ document, setDocument, month, onMonthChange, onO
       const trend = sideTrend(document, section.side, month, today)
       return trend.pots.length ? [{ section, trend }] : []
     })
-    return { state, recorded: recordedDay(document, today), sections, toSort: monthToSort(document, month, today) }
+    return { state, recorded: recordedDay(document, today), sections }
   }, [document, month, today, person])
   const label = monthName(month)
   const potName = (potId: string) => document.budget.pots.find(pot => pot.id === potId)?.name ?? 'Pot'
@@ -89,9 +89,13 @@ export function SpendingTrend({ document, setDocument, month, onMonthChange, onO
   const returns = month === monthOf(today) ? expectingBack(tracker, today).length : 0
   const paid = payments(tracker).filter(row => monthOf(row.date) === month).length
 
+  /** There is something in the record to open: the month's transactions, a task, a return or a payment. */
+  const record = !!task || inMonth > 0 || returns > 0 || paid > 0
   const months = recordMonths(tracker, month, today)
   const header = {
     titleText: 'Spending', titlePrefix: 'Spending, ', monthLabel: formatMonth(month), titleInDate: true, date: longDayDate(today), basis: spendingBasis(recorded),
+    // The door to the month's transactions, on every width: the quiet line ends with it.
+    ...record ? { basisLink: { label: inMonth > 0 ? `${inMonth} ${inMonth === 1 ? 'transaction' : 'transactions'}` : 'Transactions', onClick: () => onOpenRecord(), short: recorded ? `Recorded to ${longDay(recorded)}` : 'Nothing recorded yet' } } : {},
     // On a phone the header sits outside the page, so the title carries the foundation's styles itself.
     title: <div className="north-foundation"><BudgetOptionsMenu label="Month" heading={{ id: 'spending-month', text: label }} options={months.map(value => ({ label: formatMonth(value), current: value === month, onSelect: () => { if (value !== month) onMonthChange(value) } }))}/></div>,
     actions: card && <button type="button" className="button button--outline" onClick={() => setSheet('upload')}><FileText {...contentIcon}/>Upload</button>,
@@ -117,11 +121,10 @@ export function SpendingTrend({ document, setDocument, month, onMonthChange, onO
     </li>
   }
 
-  // Phones show one section at a time: Household, Yours (or each adult) and Transactions.
-  const record = !!task || inMonth > 0 || returns > 0 || paid > 0
+  // Phones show one section at a time: Household and Yours (or each adult). The transactions open from the quiet line
+  // under the date, on whichever section shows.
   const trendTabs = { label: 'Spending sections', tabs: [
     ...sections.map(({ section, trend }) => ({ id: section.side, label: section.title, ...statusTab(trend.status) })),
-    ...record ? [{ id: 'transactions', label: 'Transactions' }] : [],
   ] }
 
   // Every section's chart shares one label gutter, so plots side by side end together.
@@ -157,16 +160,6 @@ export function SpendingTrend({ document, setDocument, month, onMonthChange, onO
             </div>
           </section>
         })}</div>
-        {record && <section className="trend-record" aria-labelledby="spending-transactions" {...panel('transactions')}>
-          <h2 className="quiet-heading" id="spending-transactions">Transactions</h2>
-          {task && <button type="button" className="task-link" onClick={onSort}>
-            <span className="task-text"><span className="task-title">{task.title}</span><span className="task-meta supporting">{toSort > 0 ? stillToSort(month, toSort) : task.meta}</span></span>
-            <ChevronRight className="chevron" {...contentIcon}/>
-          </button>}
-          {inMonth > 0 && <button type="button" className="task-link trend-link" onClick={() => onOpenRecord()}>All {inMonth} {label} transactions<ChevronRight className="chevron" {...contentIcon}/></button>}
-          {returns > 0 && <button type="button" className="task-link trend-link" onClick={() => onOpenRecord('returns')}>Expecting back · {returns}<ChevronRight className="chevron" {...contentIcon}/></button>}
-          {paid > 0 && <button type="button" className="task-link trend-link" onClick={() => onOpenRecord('payments')}>Payments to {card?.name ?? 'the card'} · {paid}<ChevronRight className="chevron" {...contentIcon}/></button>}
-        </section>}
     </>}</PageLayout>
     {toast}
     {shownPot && openPotId && <PotSheet key={openPotId} placement="sheet" document={document} setDocument={setDocument} potId={openPotId} month={month} today={today}

@@ -1,5 +1,5 @@
 import { useLayoutEffect, type ComponentProps, type HTMLAttributes, type MouseEventHandler, type ReactNode, type Ref } from 'react'
-import { PageHeader } from './PageHeader'
+import { BasisLine, PageHeader } from './PageHeader'
 import { useSectionTabs, type SectionTab } from './SectionTabs'
 import { usePhoneLayout } from './usePhoneLayout'
 import { usePinnedRows } from './pinnedRows'
@@ -63,7 +63,7 @@ export function PageLayout({ header, phoneTitle, figure, card, cardSection, sect
   usePinnedRows(phone)
   return <div ref={frameRef} className={`page-frame page-layout ${className}${phone ? ' page-layout--phone' : ''}`} onClickCapture={onClickCapture}>
     {phone ? <PageHeader {...header} {...phoneTitle ? { title: phoneTitle, titleInDate: true } : {}} figure={figure} dateInPage/> : <PageHeader {...header}/>}
-    {phone && header.date && <div className="page-header-date page-date"><p className="page-header-today">{header.date}</p>{header.basis && <p className="page-header-basis">{header.basis}</p>}</div>}
+    {phone && header.date && <div className="page-header-date page-date"><p className="page-header-today">{header.date}</p><BasisLine basis={header.basis} link={header.basisLink} phone/></div>}
     <div className={`page-body ${bodyClassName}`}>
       {!cardUnder && card}
       {tabs.tablist}

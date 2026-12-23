@@ -267,53 +267,25 @@ describe('Spending’s trend', () => {
     })
   })
 
-  describe('Transactions', () => {
-    const sortable = () => household([...history(), ...december(), tx('2026-11-14', null, 4000), tx('2026-12-18', null, 11169)])
-
-    it('has the card’s sort task, counting every month on the card but saying only this month’s money, and it opens Sort', () => {
-      const onSort = vi.fn()
-      render(page(sortable(), { onSort }))
-      const link = screen.getByRole('button', { name: /^Sort 2 new transactions/ })
-      expect(link).toHaveTextContent('£111.69 isn’t in December’s figures yet')
-      fireEvent.click(link)
-      expect(onSort).toHaveBeenCalledOnce()
-    })
-
-    it('says the task’s own line when none of what is to sort is in the month shown', () => {
-      render(page(sortable(), { month: '2026-10' }))
-      expect(screen.getByRole('button', { name: /^Sort 2 new transactions/ })).not.toHaveTextContent('figures yet')
-    })
-
-    it('has no task when everything is sorted, and counts the month’s transactions', () => {
-      const onOpenPot = vi.fn(), onOpenRecord = vi.fn()
-      render(page(household([...history(), ...december()]), { onOpenPot, onOpenRecord }))
-      expect(screen.queryByRole('button', { name: /^Sort / })).toBeNull()
-      fireEvent.click(screen.getByRole('button', { name: 'All 3 December transactions' }))
+  describe('the link to the transactions', () => {
+    it('ends the line under the date with the month’s count, and opens the record', () => {
+      const onOpenRecord = vi.fn()
+      render(page(household([...history(), ...december()]), { onOpenRecord }))
+      expect(document.querySelector('.page-header-basis')).toHaveTextContent(/^Spending recorded to .+3 transactions$/)
+      fireEvent.click(screen.getByRole('button', { name: '3 transactions' }))
       expect(onOpenRecord).toHaveBeenCalledWith(undefined)
     })
 
-    it('opens the record to Expecting back and to Payments, with their counts', () => {
-      const onOpenRecord = vi.fn()
-      const held = tx('2026-12-05', 'groceries', 3000)
-      held.sort!.lines[0]!.expectingBack = true
-      render(page(household([...history(), ...december(), held, tx('2026-12-08', null, -35000, { kind: 'payment' })]), { onOpenRecord }))
-      fireEvent.click(screen.getByRole('button', { name: 'Expecting back · 1' }))
-      expect(onOpenRecord).toHaveBeenLastCalledWith('returns')
-      fireEvent.click(screen.getByRole('button', { name: 'Payments to Amex · 1' }))
-      expect(onOpenRecord).toHaveBeenLastCalledWith('payments')
+    it('says Transactions with none in the month but a payment or a return to see', () => {
+      render(page(household([...history(), tx('2026-12-08', null, -35000, { kind: 'payment' })])))
+      expect(screen.getByRole('button', { name: 'Transactions' })).toBeInTheDocument()
     })
 
-    it('links to Expecting back only on this month, as the record shows it', () => {
-      const held = tx('2026-12-05', 'groceries', 3000)
-      held.sort!.lines[0]!.expectingBack = true
-      render(page(household([...history(), ...december(), held]), { month: '2026-11' }))
-      expect(screen.queryByRole('button', { name: /^Expecting back/ })).toBeNull()
-    })
-
-    it('leaves out the links to groups with nothing in them', () => {
-      render(page(household([...history(), ...december()])))
-      expect(screen.queryByRole('button', { name: /^Expecting back/ })).toBeNull()
-      expect(screen.queryByRole('button', { name: /^Payments to/ })).toBeNull()
+    it('ends with its pots: no group of links and no task at the foot, with something to sort or not', () => {
+      render(page(household([...history(), ...december(), tx('2026-12-18', null, 11169)])))
+      expect(screen.queryByRole('heading', { name: 'Transactions' })).toBeNull()
+      expect(screen.queryByRole('button', { name: /^All \d+ December transactions/ })).toBeNull()
+      expect(screen.queryByRole('button', { name: /^Sort / })).toBeNull()
     })
   })
 

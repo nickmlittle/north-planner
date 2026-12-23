@@ -361,7 +361,7 @@ it('Moved from Sort goes back past Sort to where the loop was opened, with the t
   localStorage.setItem(budgetStorageKey, JSON.stringify(seeded))
   vi.useFakeTimers({ toFake: ['Date'] })
   vi.setSystemTime(new Date(2026, 11, 9, 9, 41))
-  window.history.replaceState(null, '', '/?view=spending')
+  window.history.replaceState(null, '', '/?view=home')
   render(<App />)
   fireEvent.click(await screen.findByRole('button', { name: /^Sort 1 new transaction/ }, { timeout: 5000 }))
   await waitFor(() => expect(window.location.search).toBe('?view=flow&flow=sort'))
@@ -371,7 +371,7 @@ it('Moved from Sort goes back past Sort to where the loop was opened, with the t
   fireEvent.click(row.getByRole('button', { name: /^Place in Groceries/ }))
   fireEvent.click((await screen.findAllByRole('button', { name: 'Make the moves' }))[0]!)
   fireEvent.click(await screen.findByRole('button', { name: /^Sent (all|both)/ }))
-  await waitFor(() => expect(window.location.search).toBe('?view=spending'))
+  await waitFor(() => expect(window.location.search).toBe('?view=home'))
   expect(await screen.findByText(/^Sorted 1 · moved £/)).toBeInTheDocument()
 })
 

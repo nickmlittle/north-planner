@@ -192,17 +192,14 @@ $('switch').innerHTML = '<span>Sorted history:</span>' + Object.entries(SWITCH).
 $('head').innerHTML = `<div class="t-head">
     <div class="menu"><h2 class="t-title"><button type="button" aria-expanded="false" data-opens="months">December${DOWN}</button></h2>
       <ul class="menu__list" id="months" hidden><li><a href="#2026-12" aria-current="true">December 2026</a></li><li><a href="#2026-11">November 2026</a></li><li><a href="#2026-10">October 2026</a></li><li><a href="#2026-09">September 2026</a></li></ul></div>
-    <p class="date">Sunday 20 December</p><p class="supporting">Spending recorded to 19 December${STATE === 'stale' ? ' · Amex to 7 December' : ''}</p>
+    <p class="date">Sunday 20 December</p><p class="supporting">Spending recorded to 19 December${STATE === 'stale' ? ' · Amex to 7 December' : ''} · <a class="t-basis-link" href="#all">41 transactions${CHEVRON}</a></p>
   </div>
   <div class="page-head__actions"><a class="button button--outline t-upload" href="#upload">Upload</a>
     <div class="menu"><button class="button button--outline button--icon" type="button" aria-label="More Spending options" aria-expanded="false" data-opens="options">${DOTS}</button>
       <ul class="menu__list menu__list--end" id="options" hidden><li class="t-phone-only"><a href="#upload">Upload</a></li><li><a href="#add">Add a transaction</a></li><li><a href="#rules">Sorting rules</a></li><li><a href="#card">Card settings</a></li></ul></div>
     <a class="account" href="#account" aria-label="Account and settings, Ada"><span class="avatar" aria-hidden="true">A</span></a></div>`
 
-$('body').innerHTML = `<div class="t-sections">${SECTIONS.map(section).join('')}</div>
-  <section class="t-record" aria-labelledby="record"><h2 class="quiet-heading" id="record">Transactions</h2>
-    <a class="task-link" href="../sort/just-uploaded.html"><span class="task-text"><span class="task-title">Sort ${TO_SORT.count} Amex transaction${TO_SORT.count === 1 ? "" : "s"}</span><span class="task-meta supporting">${exact(TO_SORT.pence / 100)} isn’t in these figures yet</span></span>${CHEVRON}</a>
-    <a class="t-link" href="#all">All 41 December transactions${CHEVRON}</a><a class="t-link" href="#back">Expecting back · 1${CHEVRON}</a><a class="t-link" href="#payments">Payments to Amex · 1${CHEVRON}</a></section>`
+$('body').innerHTML = `<div class="t-sections">${SECTIONS.map(section).join('')}</div>`
 
 // Charts are drawn at their real width, so text stays the same size at every width.
 // The sections' charts share one gutter, so plots side by side end together.
