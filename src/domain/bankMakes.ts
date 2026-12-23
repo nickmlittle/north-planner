@@ -70,12 +70,12 @@ export type MovedStep = { pence: number; at: string }
 export const movedByStep = (named: readonly NamedMove[], month: string): Map<string, MovedStep> =>
   new Map([...plannedTotals(named).values()].flatMap(({ planned, pence, at }) => 'stepKey' in planned && planned.month === month && pence > 0 ? [[planned.stepKey, { pence, at }] as const] : []))
 
-/** What the bank moved for a step that's done, when that isn't the plan's amount: left as it was, or moved for more. */
+/** What the bank moved for a step that's done, when that isn't the plan's amount: left as it was, or moved for more. A step left as it was has the plan's amount then on its tick, not what moved. */
 export function movedApart(document: Doc, step: PaydayStepLine, moved: ReadonlyMap<string, MovedStep>): MovedStep | undefined {
   if (!step.ticked || step.changedFrom !== undefined || !bankMakesStep(document, step)) return undefined
-  if (step.movedPence !== undefined) return { pence: step.movedPence, at: step.ticked.at }
   const made = isFromBank(step.ticked) ? undefined : moved.get(step.id)
-  return made && made.pence !== step.amount ? made : undefined
+  if (made) return made.pence !== step.amount ? made : undefined
+  return step.movedPence !== undefined ? { pence: step.movedPence, at: step.ticked.at } : undefined
 }
 
 /** North asks for money only on a good reading of the bank less than this old. */
