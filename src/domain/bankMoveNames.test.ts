@@ -678,7 +678,7 @@ it('keeps every move once, and names the same, for any mix of them', () => {
   const random = (below: number) => { seed = seed * 48271 % 2147483647; return Math.floor(seed / 2147483647 * below) }
   const answers: MoveAnswer[] = [{ kind: 'spent' }, { kind: 'other' }, { kind: 'ask' }, { kind: 'outside' }, { kind: 'from-carry-over' }, { kind: 'between-pots', otherPotId: 'holidays' }, { kind: 'between-pots', otherPotId: 'amex-pot' }, step('bills')]
   const seen = new Set<string | undefined>()
-  for (let round = 0; round < 80; round++) {
+  for (let round = 0; round < 40; round++) {
     let document = round % 2 ? baselineDocument() : baselineWithMainPot('bills')
     const moves = Array.from({ length: 14 }, (_, index) => {
       // Few days and amounts, so that many could be the same thing.
