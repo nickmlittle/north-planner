@@ -47,5 +47,6 @@
   .page-title-row .page-header-menu .budget-options-list{min-width:min(280px,calc(100vw - 2 * var(--space-4) - var(--target) - var(--space-2)))}
   /* The date and what the figures are based on start the page, close under the row they belong to. */
   .north-foundation.page-frame.page-layout--phone{padding-block-start:0}
-  .page-date{margin-block-end:calc(var(--space-6) - var(--space-3))}
+  /* It keeps room for both lines on every page, so the tabs and what follows start at one height whichever page shows. */
+  .page-date{min-height:calc(2 * var(--small-line));margin-block-end:calc(var(--space-6) - var(--space-3))}
 }
