@@ -20,18 +20,28 @@ export function sharedStatusLabel({ save, localOnly, problem }: { save: SharedBu
   return save === 'unsaved' && !problem ? 'Unsaved changes' : savedOnDevice
 }
 
+/** A save that hasn't settled by now isn't going to while someone waits. */
+const SETTLES_MS = 30_000
+
 /**
  * Waits for the edit just made to be in the shared budget: true once everything is saved, false as soon as it can't be, with
- * a draft held, a refusal, or the server out of reach. Ask straight after the edit.
+ * a draft held, a refusal, the server out of reach, or no room on this device to keep the edit until it's sent. It always
+ * answers: false when nothing has settled in time. Ask straight after the edit.
  */
 export function useSaveLanded(): () => Promise<boolean> {
   const recovery = useContext(SharedRecoveryContext), [asked, setAsked] = useState<(landed: boolean) => void>()
-  const { save = 'saved', heldDraftId = null, problem = null } = recovery ?? {}
+  const { save = 'saved', localOnly = false, heldDraftId = null, problem = null } = recovery ?? {}
   // A promise settles once, so what happens to the budget after its answer changes nothing.
   useEffect(() => {
     if (!asked) return
     if (heldDraftId || problem || save === 'conflict' || save === 'rejected') asked(false)
     else if (save === 'saved') asked(true)
-  }, [asked, save, heldDraftId, problem])
+    else if (localOnly) asked(false)
+  }, [asked, save, localOnly, heldDraftId, problem])
+  useEffect(() => {
+    if (!asked) return
+    const timer = window.setTimeout(() => asked(false), SETTLES_MS)
+    return () => window.clearTimeout(timer)
+  }, [asked])
   return useCallback(() => new Promise(resolve => { setAsked(() => resolve) }), [])
 }

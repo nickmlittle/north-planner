@@ -1,4 +1,4 @@
-import { isFromBank } from './bankRecords'
+import { bankIdOf, isFromBank } from './bankRecords'
 import type { BudgetDocument } from './budgetDocument'
 import { cardTracker, destinationKey, localDate, parseStatementKey, type CardAccount, type CardTracker, type CardTransaction, type DismissedMove, type Front, type MovedLine, type SetAsideMove } from './cardTracker'
 import { SETTLE_PAY_KEY, shareSteps, type SettleAccount, type SettleStep } from './cardStatements'
@@ -115,13 +115,18 @@ export function moveState(transaction: CardTransaction, moved: Totals | undefine
   return pending.every(line => !moved.get(destinationKey(line.destination))?.pence) ? 'part-moved' : 'changed'
 }
 
-/** Every transaction's `moveState`. The bank's own moves can cover part of a line: that's part moved, and only a person's move can have been changed since. */
+/**
+ * Every transaction's `moveState`. The bank's own moves can cover part of a line: that's part moved, and only a person's move
+ * can have been changed since. One kept from the bank can be either: it's changed once some of it has to go back.
+ */
 export function moveStates(tracker: Pick<CardTracker, 'moves'>, held: Held): (transaction: CardTransaction) => MoveState {
   const moved = movedByTransaction(tracker)
-  const byHand = tracker.moves?.some(isFromBank) ? movedByTransaction({ moves: tracker.moves.filter(row => !isFromBank(row)) }) : undefined
+  const isBanks = (row: SetAsideMove) => isFromBank(row) || !!bankIdOf(row)
+  const byHand = tracker.moves?.some(isBanks) ? movedByTransaction({ moves: tracker.moves.filter(row => !isBanks(row)) }) : undefined
   return transaction => {
     const { id } = transaction, state = moveState(transaction, moved.get(id), held.get(id))
-    return state === 'changed' && byHand && moveState(transaction, byHand.get(id), held.get(id)) !== 'changed' ? 'part-moved' : state
+    if (state !== 'changed' || !byHand || !transaction.sort || moveState(transaction, byHand.get(id), held.get(id)) === 'changed') return state
+    return pendingLines(transaction, moved.get(id), held.get(id)).some(line => Math.sign(line.amountPence) !== Math.sign(transaction.amountPence)) ? state : 'part-moved'
   }
 }
 

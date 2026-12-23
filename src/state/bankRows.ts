@@ -2,7 +2,7 @@ import type { AccountData, BankMove, PotLink } from '../domain/accountData'
 import { readMoveAnswer } from '../domain/bankMoveAnswers'
 import { isoTime } from '../domain/bankMoveNames'
 import type { BudgetDocument } from '../domain/budgetDocument'
-import type { AccountConnection, AccountRows, SourceAccountRow, SourcePotRow } from './accountsApi'
+import type { AccountConnection, AccountRows, SourceAccountRow, SourcePotRow, SourceRef } from './accountsApi'
 
 /** The server's rows, as the money rules read them. */
 
@@ -43,6 +43,15 @@ export function accountDataFor(rows: AccountRows, document: Budget): AccountData
       // Agreed is agreed, even when what it was can't be read.
       ...accepted === undefined ? {} : { accepted: readMoveAnswer(accepted) ?? true },
     })),
+  }
+}
+
+/** The rows as they'll be once these links have ended. */
+export function withoutLinks(rows: AccountRows, links: readonly SourceRef[]): AccountRows {
+  const ends = (kind: SourceRef['kind'], id: string) => links.some(link => link.kind === kind && link.sourceId === id)
+  return {
+    ...rows, accounts: rows.accounts.map(row => ends('account', row.id) ? { ...row, northAccountId: undefined, countsFrom: undefined } : row),
+    pots: rows.pots.map(row => ends('pot', row.id) ? { ...row, northPotId: undefined, countsFrom: undefined } : row),
   }
 }
 

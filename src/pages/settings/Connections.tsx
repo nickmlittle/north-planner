@@ -109,8 +109,7 @@ export function Connections({ document, scope, offered, notify, go = address => 
     if (!links.length) return undefined
     if (bank) {
       if (!await bank.reload()) return TRY_AGAIN
-      bank.keep(scope.adultId)
-      if (!await saveLanded()) return `North couldn’t save your balances first, so ${stays}. Try again.`
+      if (!bank.keep(scope.adultId, links) || !await saveLanded()) return `North couldn’t save your balances first, so ${stays}. Try again.`
     }
     return (await endLinks(scope, links)).kind === 'done' ? undefined : TRY_AGAIN
   }

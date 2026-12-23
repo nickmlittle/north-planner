@@ -4,9 +4,9 @@ import { applyBank, keepBankRecords, withoutBank } from '../domain/bankRecords'
 import type { BudgetDocument } from '../domain/budgetDocument'
 import { localDate } from '../domain/cardTracker'
 import { connectable } from '../domain/providers'
-import { readAccountRows, refresh as askBank, type AccountRows, type RefreshOutcome } from './accountsApi'
+import { readAccountRows, refresh as askBank, type AccountRows, type RefreshOutcome, type SourceRef } from './accountsApi'
 import type { Bank, BankUpdate } from './bank'
-import { accountDataFor, feeding, lastGoodFor, refreshable } from './bankRows'
+import { accountDataFor, feeding, lastGoodFor, refreshable, withoutLinks } from './bankRows'
 import type { HouseholdBudgetScope } from './householdBudgetApi'
 import type { HouseholdBudgetDraft } from './householdBudgetDraft'
 import { forgetKeptRows, keepRows, readKeptRows } from './keptAccountRows'
@@ -207,7 +207,13 @@ export function useBankView<S extends ReturnType<typeof useSharedHouseholdBudget
     return {
       setDocument: (change: Update) => innerSet(onSaved(change)),
       /** Worked out from the saved budget, so nothing the bank adds is there twice. */
-      keep: (by: string) => innerSet(saved => { const at = bankNow(); return at.rows ? keepBankRecords(saved, accountDataFor(at.rows, saved), by, now()) : saved }),
+      keep: (by: string, links: readonly SourceRef[]): boolean => {
+        const saved = innerCapture()?.document, at = bankNow()
+        const kept = saved && (at.rows ? keepBankRecords(saved, accountDataFor(at.rows, saved), accountDataFor(withoutLinks(at.rows, links), saved), by, now()) : saved)
+        if (!kept) return false
+        innerSet(kept)
+        return true
+      },
       /** The editor's own base, never a copy: the views inside this one know it by identity. */
       captureEditBase: (): EditBase | null => {
         const base = innerCapture()

@@ -6,6 +6,7 @@ import { applyBank, keepBankRecords, withoutBank } from '../domain/bankRecords'
 import type { BudgetDocument } from '../domain/budgetDocument'
 import { BankContext, type Bank } from '../state/bank'
 import { SharedEditingContext } from '../state/sharedEditing'
+import { without } from '../test/bank'
 import { bankWith } from '../test/bankContext'
 import type { EditBase } from '../state/useSharedHouseholdBudget'
 import { sharedAs } from './shared.testkit'
@@ -27,7 +28,7 @@ export function renderLinked(saved: BudgetDocument, data: AccountData, today: st
     // A form's base is the budget as it opened, with the bank as it was then. Nobody else edits, so it always applies.
     const capture = () => { const base = { document: now.saved, revision: 1, editVersion: 1 } as EditBase; bases.set(base, applyBank(now.saved, given.data, today)); return base }
     const editing = { ...sharedAs(as), capture, apply: (_: EditBase, change: SetStateAction<BudgetDocument>) => { setDocument(change); return { kind: 'applied' as const } } }
-    return <SharedEditingContext.Provider value={editing}><BankContext.Provider value={bankWith(given.data, { appliedBase: base => bases.get(base)!, keep: by => setSaved(current => keepBankRecords(current, given.data, by, new Date())), ...given.bank })}>{screen(applyBank(document, given.data, today), setDocument)}</BankContext.Provider></SharedEditingContext.Provider>
+    return <SharedEditingContext.Provider value={editing}><BankContext.Provider value={bankWith(given.data, { appliedBase: base => bases.get(base)!, keep: (by, links) => { const kept = keepBankRecords(now.saved, given.data, without(given.data, given.data.links.filter(link => links.some(row => row.sourceId === link.sourceId)).map(link => link.potId)), by, new Date()); if (kept) setSaved(kept); return !!kept }, ...given.bank })}>{screen(applyBank(document, given.data, today), setDocument)}</BankContext.Provider></SharedEditingContext.Provider>
   }
   render(<Shared/>)
   return now

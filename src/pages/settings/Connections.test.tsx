@@ -298,8 +298,8 @@ async function openLinked(rows: AccountRows, { who = 'ada', active: here = ['ada
   const order: string[] = []
   api.endLinks.mockImplementation(async () => { order.push('links'); return { kind: 'done' } })
   api.disconnect.mockImplementation(async () => { order.push('access'); return { kind: 'done', accessEnded: true, dataDeleted: false } })
-  const page = { save: (_: Partial<SharedRecovery>) => { void _ }, order, keep: vi.fn() }
-  const bank = bankWith({ links: [], readings: [], moves: [] }, { reload: async () => { order.push('reload'); return reload }, keep: by => { order.push('keep'); page.keep(by); page.save({ save: 'unsaved' }) } })
+  const page = { save: (_: Partial<SharedRecovery>) => { void _ }, order, keep: vi.fn<(by: string, links: readonly unknown[]) => boolean>(() => true) }
+  const bank = bankWith({ links: [], readings: [], moves: [] }, { reload: async () => { order.push('reload'); return reload }, keep: (by, links) => { order.push('keep'); const kept = page.keep(by, links); if (kept) page.save({ save: 'unsaved' }); return kept } })
   function Settings() {
     const [recovery, setRecovery] = useState({ save: 'saved', localOnly: false, problem: null, drafts: [], heldDraftId: null, draftsUnreadable: false } as unknown as SharedRecovery)
     useEffect(() => { page.save = next => setRecovery(current => ({ ...current, ...next })) }, [])
@@ -320,7 +320,7 @@ it('saves what the bank shows as the person’s own before ending the link, and 
   await press('Disconnect', within(screen.getByRole('dialog')))
   // The newest rows first, then the save, and nothing ends until it has landed.
   expect(page.order).toEqual(['reload', 'keep'])
-  expect(page.keep).toHaveBeenCalledWith('ada')
+  expect(page.keep).toHaveBeenCalledWith('ada', [{ kind: 'pot', sourceId: 'pot-1' }])
   await act(async () => page.save({ save: 'saving' }))
   expect(page.order).toEqual(['reload', 'keep'])
   await act(async () => page.save({ save: 'saved' }))
@@ -329,7 +329,7 @@ it('saves what the bank shows as the person’s own before ending the link, and 
 })
 
 it.each<[string, Partial<SharedRecovery>]>([
-  ['someone else’s change got there first', { save: 'conflict', heldDraftId: 'draft' }], ['it was refused', { save: 'rejected' }], ['it didn’t arrive', { save: 'uncertain', problem: 'transport-error' }],
+  ['this device’s storage is full', { save: 'unsaved', localOnly: true }], ['someone else’s change got there first', { save: 'conflict', heldDraftId: 'draft' }], ['it was refused', { save: 'rejected' }], ['it didn’t arrive', { save: 'uncertain', problem: 'transport-error' }],
 ])('leaves the link in place when the save doesn’t land: %s', async (_, state) => {
   const page = await openLinked(LINKED)
   await disconnectNow()
@@ -339,8 +339,24 @@ it.each<[string, Partial<SharedRecovery>]>([
   expect(api.disconnect).not.toHaveBeenCalled()
   expect(screen.getByRole('alert')).toHaveTextContent('North couldn’t save your balances first, so Monzo is still connected. Try again.')
   // A save that lands later ends nothing by itself.
-  await act(async () => page.save({ save: 'saved', heldDraftId: null, problem: null }))
+  await act(async () => page.save({ save: 'saved', localOnly: false, heldDraftId: null, problem: null }))
   expect(api.disconnect).not.toHaveBeenCalled()
+})
+
+it('says so when no answer comes at all, and when what the bank shows can’t be saved', async () => {
+  vi.useFakeTimers()
+  try {
+    const page = await openLinked(LINKED)
+    await disconnectNow()
+    await act(async () => { await vi.advanceTimersByTimeAsync(29_000) })
+    expect(screen.queryByRole('alert')).toBeNull()
+    await act(async () => { await vi.advanceTimersByTimeAsync(1_000) })
+    expect(screen.getByRole('alert')).toHaveTextContent('North couldn’t save your balances first, so Monzo is still connected. Try again.')
+    page.keep.mockReturnValue(false)
+    await disconnectNow()
+    expect(screen.getByRole('alert')).toHaveTextContent('North couldn’t save your balances first')
+    expect(api.endLinks).not.toHaveBeenCalled()
+  } finally { vi.useRealTimers() }
 })
 
 it('ends nothing when the newest rows can’t be read', async () => {

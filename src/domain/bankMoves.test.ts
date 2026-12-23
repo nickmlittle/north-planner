@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { bankMove, bankPair, linked, named, reading } from '../test/bank'
+import { bankMove, bankPair, linked, named, reading, without } from '../test/bank'
 import { baselineDocument, baselineWithMainPot } from '../test/baseline'
 import type { AccountData, BankMove } from './accountData'
 import { listMoves, type MoveAnswer, type NamedMove } from './bankMoveNames'
@@ -69,6 +69,8 @@ function apply(document: BudgetDocument, data: AccountData, names: Names = {}, t
   if (hub) expect(setAsideCheck(next, 'amex', today)!.holdsPence).toBe(hub.pence)
   return next
 }
+/** Every link ended, with what the bank showed kept. */
+const leave = (document: BudgetDocument, data: AccountData, names: Names, now: Date) => keepBankRecords(document, data, without(data, data.links.map(link => link.potId)), 'ada', now, (from, rows) => named(from, rows, names))!
 /** The balances typed by hand once everything else is recorded. */
 const typed = (document: BudgetDocument, pots: Record<string, number>, at = NOW, why?: Parameters<typeof checkPotBalance>[4]) => Object.entries(pots).reduce((next, [potId, pence]) => checkPotBalance(next, potId, pence, new Date(at), why), document)
 
@@ -448,7 +450,7 @@ describe.each(HOUSEHOLDS)('spent outside the card, with %s', (_, make) => {
 
   it('stays after leaving the bank', () => {
     const document = make(), data = bank({ groceries: 30000 }, one)
-    expect(shown(keepBankRecords(document, data, 'ada', new Date('2026-12-09T21:00:00.000Z'), named(document, data, { a: spent })))).toEqual([3000, 3000, 3000])
+    expect(shown(leave(document, data, { a: spent }, new Date('2026-12-09T21:00:00.000Z')))).toEqual([3000, 3000, 3000])
   })
 })
 
@@ -480,7 +482,7 @@ function busy(make: () => BudgetDocument) {
 describe.each(HOUSEHOLDS)('leaving the bank, with %s', (_, make) => {
   const { document, data, names, steps } = busy(make), now = new Date('2026-12-09T21:00:00.000Z')
   const applied = apply(document, data, names)
-  const kept = keepBankRecords(document, data, 'ada', now, named(document, data, names))
+  const kept = leave(document, data, names, now)
 
   it('leaves the same balances, the same steps done and nothing to move', () => {
     expect(amex(applied)).toMatchObject({ state: 'matches', movedAheadPence: 3000, toMove: 0, shouldHoldPence: 62300 })
@@ -499,9 +501,9 @@ describe.each(HOUSEHOLDS)('leaving the bank, with %s', (_, make) => {
   })
 
   it('gives the same again, done twice or with the bank’s moves still there', () => {
-    expect(keepBankRecords(kept, data, 'ada', now, named(kept, data, names))).toEqual(kept)
+    expect(leave(kept, data, names, now)).toEqual(kept)
     expect(states(applyBank(kept, data, TODAY, named(kept, data, names)))).toEqual(states(applied))
-    expect(keepBankRecords(document, { links: [], readings: [], moves: [] }, 'ada', now)).toBe(document)
+    expect(leave(document, { links: [], readings: [], moves: [] }, {}, now)).toBe(document)
   })
 })
 
@@ -578,7 +580,7 @@ describe('any mix of the bank’s moves and records made by hand', () => {
       // Never more than a line has.
       const by = new Map(document.card!.transactions.map(row => [row.id, row.amountPence]))
       for (const row of rows) for (const line of row.lines) expect(Math.abs(line.amountPence)).toBeLessThanOrEqual(Math.abs(by.get(row.transaction.id)!))
-      const kept = keepBankRecords(document, data, 'ada', new Date('2026-12-09T23:00:00.000Z'), named(document, data, names))
+      const kept = leave(document, data, names, new Date('2026-12-09T23:00:00.000Z'))
       expect(decodeBudgetDocument(JSON.parse(JSON.stringify(kept)))).not.toBeNull()
       expect(toMove(kept, 'amex', undefined, TODAY).map(row => [row.transaction.id, row.pence])).toEqual(rows.map(row => [row.transaction.id, row.pence]))
       for (const { id } of document.budget.pots) expect([round, id, potBalance(kept, id, TODAY).balancePence]).toEqual([round, id, potBalance(next, id, TODAY).balancePence])

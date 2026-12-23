@@ -20,3 +20,9 @@ export const bankPair = (id: string, from: string, to: string, pence: number, at
 
 /** The bank's moves with what each one was, by key, in place of the rules. */
 export const named = (document: BudgetDocument, data: AccountData, names: Record<string, Pick<NamedMove, 'name' | 'planned' | 'answer'>>): NamedMove[] => listMoves(document, data).map(move => ({ ...move, ...names[move.key] }))
+
+/** What the bank still shows once these pots' links have ended. Of a transfer between two pots, the half on one still linked stays. */
+export function without(data: AccountData, pots: readonly string[]): AccountData {
+  const links = data.links.filter(link => !pots.includes(link.potId)), ids = new Set(links.map(link => link.sourceId))
+  return { links, readings: data.readings.filter(row => ids.has(row.sourceId)), moves: data.moves.filter(row => ids.has(row.sourcePotId)) }
+}

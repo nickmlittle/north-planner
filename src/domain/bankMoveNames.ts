@@ -135,15 +135,15 @@ function takeInHalves(moves: readonly NamedMove[]): NamedMove[] {
     const [half] = otherHalves(move, moves.filter(row => row.potId === answer.otherPotId && isOpen(row) && !taken.has(row) && !joined.has(row)))
     if (!half) continue
     taken.add(half)
-    joined.set(move, { ...move, moves: [...move.moves, ...half.moves] })
+    joined.set(move, { ...move, moves: [...move.moves, ...half.moves], at: half.at > move.at ? half.at : move.at })
   }
   return moves.filter(move => !taken.has(move)).map(move => joined.get(move) ?? move)
 }
 
-/** The same amount the other way in another pot that day, nearest first. */
+/** The same amount the other way in another pot that day, or either side of midnight, nearest first. */
 const otherHalves = (move: NamedMove, moves: readonly NamedMove[]) => {
   const apart = (row: NamedMove) => Math.abs(Date.parse(row.at) - Date.parse(move.at))
-  return moves.filter(row => row.potId !== move.potId && !isWhole(row) && row.pence === -move.pence && dateOf(row) === dateOf(move)).sort((a, b) => apart(a) - apart(b))
+  return moves.filter(row => row.potId !== move.potId && !isWhole(row) && row.pence === -move.pence && (dateOf(row) === dateOf(move) || apart(row) <= ACROSS_MS)).sort((a, b) => apart(a) - apart(b))
 }
 
 /** Money that left a pot in one account and arrived from there in another is one move. The bank doesn't join them itself. */

@@ -33,15 +33,15 @@ const screens: [string, (document: BudgetDocument) => React.ReactNode][] = [
   ['Spending', document => <SpendingTrend document={document} setDocument={noop} month="2026-12" onMonthChange={noop} onOpenPot={noop} onOpenRecord={noop} onSort={noop} today={TODAY}/>],
 ]
 it.each(screens)('shows the same figures, done steps and moves on %s once the links have ended', (_, draw) => {
-  let shown: BudgetDocument, keep = (_: string) => { void _ }
-  const Screen = ({ document }: { document: BudgetDocument }) => { shown = document; keep = useBank()!.keep; return draw(document) }
+  let shown: BudgetDocument, keep: () => void = () => {}
+  const Screen = ({ document }: { document: BudgetDocument }) => { shown = document; const bank = useBank()!; keep = () => { bank.keep('ada', bank.data.links.map(link => ({ kind: 'pot', sourceId: link.sourceId }))) }; return draw(document) }
   const page = renderLinked(paidIn(baselineDocument()), linked(), TODAY, document => <Screen document={document}/>)
   // Only when a balance was read, and what's still to explain, are the bank's own.
   const text = () => document.body.textContent!.replace(/Checked (09:12|9 December(, with moves since)?)/, 'Checked')
   const figures = () => { const { pots, payday, rows, status } = householdState(shown, TODAY, 'ada'); return JSON.parse(JSON.stringify({ pots, joint: payday.joint.done, total: payday.joint.steps.length, rows, status }, (key, value) => ['by', 'at', 'id'].includes(key) ? undefined : value)) }
   const before = text(), sums = figures()
   expect(shown!.ticks!['2026-12']).toBeTruthy()
-  act(() => keep('ada'))
+  act(() => keep())
   page.set({ data: { links: [], readings: [], moves: [] } })
   expect(JSON.stringify(page.saved)).not.toContain('bank:')
   expect(figures()).toEqual(sums)

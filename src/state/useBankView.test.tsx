@@ -246,13 +246,22 @@ it('saves what the bank shows as the person’s own when asked to, once, whateve
   api.readAccountRows.mockResolvedValue(loaded(bank(4200, undefined, { moves: between })))
   const { editor, current, redraw } = await open()
   const shown = current().state.document!
-  act(() => current().bank!.keep('ben'))
+  const links = bank(4200).pots.map(row => ({ kind: 'pot' as const, sourceId: row.id }))
+  let done = false
+  const keep = (from = links) => act(() => { done = current().bank!.keep('ben', from) })
+  // One that isn't ending leaves everything to the bank.
+  keep([])
+  expect(done).toBe(true)
+  expect(JSON.stringify(editor.document)).not.toContain('kept:')
+  expect(check(editor.document)?.by).not.toBe('ben')
+  keep()
+  expect(done).toBe(true)
   const kept = editor.document!
   expect(JSON.stringify(kept)).not.toContain('bank:')
   expect(check(kept)).toMatchObject({ pence: 4200, by: 'ben' })
   expect(kept.card!.potMoves!.filter(move => move.id.startsWith('kept:'))).toHaveLength(1)
   // Asked again, as after a save that didn't land, it adds nothing.
-  act(() => current().bank!.keep('ben'))
+  keep()
   expect(editor.document!.card!.potMoves).toEqual(kept.card!.potMoves)
   // With the link gone, each pot has what it had.
   api.readAccountRows.mockResolvedValue(loaded(nothing))

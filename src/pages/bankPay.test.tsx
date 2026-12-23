@@ -6,7 +6,7 @@ import type { BankMove } from '../domain/accountData'
 import type { BudgetDocument } from '../domain/budgetDocument'
 import { keepBankRecords } from '../domain/bankRecords'
 import { SETTLE_PAY_KEY, setSettleTick } from '../domain/cardStatements'
-import { bankMove, bankPair } from '../test/bank'
+import { bankMove, bankPair, without } from '../test/bank'
 import { baselineDocument } from '../test/baseline'
 import { bankData, JOINT_POTS } from '../test/linkedHousehold'
 import type { Bank } from '../state/bank'
@@ -59,7 +59,7 @@ it('reads a payment ticked before the pot was linked, or by an upload, as it alw
   expect(screen.getByText(/^Paid 17 December · £649\.23 from the Amex pot/)).toBeInTheDocument()
   cleanup()
   const paid = bankData([bankMove('paid', 'amex-pot', -PENCE, '2026-12-17T09:00:00.000Z')], { at: noon('2026-12-18').toISOString() })
-  const kept = keepBankRecords(baselineDocument(), paid, 'ada', noon('2026-12-18'))
+  const kept = keepBankRecords(baselineDocument(), paid, without(paid, paid.links.map(link => link.potId)), 'ada', noon('2026-12-18'))!
   expect(tick(kept)?.by).toBe('ada')
   open('2026-12-21', { saved: kept, pots: [] })
   expect(screen.getByText(/^Paid 17 December · £649\.23 from the Amex pot/)).toBeInTheDocument()

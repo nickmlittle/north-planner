@@ -1,7 +1,7 @@
 import { createContext, useContext } from 'react'
 import type { AccountData } from '../domain/accountData'
 import type { BudgetDocument } from '../domain/budgetDocument'
-import type { AccountRows, RefreshOutcome } from './accountsApi'
+import type { AccountRows, RefreshOutcome, SourceRef } from './accountsApi'
 import type { EditBase } from './useSharedHouseholdBudget'
 
 /** What came of asking the bank. `failed` covers anything short of a good refresh, read back. */
@@ -25,8 +25,8 @@ export type Bank = {
   update: () => Promise<BankUpdate>
   /** Reads what the server has, without asking the bank. True once it has been read. */
   reload: () => Promise<boolean>
-  /** Saves what the bank shows now as `by`'s own records (`keepBankRecords`), before a link is ended. It's an ordinary save, so wait for it to land. */
-  keep: (by: string) => void
+  /** Saves what rests on these links as `by`'s own records (`keepBankRecords`), before they're ended. False if it couldn't be done. It's an ordinary save, so wait for it to land. */
+  keep: (by: string, links: readonly SourceRef[]) => boolean
   /** What a form's base looked like with the bank applied, as it was when the form opened. Read this, never `base.document`. */
   appliedBase: (base: EditBase) => BudgetDocument
 }
