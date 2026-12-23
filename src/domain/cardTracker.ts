@@ -287,8 +287,15 @@ export const POT_CHECK_REASONS: readonly PotCheckReason[] = ['spent-outside', 't
 /**
  * A pot's balance as last checked against the bank. `reason` (and an optional `note`) says why it was different from what
  * North had and that it's right anyway: the check is explained, and the pot's figure follows it from then on.
+ * `short` comes with 'spent-outside' only. Older checks don't have it, and it isn't validated: read it through `spentOutside`.
  */
-export type PotCheck = { pence: number; at: string; reason?: PotCheckReason; note?: string; /** Who checked it (Check pots' record, C8). */ by?: string }
+export type PotCheck = { pence: number; at: string; reason?: PotCheckReason; note?: string; /** Who checked it (Check pots' record, C8). */ by?: string; short?: CheckShort }
+
+/**
+ * How much less the bank showed than North had (0 when it had more), and the bills North already had as gone from the pot
+ * then: `<itemId>:<month>` → pence. One recorded later explains the gap only by what isn't in here.
+ */
+export type CheckShort = { pence: number; alreadyOut: Record<string, number> }
 
 export interface PotTracking {
   /** Chosen in the pot's settings; absent until then, when the default comes from where the pot is (`defaultPotKind`). */

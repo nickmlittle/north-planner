@@ -1,9 +1,10 @@
 import type { BudgetDocument } from './budgetDocument'
 import { budgetTransfers } from './budgetTransfers'
+import { laterBills } from './billPayments'
 import { billSum, potBills, potCard, type BillSum } from './billSum'
 import { monthSpending } from './cardSpending'
 import { SETTLE_PAY_KEY, statementSummary } from './cardStatements'
-import { addDays, cardTracker, daysBetween, localDate, monthOf, sameDestination, shiftMonth } from './cardTracker'
+import { addDays, cardTracker, daysBetween, localDate, monthOf, sameDestination, shiftMonth, type CheckShort } from './cardTracker'
 import { monthPaydayPlans } from './monthStages'
 import { floatTopUp } from './payFloat'
 import { setAsideCheck, shouldHold } from './setAsideCheck'
@@ -93,13 +94,24 @@ function atCheck(document: BudgetDocument, potId: string, checkedAt: string): Bu
   } }
 }
 
+/** The gap kept with a check, unless what's there can't be one. */
+function keptGap(short: CheckShort | undefined): CheckShort | undefined {
+  const whole = (value: unknown) => Number.isSafeInteger(value)
+  if (!short || !whole(short.pence) || short.pence < 0) return undefined
+  const { alreadyOut } = short
+  return alreadyOut && typeof alreadyOut === 'object' && !Array.isArray(alreadyOut) && Object.values(alreadyOut).every(whole) ? short : undefined
+}
+
 /**
- * A Tracked pot's last check, when it was stored as spent outside the Amex: what the bank was short by at the moment it
- * was made (Expected then, less what was checked). What's recorded later doesn't change it.
+ * A Tracked pot's last check, when it was stored as spent outside the Amex: the gap kept with it, less the bills recorded
+ * since that explain it. Nothing else recorded, changed or removed later moves it. A check with no gap kept is worked out:
+ * Expected at the moment it was made, less what was checked.
  */
 export function spentOutside(document: BudgetDocument, potId: string): number | undefined {
   const checked = checkedOf(document, potId)
   if (checked?.reason !== 'spent-outside') return undefined
+  const kept = keptGap(checked.short)
+  if (kept) return Math.max(0, kept.pence - laterBills(document, potId, checked.at, kept.alreadyOut))
   const day = localDate(new Date(checked.at))
   const { expectedPence } = potSum(atCheck(document, potId, checked.at), potId, monthOf(day), day)
   return expectedPence !== undefined ? Math.max(0, expectedPence - checked.pence) : undefined

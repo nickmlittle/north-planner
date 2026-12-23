@@ -1,7 +1,8 @@
 import type { BudgetDocument } from './budgetDocument'
-import { cardTracker, localDate, sameDestination, type BillPayment, type CardTracker, type PotCheck } from './cardTracker'
+import { cardTracker, localDate, monthOf, sameDestination, shiftMonth, type BillPayment, type CardTracker, type PotCheck } from './cardTracker'
 import { monthlyContributionPence, updateBudgetAtMonth, type BudgetDestination } from './monthlyBudget'
-import { checkedOf } from './potBalances'
+import { checkedOf, isPotHere } from './potBalances'
+import { monthBills } from './recurringBills'
 
 /**
  * A bill someone has said is paid: what it really cost, when, and what paid it. It takes the place of the payment North
@@ -35,6 +36,33 @@ export function removeBillPayment<T extends Pick<BudgetDocument, 'card'>>(docume
   const next: CardTracker = { ...tracker, billPayments }
   if (!billPayments.length) delete next.billPayments
   return { ...document, card: next }
+}
+
+const billKey = (itemId: string, month: string) => `${itemId}:${month}`
+
+/**
+ * The bills North has as gone from a pot now, by item and month: every one recorded as paid from it, and its own that
+ * North assumes went out in the last twelve months.
+ */
+export function billsAlreadyOut(document: Pick<BudgetDocument, 'budget' | 'card'>, potId: string, now: Date): Record<string, number> {
+  const today = localDate(now), here = isPotHere(document.budget, potId)
+  const out: Record<string, number> = {}
+  for (let back = 0; back < 12; back++) {
+    const month = shiftMonth(monthOf(today), -back)
+    for (const bill of monthBills(document, month, today)) if (bill.state === 'paid' && !bill.tracked && !bill.payment && bill.destination.kind === 'pot' && bill.destination.potId === potId) out[billKey(bill.itemId, month)] = bill.amountPence
+  }
+  for (const payment of cardTracker(document).billPayments ?? []) if (here(payment.source)) out[billKey(payment.itemId, payment.month)] = payment.pence
+  return out
+}
+
+/**
+ * How much of a check's gap is explained by bills recorded since as paid from the pot and already out of the checked
+ * balance: what each cost beyond what North already had as gone, negative when it cost less.
+ */
+export function laterBills(document: Pick<BudgetDocument, 'budget' | 'card'>, potId: string, checkedAt: string, alreadyOut: Readonly<Record<string, number>>): number {
+  const here = isPotHere(document.budget, potId)
+  return (cardTracker(document).billPayments ?? []).filter(row => row.at > checkedAt && row.inBalance && here(row.source))
+    .reduce((total, row) => total + row.pence - (alreadyOut[billKey(row.itemId, row.month)] ?? 0), 0)
 }
 
 /**

@@ -1,3 +1,4 @@
+import { billsAlreadyOut } from './billPayments'
 import type { BudgetDocument } from './budgetDocument'
 import { fundingShares } from './cardSplits'
 import { cardTracker, monthOf, type PotCheck, type PotCheckReason } from './cardTracker'
@@ -122,12 +123,13 @@ export type Explanation = { reason: PotCheckReason; note?: string }
 
 /**
  * Record what the bank shows for one pot: its check, with an explanation (kept). Less in the bank
- * than North has on a spending pot is stored as spent outside the Amex unless another explanation is given.
+ * than North has on a spending pot is stored as spent outside the Amex unless another explanation is given, and the check
+ * keeps how much less, with the bills North already had as gone.
  */
 export function checkRow<T extends BudgetDocument>(document: T, row: Pick<CheckRow, 'key' | 'potId' | 'accountId'> & Partial<Pick<CheckRow, 'kind' | 'north'>>, pence: number, now: Date, by?: string, why?: Explanation): T {
   const gap = gapOf(row, pence)
   const explained = why ?? (spentOutsideGap(row, gap) ? { reason: 'spent-outside' as const } : undefined)
-  return checkPotBalance(document, row.potId, pence, now, { ...explained, ...by ? { by } : {} })
+  return checkPotBalance(document, row.potId, pence, now, { ...explained, ...by ? { by } : {}, ...gap !== undefined ? { short: { pence: Math.max(0, -gap), alreadyOut: billsAlreadyOut(document, row.potId, now) } } : {} })
 }
 
 /** "It's something else": a spending pot's last check, stored as spent outside the Amex, kept as another reason. */

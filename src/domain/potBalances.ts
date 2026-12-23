@@ -164,11 +164,12 @@ export function potBalance(document: Pick<BudgetDocument, 'budget' | 'card' | 't
 
 /**
  * Record what's in the pot now (Check pots). `why` is Explain: the figure differs from North's
- * and that's explained, so the check counts as matching; `by` is who checked.
+ * and that's explained, so the check counts as matching; `by` is who checked; `short` is the gap, kept only when it was
+ * spent outside the Amex.
  */
-export function checkPotBalance<T extends Pick<BudgetDocument, 'budget' | 'card'>>(document: T, potId: string, pence: number, now: Date, why?: Pick<PotCheck, 'reason' | 'note' | 'by'>): T {
+export function checkPotBalance<T extends Pick<BudgetDocument, 'budget' | 'card'>>(document: T, potId: string, pence: number, now: Date, why?: Pick<PotCheck, 'reason' | 'note' | 'by' | 'short'>): T {
   const tracker = cardTracker(document)
-  const checkedBalance: PotCheck = { pence, at: now.toISOString(), ...why?.reason ? { reason: why.reason } : {}, ...why?.reason && why.note?.trim() ? { note: why.note.trim() } : {}, ...why?.by ? { by: why.by } : {} }
+  const checkedBalance: PotCheck = { pence, at: now.toISOString(), ...why?.reason ? { reason: why.reason } : {}, ...why?.reason && why.note?.trim() ? { note: why.note.trim() } : {}, ...why?.by ? { by: why.by } : {}, ...why?.reason === 'spent-outside' && why.short ? { short: why.short } : {} }
   const main = document.budget.pots.find(pot => pot.id === potId && pot.main)
   if (main) return { ...document, card: { ...tracker, accounts: { ...tracker.accounts, [main.accountId]: { ...tracker.accounts?.[main.accountId], checkedBalance } } } }
   return { ...document, card: { ...tracker, pots: { ...tracker.pots, [potId]: { ...tracker.pots[potId], checkedBalance } } } }
