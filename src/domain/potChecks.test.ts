@@ -4,7 +4,8 @@ import { describe, expect, it } from 'vitest'
 import { decodeBudgetDocument, type BudgetDocument } from './budgetDocument'
 import { cardTracker } from './cardTracker'
 import { checkMatching, checkRow, checkerOf, checksFor, matchingRows, potChecks, somethingElse } from './potChecks'
-import { checkPotBalance } from './potBalances'
+import { householdState } from './householdState'
+import { checkPotBalance, potBalance } from './potBalances'
 import { potSum } from './potSum'
 import { potLines } from './sectionsModel'
 import { setAsideCheck } from './setAsideCheck'
@@ -137,5 +138,68 @@ describe('Check pots', () => {
       document = checkMatching(document, account.rows, typed, at('2026-11-11T09:00:00.000Z'), account.checker)
     }
     expect(checks(document).accounts.map(account => [account.accountId, account.by])).toEqual([['joint', 'ada'], ['ada', 'ada'], ['ben', 'ben'], ['saving', 'ada']])
+  })
+})
+
+describe('Check pots on a pot that is its account’s main balance', () => {
+  const DAY = '2026-12-08'
+  /** Groceries as an ordinary pot, or flagged as the joint account's main balance; nothing else differs. */
+  const household = (main: boolean) => {
+    const document = seed()
+    if (main) document.budget.pots.find(pot => pot.id === 'groceries')!.main = true
+    return document
+  }
+  const joint = (document: BudgetDocument) => checks(document, DAY).accounts.find(account => account.accountId === 'joint')!
+  const groceriesRow = (document: BudgetDocument) => joint(document).rows.find(item => item.key === 'groceries')!
+  const groceriesLine = (document: BudgetDocument) => potLines(document, '2026-12', DAY).find(line => line.potId === 'groceries')!
+  const homePot = (document: BudgetDocument) => householdState(document, DAY, 'ada').spending!.groups.flatMap(group => group.pots).find(pot => pot.potId === 'groceries')!
+  /** Checked to match North at 8, then found £12 short at 9, both by Ada. */
+  const shortBy12 = (main: boolean) => {
+    const matched = checkPotBalance(household(main), 'groceries', potSum(household(main), 'groceries', '2026-12', DAY).expectedPence!, at('2026-12-08T08:00:00.000Z'), { by: 'ada' })
+    const before = groceriesRow(matched)
+    return checkRow(matched, before, before.north! - 1200, at('2026-12-08T09:00:00.000Z'), 'ada')
+  }
+
+  it('counts a gap as spent outside the Amex exactly as an ordinary pot does', () => {
+    const plain = shortBy12(false), main = shortBy12(true)
+    expect(groceriesLine(plain).outsidePence).toBe(1200)
+    expect(groceriesLine(main).outsidePence).toBe(1200)
+    expect(homePot(main).outsidePence).toBe(homePot(plain).outsidePence)
+    expect(homePot(main).outsidePence).toBe(1200)
+    expect(groceriesRow(plain)).toMatchObject({ since: true, outsidePence: 1200 })
+    expect(groceriesRow(main)).toEqual(groceriesRow(plain))
+  })
+
+  it('counts as checked since payday, by whom and when', () => {
+    const main = shortBy12(true)
+    expect(groceriesLine(main)).toMatchObject({ checkedSincePayday: true, lastCheck: { at: '2026-12-08T09:00:00.000Z', matched: false } })
+    expect(joint(main)).toMatchObject({ done: 1, lastAt: '2026-12-08T09:00:00.000Z', by: 'ada' })
+    const matched = checkPotBalance(household(true), 'groceries', 50000, at('2026-12-08T09:00:00.000Z'), { by: 'ben' })
+    expect(groceriesLine(matched).lastCheck).toEqual({ at: '2026-12-08T09:00:00.000Z', matched: true })
+    expect(joint(matched)).toMatchObject({ done: 1, by: 'ben' })
+    // A check from before the last payday is still the last check, and no longer counts as done.
+    const before = checkPotBalance(household(true), 'groceries', 50000, at('2026-11-02T09:00:00.000Z'))
+    expect(groceriesLine(before)).toMatchObject({ checkedSincePayday: false, lastCheck: { at: '2026-11-02T09:00:00.000Z' } })
+    expect(groceriesRow(before).since).toBe(false)
+  })
+
+  it('“It’s something else” stops the gap counting as spent outside', () => {
+    const short = shortBy12(true)
+    const other = somethingElse(short, groceriesRow(short))
+    expect(cardTracker(other).accounts!.joint!.checkedBalance).toMatchObject({ at: '2026-12-08T09:00:00.000Z', reason: 'other', by: 'ada' })
+    expect(groceriesRow(other).check!.reason).toBe('other')
+    expect(groceriesRow(other).outsidePence).toBeUndefined()
+    expect(groceriesLine(other).outsidePence).toBeUndefined()
+    expect(potBalance(other, 'groceries', DAY).balancePence).toBe(potBalance(short, 'groceries', DAY).balancePence)
+  })
+
+  it('“It’s something else” also answers a check made before the pot was flagged', () => {
+    const flagged = shortBy12(false)
+    flagged.budget.pots.find(pot => pot.id === 'groceries')!.main = true
+    expect(groceriesRow(flagged)).toMatchObject({ since: true, outsidePence: 1200 })
+    // The answer is kept on the account with the first check's own time, so of two checks made at once the account's counts.
+    const other = somethingElse(flagged, groceriesRow(flagged))
+    expect(groceriesRow(other).check!.reason).toBe('other')
+    expect(groceriesLine(other).outsidePence).toBeUndefined()
   })
 })

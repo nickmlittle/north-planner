@@ -5,6 +5,7 @@ import { emptyCardTracker } from './cardTracker'
 import { foldMainBalance } from './mainBalance'
 import { checkRow, potChecks } from './potChecks'
 import { checkPotBalance, potBalance } from './potBalances'
+import { potLines } from './sectionsModel'
 import { buildTransferInstructions } from './transferInstructions'
 import { topUpSources } from './topUp'
 import { validMonthlyBudget, type BudgetDestination } from './monthlyBudget'
@@ -95,5 +96,46 @@ describe('a pot flagged as its account’s main balance', () => {
     const checked = checkPotBalance(document, 'going-out', 5000, new Date('2026-12-02T09:00:00Z'))
     expect(checked.card!.pots['going-out']!.checkedBalance!.pence).toBe(5000)
     expect(checked.card!.accounts).toBeUndefined()
+  })
+
+  describe('with a check of its own from before it was flagged', () => {
+    const early = '2026-12-02T09:00:00.000Z', late = '2026-12-03T09:00:00.000Z', today = '2026-12-05'
+    const withChecks = (own?: string, main?: string) => {
+      const document = household(true)
+      if (own) document.card!.pots['going-out'] = { checkedBalance: { pence: 7000, at: own } }
+      if (main) document.card!.accounts = { joint: { checkedBalance: { pence: 12000, at: main } } }
+      return document
+    }
+    /** What every reader of the main balance says it holds, and when it was checked. */
+    const everywhere = (document: BudgetDocument) => ({
+      pot: potBalance(document, 'going-out', today).balancePence,
+      buffer: bufferBalance(document, today)?.balancePence,
+      topUp: topUpSources(document, pot('bills'), today).find(row => row.source.kind === 'pot' && row.source.potId === 'going-out')?.northHasPence,
+      line: potLines(document, month, today).find(row => row.potId === 'going-out')?.lastCheck?.at,
+      row: potChecks(document, potLines(document, month, today), today).accounts[0]!.rows.find(row => row.potId === 'going-out')?.check?.pence,
+    })
+    const says = (pence: number, at: string) => ({ pot: pence, buffer: pence, topUp: pence, line: at, row: pence })
+
+    it('uses the newer of the two, everywhere', () => {
+      expect(everywhere(withChecks(early, late))).toEqual(says(12000, late))
+      expect(everywhere(withChecks(late, early))).toEqual(says(7000, late))
+    })
+
+    it('uses the only one there is', () => {
+      expect(everywhere(withChecks(early))).toEqual(says(7000, early))
+      expect(everywhere(withChecks(undefined, early))).toEqual(says(12000, early))
+    })
+
+    it('takes the next check over it', () => {
+      const document = checkPotBalance(withChecks(late), 'going-out', 9000, new Date('2026-12-04T09:00:00Z'))
+      expect(everywhere(document)).toEqual(says(9000, '2026-12-04T09:00:00.000Z'))
+    })
+
+    it('leaves the account’s check out of an ordinary pot', () => {
+      const document = withChecks(early, late)
+      delete document.budget.pots[0]!.main
+      expect(potBalance(document, 'going-out', today).balancePence).toBe(7000)
+      expect(potLines(document, month, today).find(row => row.potId === 'going-out')!.lastCheck!.at).toBe(early)
+    })
   })
 })

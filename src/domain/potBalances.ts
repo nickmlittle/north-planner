@@ -50,11 +50,16 @@ export function isPotHere(budget: Pick<MonthlyBudget, 'pots'>, potId: string): (
   return destination => destination.kind === 'pot' ? destination.potId === potId : accountId !== undefined && destination.accountId === accountId
 }
 
-/** Where a pot's check is kept: a main pot's is its account's main balance check. */
-function checkedOf(document: Pick<BudgetDocument, 'budget' | 'card'>, potId: string): PotCheck | undefined {
+/**
+ * A pot's last check: read it here, not from where it's kept. A main pot's is kept as its account's main balance check. If
+ * it also has one of its own, from before it was flagged, the newer counts; the account's does when both have the same time.
+ */
+export function checkedOf(document: Pick<BudgetDocument, 'budget' | 'card'>, potId: string): PotCheck | undefined {
   const tracker = cardTracker(document)
   const pot = document.budget.pots.find(row => row.id === potId)
-  return pot?.main ? tracker.accounts?.[pot.accountId]?.checkedBalance : tracker.pots[potId]?.checkedBalance
+  const own = tracker.pots[potId]?.checkedBalance
+  const main = pot?.main ? tracker.accounts?.[pot.accountId]?.checkedBalance : undefined
+  return main && !(own && own.at > main.at) ? main : own
 }
 
 /** Local midnight at the start of a date, as an ISO string: when an assumed bill leaves the pot. */

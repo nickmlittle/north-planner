@@ -29,7 +29,7 @@ export interface CardTracker {
   /** Bills marked paid by hand: what really left, and from where. Absent until the first. */
   billPayments?: BillPayment[]
   /** Account id → what its main balance showed when last checked. */
-  accounts?: Record<string, { checkedBalance?: { pence: number; at: string } }>
+  accounts?: Record<string, { checkedBalance?: PotCheck }>
   /** Bills paid with rows still waiting: what the buffer (or another source) covered for them. At most one per statement. */
   fronts?: Front[]
   /**
