@@ -14,7 +14,7 @@ import { planChanges } from './planChanges'
 import { checkedOf, potBalance } from './potBalances'
 import { potSum, weeklyPace } from './potSum'
 import { potGroup } from './potKinds'
-import { nextPayLands } from './recurringBills'
+import { monthBills, nextPayLands } from './recurringBills'
 import { paydaySteps, stepStatus, waitingOn, type StepTick } from './transferTicks'
 import type { HomeTarget, HouseholdTask } from './householdState'
 import { dayDate } from '../formatting/date'
@@ -94,12 +94,29 @@ function atCheck(document: BudgetDocument, potId: string, checkedAt: string): Bu
 }
 
 /**
- * A Tracked pot's last check, when it was stored as spent outside the Amex: what the bank was short by at the moment it
- * was made (Expected then, less what was checked). What's recorded later doesn't change it.
+ * How much of a check's gap is explained by bills recorded since as paid from the pot and already out of the checked
+ * balance. The pot's own bill was allowed for once its day had come, so only what it cost beyond the plan (as it is now)
+ * counts then, negative when it cost less.
+ */
+function laterBills(document: BudgetDocument, potId: string, checkedAt: string): number {
+  const here = { kind: 'pot', potId } as const, day = localDate(new Date(checkedAt))
+  const planned = { ...document, card: { ...cardTracker(document), billPayments: [] } }
+  return sum((cardTracker(document).billPayments ?? []).filter(row => row.at > checkedAt && row.inBalance && sameDestination(row.source, here)), row => {
+    const own = monthBills(planned, row.month, day).find(bill => bill.itemId === row.itemId && !bill.tracked && bill.date <= day && sameDestination(bill.destination, here))
+    return row.pence - (own?.amountPence ?? 0)
+  })
+}
+
+/**
+ * A Tracked pot's last check, when it was stored as spent outside the Amex: the gap kept with it, less the bills recorded
+ * since that explain it. Nothing else recorded, changed or removed later moves it. A check with no gap kept is worked out:
+ * Expected at the moment it was made, less what was checked.
  */
 export function spentOutside(document: BudgetDocument, potId: string): number | undefined {
   const checked = checkedOf(document, potId)
   if (checked?.reason !== 'spent-outside') return undefined
+  const { shortPence } = checked
+  if (shortPence !== undefined && Number.isSafeInteger(shortPence) && shortPence >= 0) return Math.max(0, shortPence - laterBills(document, potId, checked.at))
   const day = localDate(new Date(checked.at))
   const { expectedPence } = potSum(atCheck(document, potId, checked.at), potId, monthOf(day), day)
   return expectedPence !== undefined ? Math.max(0, expectedPence - checked.pence) : undefined
