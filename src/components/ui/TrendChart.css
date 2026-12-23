@@ -1,4 +1,4 @@
-/* Oak is this month, dotted Oak where it's heading, Pebble how you usually do, a Lichen level for the plan. */
+/* Oak is this month, dotted Oak where it's heading, Pebble the comparison when there is no estimate, a level for the plan. */
 .trend { position: relative; min-width: 0; }
 .trend--mini { display: inline-block; width: 88px; height: 36px; }
 .trend-chart { display: block; overflow: visible; }
@@ -17,3 +17,16 @@
 .trend-cross { stroke: var(--pebble); stroke-width: 1; }
 .trend-hit { fill: transparent; cursor: crosshair; }
 .trend-tip { position: absolute; top: 8px; z-index: 10; pointer-events: none; padding: var(--space-2) var(--space-3); background: var(--ink); color: var(--paper); border-radius: var(--radius-control); font: var(--type-small); white-space: nowrap; }
+
+/* Under this month's line: a hatch to the recorded day, and a sparser, fainter one under where it's heading.
+   A pot row is too small for a hatch, so it has a pale fill. */
+.trend-fill { fill: var(--oak); fill-opacity: .1; }
+.trend-hatch path { stroke: var(--oak); stroke-width: 1; }
+.trend-hatch--now path { stroke-opacity: .42; }
+.trend-hatch--ahead path { stroke-opacity: .28; }
+/* Over the hatch the plan level is darker than Lichen, so it holds. */
+.trend:not(.trend--mini) .trend-plan { stroke: color-mix(in srgb, var(--lichen), var(--pebble) 50%); }
+
+/* Labels sit inside the plot, so each has a halo of the surface to stay clear of a line or the hatch. */
+.trend-chart text.trend-label { paint-order: stroke; stroke: var(--surface-page); stroke-width: 5px; stroke-linejoin: round; }
+.trend--panel text.trend-label { stroke: var(--paper); }

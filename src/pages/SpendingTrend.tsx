@@ -1,6 +1,6 @@
 import { useMemo, useState, type Dispatch, type SetStateAction } from 'react'
 import { FileText } from 'lucide-react'
-import { contentIcon, PageLayout, TrendChart, trendEndTexts, useMobilePresentation } from '../components/ui'
+import { contentIcon, PageLayout, TrendChart, useMobilePresentation } from '../components/ui'
 import { useToast } from '../components/ui/useToast'
 import { destinationNames } from '../domain/accountNames'
 import type { BudgetDocument } from '../domain/budgetDocument'
@@ -127,9 +127,7 @@ export function SpendingTrend({ document, setDocument, month, onMonthChange, onO
     ...sections.map(({ section, trend }) => ({ id: section.side, label: section.title, ...statusTab(trend.status) })),
   ] }
 
-  // Every section's chart shares one label gutter, so plots side by side end together.
   const charts = sections.map(({ section, trend }) => trendChartProps(trend, section.title, month))
-  const alignWith = charts.flatMap(trendEndTexts)
 
   return <>
     <PageLayout className="spending-trend north-foundation" bodyClassName="trend-body" header={header} sections={trendTabs}>{({ panel, phone }) => <>
@@ -150,7 +148,7 @@ export function SpendingTrend({ document, setDocument, month, onMonthChange, onO
               {brief && <p className="trend-sofar">{formatGBP(trend.spentPence / 100)}<span className="muted"> {trend.ended ? 'spent' : 'so far'}</span></p>}
             </div>
             {!brief && <p className="trend-sentence">{sentence}</p>}
-            <div className="trend-chartbox"><TrendChart size="section" {...charts[index]!} alignWith={alignWith}/></div>
+            <div className="trend-chartbox"><TrendChart size="section" {...charts[index]!}/></div>
             <div className="trend-detail">
               <ul className="trend-pots card" aria-label={`${section.title} pots`}>
                 {trend.pots.map(row => potRow(row.potId, titled(row.potId), row.trend, trendChartProps(row.trend, titled(row.potId), month), trend.pots.length === 1))}

@@ -278,9 +278,10 @@ An unchecked pot’s main button is **Check balance**. The panel is a bottom she
 
 - **This month** is a solid Oak line, 2.5px, to the last recorded day, ending in a dot. It is the running total of tracked-pot spending, not today’s date.
 - **Heading for** is a dotted Oak line, always straight, from the dot to the month-end estimate. It is drawn only once a month is sorted.
-- **How you usually do** is a Pebble line, 2px: the average of up to three sorted months by day of the month, or the one sorted month, named. With none it is the plan’s even pace, and it has no label because it ends at the plan.
-- **The plan** is a Lichen level, 1.5px.
-- **Labels** sit at the line ends, in a gutter sized to the longest on the page, so charts side by side end together: **about £611** in Ink at 600, **usually £540** or **November £512**, **plan £550**, nudged apart so they never overlap. The only axis text is the recorded day under the dot, “19 December”. There is no key and no y-axis.
+- **Under this month** the area is hatched in Oak, fine diagonal lines to the recorded day and sparser, fainter ones under “heading for”, so what is recorded and what is a guess look different. It is decoration, behind every line. A pot row is too small for a hatch and has a pale Oak fill.
+- **The plan** is a level, 1.5px, half Lichen and half Pebble so it holds over the hatch; Lichen on a pot row.
+- **One comparison.** The chart is this month against one thing. Once there is an estimate that is the dotted line, and how you usually do is not drawn: it is already in the estimate, in the sentence and in the hover. With no estimate a Pebble line, 2px, stands in: the average of up to three sorted months by day of the month, the one sorted month, or with none the plan’s even pace.
+- **Labels** sit inside the plot, which runs the full width: **plan £550** above the left end of the plan’s line, and at the right end **about £611** in Ink at 600 above the dotted line, or **usually £540** or **November £512** above a named comparison. Each has a halo of the surface. The only axis text is the recorded day under the dot, “19 December”. There is no key, no gutter and no y-axis.
 - **Sizes:** section 190–260px tall, panel 180px, mini 88×36.
 - **Hover** shows a crosshair and a tooltip for the day, for a pointer only; it flips left when it would cover the end labels. Touch and keyboard get the sentences. The section and panel charts are `role="img"` with the figures in their label; the mini chart and the tooltip are `aria-hidden`.
 - **A month that has ended** has no dot, no dotted line and no recorded day. One with nothing recorded yet shows the comparison and the plan alone.

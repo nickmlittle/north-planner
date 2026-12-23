@@ -1,6 +1,5 @@
-import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent } from 'react'
+import { useId, useLayoutEffect, useRef, useState, type PointerEvent } from 'react'
 import { formatGBP, formatGBPWhole } from '../../formatting/money'
-import { trendEndLabels } from './trendEndLabels'
 import './TrendChart.css'
 
 type Props = {
@@ -22,41 +21,32 @@ type Props = {
   size: 'section' | 'panel' | 'mini'
   /** The month's name for the hover, when `recordedLabel` is not there to give it. */
   month?: string
-  /** The end labels of the charts beside this one: the gutter fits the longest of them too, so the plots end together. */
-  alignWith?: string[]
 }
 
 const FALLBACK_WIDTH = 320
 const TIP_GAP = 12
-const LABEL_GAP = 17
-
-/** Text width for sizing the gutter: measured with the page font where a canvas exists, else estimated. */
-let canvas: CanvasRenderingContext2D | null | undefined
-function textWidth(text: string): number {
-  if (canvas === undefined) {
-    try { canvas = /jsdom/.test(navigator.userAgent) ? null : document.createElement('canvas').getContext('2d') } catch { canvas = null }
-  }
-  if (!canvas) return text.length * 7
-  canvas.font = `400 13px ${getComputedStyle(document.body).getPropertyValue('--font-ui') || 'system-ui, sans-serif'}`
-  return canvas.measureText(text).width
-}
+/** How far a label's middle sits above the line it names. */
+const LABEL_RISE = 11
+/** Texture sizes in CSS pixels: the svg is drawn 1:1, so they never scale. */
+const HATCH = 5
+const HATCH_AHEAD = 11
 
 const at = (values: number[], d: number) => values[Math.min(d, values.length - 1)] ?? 0
 const whole = (pence: number) => formatGBPWhole(pence / 100)
 
 /**
- * The month as a running total: solid Oak to the recorded day and a dot, dotted Oak to where it's heading, Pebble for
- * how you usually do, and a Lichen level for the plan. Drawn at its measured width so text stays 13px at every width.
+ * The month as a running total: solid Oak to the recorded day and a dot, dotted Oak to where it's heading, and
+ * the plan as a level. It is this month against one thing: once there is an estimate the comparison is not drawn, and
+ * until then the comparison stands in for it. Drawn at its measured width so text stays 13px at every width.
  */
-export function TrendChart({ running, comparison, estimate, plan, length, recordedLabel, comparisonLabel, label, size, month, alignWith = [] }: Props) {
+export function TrendChart({ running, comparison, estimate, plan, length, recordedLabel, comparisonLabel, label, size, month }: Props) {
   const mini = size === 'mini'
+  const patternId = useId()
   const box = useRef<HTMLDivElement>(null)
   const tipRef = useRef<HTMLDivElement>(null)
   const [measured, setMeasured] = useState(0)
   const [hover, setHover] = useState<{ day: number; x: number } | null>(null)
   const [tipLeft, setTipLeft] = useState<number | null>(null)
-  // The gutter is sized from the page font, so it is measured again once the font has loaded.
-  const [, setFontsLoaded] = useState(false)
 
   useLayoutEffect(() => {
     const el = box.current
@@ -69,25 +59,16 @@ export function TrendChart({ running, comparison, estimate, plan, length, record
     return () => observer.disconnect()
   }, [mini])
 
-  useEffect(() => {
-    if (mini || typeof document === 'undefined' || !document.fonts?.ready) return
-    let live = true
-    void document.fonts.ready.then(() => { if (live) setFontsLoaded(true) })
-    return () => { live = false }
-  }, [mini])
-
   const width = mini ? 88 : measured || FALLBACK_WIDTH
   const height = mini ? 36 : size === 'panel' ? 180 : Math.round(Math.min(260, Math.max(190, width * 0.42)))
   const hasRecorded = running.length > 1
   const recorded = running.length - 1
   const spent = hasRecorded ? at(running, recorded) : 0
 
-  const ends = mini ? [] : trendEndLabels({ estimate, comparison, comparisonLabel, plan, length })
-  const gutter = mini ? 4 : Math.ceil(Math.max(...[...ends.map(e => e.text), ...alignWith].map(textWidth))) + 12
   const top = mini ? 3 : 14
   const bottom = mini ? 3 : 26
   const left = mini ? 2 : 1
-  const plotW = width - gutter - left
+  const plotW = width - left - (mini ? 4 : 1)
   const plotH = height - top - bottom
   const max = Math.max(plan, estimate ?? 0, ...comparison, ...running, 1) * 1.06
   const x = (d: number) => left + d / length * plotW
@@ -96,11 +77,17 @@ export function TrendChart({ running, comparison, estimate, plan, length, record
   const y = (v: number) => top + plotH - (v - min) / (max - min) * plotH
   const line = (values: number[]) => values.map((v, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)} ${y(v).toFixed(1)}`).join('')
 
-  // End labels sit at their line's height, nudged apart so they never overlap, and kept inside the chart.
-  const placed = ends.map(e => ({ ...e, y: y(e.value) })).sort((a, b) => a.y - b.y)
-  placed.forEach((e, i) => { const above = placed[i - 1]; if (above) e.y = Math.max(e.y, above.y + LABEL_GAP) })
-  const overflow = (placed[placed.length - 1]?.y ?? 0) - (top + plotH)
-  if (overflow > 0) placed.forEach(e => { e.y -= overflow })
+  // The area between a line and nothing spent, for the hatch under this month. Decorative.
+  const area = (from: number, to: number, path: string) => `${path}L${x(to).toFixed(1)} ${y(0).toFixed(1)}L${x(from).toFixed(1)} ${y(0).toFixed(1)}Z`
+  const aheadLine = estimate !== undefined && hasRecorded ? `M${x(recorded).toFixed(1)} ${y(spent).toFixed(1)}L${x(length).toFixed(1)} ${y(estimate).toFixed(1)}` : null
+
+  // The plan is named at the left of its line, where a month has barely begun. The one thing this month is drawn
+  // against is named at its end: the estimate, or with none the comparison when it has a name.
+  const drawComparison = estimate === undefined
+  const compEnd = at(comparison, length)
+  const end = estimate !== undefined ? { value: estimate, text: `about ${whole(estimate)}`, strong: true }
+    : comparisonLabel ? { value: compEnd, text: `${comparisonLabel} ${whole(compEnd)}`, strong: false } : null
+  const labelY = (value: number) => (y(value) - LABEL_RISE + 4.5).toFixed(1)
 
   const monthName = month ?? recordedLabel?.split(' ').slice(1).join(' ')
   const compName = comparisonLabel ?? 'even pace'
@@ -131,14 +118,26 @@ export function TrendChart({ running, comparison, estimate, plan, length, record
   const svgProps = mini ? { 'aria-hidden': true as const } : { role: 'img' as const, 'aria-label': label }
   return <div ref={box} className={`trend trend--${size}`} style={mini ? undefined : { height }}>
     <svg className="trend-chart" width={width} height={height} viewBox={`0 0 ${width} ${height}`} {...svgProps}>
+      <g aria-hidden="true">
+        {mini ? hasRecorded && <path className="trend-fill" d={area(0, recorded, line(running))}/> : <>
+          <defs>
+            {([['now', HATCH], ['ahead', HATCH_AHEAD]] as const).map(([part, gap]) => <pattern key={part} id={`${patternId}-${part}`} className={`trend-hatch trend-hatch--${part}`} width={gap} height={gap} patternUnits="userSpaceOnUse">
+              <path d={`M-1 1L1 -1M0 ${gap}L${gap} 0M${gap - 1} ${gap + 1}L${gap + 1} ${gap - 1}`}/>
+            </pattern>)}
+          </defs>
+          {aheadLine && <path d={area(recorded, length, aheadLine)} fill={`url(#${patternId}-ahead)`}/>}
+          {hasRecorded && <path d={area(0, recorded, line(running))} fill={`url(#${patternId}-now)`}/>}
+        </>}
+      </g>
       <line className="trend-base" x1={left} x2={left + plotW} y1={y(0)} y2={y(0)}/>
       <line className="trend-plan" x1={left} x2={left + plotW} y1={y(plan)} y2={y(plan)}/>
-      <path className="trend-ref" d={line(comparison)}/>
-      {estimate !== undefined && hasRecorded && <path className="trend-ahead" d={`M${x(recorded).toFixed(1)} ${y(spent).toFixed(1)}L${x(length).toFixed(1)} ${y(estimate).toFixed(1)}`}/>}
+      {drawComparison && <path className="trend-ref" d={line(comparison)}/>}
+      {aheadLine && <path className="trend-ahead" d={aheadLine}/>}
       {hasRecorded && <path className="trend-now" d={line(running)}/>}
       {hasRecorded && <circle className="trend-dot" cx={x(recorded)} cy={y(spent)} r={mini ? 3 : 4.5}/>}
       {!mini && <>
-        {placed.map(e => <text key={e.text} className={e.strong ? 'trend-strong' : undefined} x={left + plotW + 8} y={(e.y + 4.5).toFixed(1)}>{e.text}</text>)}
+        <text className="trend-label" x={left + 2} y={labelY(plan)}>{`plan ${whole(plan)}`}</text>
+        {end && <text className={end.strong ? 'trend-label trend-strong' : 'trend-label'} x={left + plotW - 4} y={labelY(end.value)} textAnchor="end">{end.text}</text>}
         {hasRecorded && recordedLabel && <text className="trend-strong" x={x(recorded)} y={height - 6} textAnchor="middle">{recordedLabel}</text>}
         {hover && <line className="trend-cross" x1={hover.x} x2={hover.x} y1={top} y2={top + plotH}/>}
         <rect className="trend-hit" x={left} y={0} width={plotW} height={height} data-left={left} data-plot={plotW}

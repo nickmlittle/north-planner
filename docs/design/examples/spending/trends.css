@@ -34,7 +34,13 @@
 .t-chart text { font: var(--type-small); fill: var(--moss); font-variant-numeric: lining-nums; }
 .t-chart text.v { fill: var(--ink); font-weight: 600; }
 .t-base { stroke: var(--lichen); }
-.t-plan { stroke: var(--lichen); stroke-width: 1.5; }
+.t-plan { stroke: color-mix(in srgb, var(--lichen), var(--pebble) 50%); stroke-width: 1.5; }
+.t-chart--mini .t-plan { stroke: var(--lichen); }
+.t-chart text.t-label { paint-order: stroke; stroke: var(--surface-page); stroke-width: 5px; stroke-linejoin: round; }
+.t-fill { fill: var(--oak); fill-opacity: .1; }
+.t-hatch path { stroke: var(--oak); stroke-width: 1; }
+.t-hatch--now path { stroke-opacity: .42; }
+.t-hatch--ahead path { stroke-opacity: .28; }
 .t-ref { fill: none; stroke: var(--pebble); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
 .t-now { fill: none; stroke: var(--oak); stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; }
 .t-ahead { fill: none; stroke: var(--oak); stroke-width: 2.5; stroke-dasharray: 1 5; stroke-linecap: round; }
@@ -74,6 +80,7 @@
 .t-sheet .figure { font: 700 26px/32px var(--font-ui); margin-block: var(--space-3) var(--space-1); font-variant-numeric: lining-nums; }
 .t-sheet .figure .muted { font: var(--type-body); }
 .t-sheet .t-dot { stroke: var(--surface); }
+.t-sheet .t-chart text.t-label { stroke: var(--surface); }
 .t-sheet > .button { width: 100%; margin-block-start: var(--space-4); }
 .t-gone { margin-top: var(--space-4); border-top: var(--hairline) solid var(--divider); }
 .t-gone summary { display: flex; align-items: center; justify-content: space-between; min-height: var(--target); font-weight: 600; cursor: pointer; list-style: none; }
