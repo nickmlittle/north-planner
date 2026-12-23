@@ -86,16 +86,22 @@ it('shows every section, with no row, from 768px', () => {
   for (const name of ['Household', 'Yours', 'Coming up']) expect(screen.getByRole('region', { name })).toBeTruthy()
 })
 
-it('shows Spending one section at a time on a phone: Household, Yours and Transactions', () => {
+it('shows Spending one section at a time on a phone: Household and Yours, with the transactions a press away on the quiet line', () => {
   screenIs(true)
   window.localStorage.setItem('north.transferPerson', 'ada')
-  render(<SpendingScreen view="trend" document={seed()} setDocument={() => {}} month="2026-11" onMonthChange={() => {}} onOpenPot={() => {}} onSort={() => {}} today="2026-11-09"/>)
-  expect(names('Spending sections')).toEqual(['Household', 'Yours', 'Transactions'])
+  const onOpenRecord = vi.fn()
+  const { container } = render(<SpendingScreen view="trend" document={seed()} setDocument={() => {}} month="2026-11" onMonthChange={() => {}} onOpenPot={() => {}} onOpenRecord={onOpenRecord} onSort={() => {}} today="2026-11-09"/>)
+  expect(names('Spending sections')).toEqual(['Household', 'Yours'])
   expect(within(row('Spending sections')).getByRole('tab', { name: 'Household, Needs attention' })).toBeTruthy()
   expect(selected('Spending sections').textContent).toBe('Household')
-  fireEvent.click(within(row('Spending sections')).getByRole('tab', { name: 'Transactions' }))
-  expect(within(screen.getByRole('tabpanel', { name: 'Transactions' })).getByRole('button', { name: /All 10 November transactions/ })).toBeTruthy()
-  expect(screen.queryByRole('region', { name: 'Household' })).toBeNull()
+  // The line under the date says how far spending is recorded, then opens the month's transactions, whichever section shows.
+  const line = container.querySelector('.page-date .page-header-basis')!
+  expect(line.textContent).toMatch(/^Recorded to .+10 transactions$/)
+  fireEvent.click(within(row('Spending sections')).getByRole('tab', { name: /^Yours/ }))
+  fireEvent.click(screen.getByRole('button', { name: '10 transactions' }))
+  expect(onOpenRecord).toHaveBeenCalledTimes(1)
+  // The wide page's Transactions links stay on the wide page.
+  expect(screen.queryByRole('button', { name: /All 10 November transactions/ })).toBeNull()
 })
 
 const renderTrend = () => {
@@ -107,13 +113,13 @@ const choose = (page: string, name: RegExp) => fireEvent.click(within(row(page))
 it('returns to each entry’s own section while the page stays on screen', async () => {
   screenIs(true)
   renderTrend()
-  choose('Spending sections', /^Transactions/)
+  choose('Spending sections', /^Yours/)
   // Changing month is a new entry on the same page: it keeps the section.
   act(() => navigateTo({ view: 'spending', month: '2026-10' }))
-  expect(selected('Spending sections').textContent).toBe('Transactions')
+  expect(selected('Spending sections').textContent).toBe('Yours')
   choose('Spending sections', /^Household/)
   act(() => window.history.back())
-  await waitFor(() => expect(selected('Spending sections').textContent).toBe('Transactions'))
+  await waitFor(() => expect(selected('Spending sections').textContent).toBe('Yours'))
   act(() => window.history.forward())
   await waitFor(() => expect(selected('Spending sections').textContent).toBe('Household'))
 })
@@ -146,7 +152,7 @@ it('puts Spending’s month and ⋯ in the title row, and its date in the page',
     const { container } = renderTrend()
     expect(within(slot).getByRole('button', { name: 'November' })).toBeTruthy()
     expect(within(slot).getByRole('button', { name: 'More Spending options' })).toBeTruthy()
-    expect(slot.textContent).not.toContain('Spending recorded to')
-    expect(container.textContent).toContain('Spending recorded to')
+    expect(slot.textContent).not.toContain('Recorded to')
+    expect(container.textContent).toContain('Recorded to')
   })
 })

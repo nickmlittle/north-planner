@@ -117,11 +117,11 @@ export function SpendingTrend({ document, setDocument, month, onMonthChange, onO
     </li>
   }
 
-  // Phones show one section at a time: Household, Yours (or each adult) and Transactions.
+  // Phones show one section at a time: Household and Yours (or each adult). The transactions open from the quiet line
+  // under the date, on whichever section shows.
   const record = !!task || inMonth > 0 || returns > 0 || paid > 0
   const trendTabs = { label: 'Spending sections', tabs: [
     ...sections.map(({ section, trend }) => ({ id: section.side, label: section.title, ...statusTab(trend.status) })),
-    ...record ? [{ id: 'transactions', label: 'Transactions' }] : [],
   ] }
 
   // Every section's chart shares one label gutter, so plots side by side end together.
@@ -129,7 +129,8 @@ export function SpendingTrend({ document, setDocument, month, onMonthChange, onO
   const alignWith = charts.flatMap(trendEndTexts)
 
   return <>
-    <PageLayout className="spending-trend north-foundation" bodyClassName="trend-body" header={header} sections={trendTabs}>{({ panel, phone }) => <>
+    <PageLayout className="spending-trend north-foundation" bodyClassName="trend-body" header={header} sections={trendTabs}
+      dateLink={record ? { label: inMonth > 0 ? `${inMonth} ${inMonth === 1 ? 'transaction' : 'transactions'}` : 'Transactions', onClick: () => onOpenRecord(), basis: recorded ? `Recorded to ${longDay(recorded)}` : 'Nothing recorded yet' } : undefined}>{({ panel, phone }) => <>
         <div className="trend-sections">{sections.map(({ section, trend }, index) => {
           const id = `spending-${section.side}`
           const heavyId = trend.heavyPotIds[0]
@@ -157,7 +158,7 @@ export function SpendingTrend({ document, setDocument, month, onMonthChange, onO
             </div>
           </section>
         })}</div>
-        {record && <section className="trend-record" aria-labelledby="spending-transactions" {...panel('transactions')}>
+        {record && !phone && <section className="trend-record" aria-labelledby="spending-transactions">
           <h2 className="quiet-heading" id="spending-transactions">Transactions</h2>
           {task && <button type="button" className="task-link" onClick={onSort}>
             <span className="task-text"><span className="task-title">{task.title}</span><span className="task-meta supporting">{toSort > 0 ? stillToSort(month, toSort) : task.meta}</span></span>

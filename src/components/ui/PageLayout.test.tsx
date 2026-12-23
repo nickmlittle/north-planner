@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { act, cleanup, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { PageLayout, type PageLayoutParts } from './PageLayout'
 
 let height = 96
@@ -105,4 +105,23 @@ it.each(['Home', 'SpendingTrend', 'SpendingRecordView', 'PlanScreen'])('%s leave
   const source = readFileSync(resolve(process.cwd(), `src/pages/${page}.tsx`), 'utf8')
   expect(source).toContain('<PageLayout')
   expect(source).not.toMatch(/<PageHeader|useSectionTabs|--pinned-/)
+})
+
+it('ends the phone’s quiet line with a link, on one row with its own shorter words', () => {
+  phone()
+  const onClick = vi.fn()
+  const { container } = render(<PageLayout className="north-foundation" bodyClassName="body" header={{ title: 'December', titleText: 'Spending', titleInDate: true, date: 'Tuesday 8 December', basis: 'Spending recorded to 7 December' }}
+    dateLink={{ label: '58 transactions', onClick, basis: 'Recorded to 7 December' }}>{() => <p>Body</p>}</PageLayout>)
+  const line = container.querySelector('.page-date .page-header-basis')!
+  expect(line).toHaveClass('page-date-linked')
+  expect(line.textContent).toBe('Recorded to 7 December58 transactions')
+  fireEvent.click(within(line as HTMLElement).getByRole('button', { name: '58 transactions' }))
+  expect(onClick).toHaveBeenCalledTimes(1)
+})
+
+it('has no link on a wide page', () => {
+  queries(() => false)
+  render(<PageLayout className="north-foundation" bodyClassName="body" header={{ title: 'December', titleText: 'Spending', date: 'Tuesday 8 December', basis: 'Spending recorded to 7 December' }}
+    dateLink={{ label: '58 transactions', onClick: () => {} }}>{() => <p>Body</p>}</PageLayout>)
+  expect(screen.queryByRole('button', { name: '58 transactions' })).toBeNull()
 })
