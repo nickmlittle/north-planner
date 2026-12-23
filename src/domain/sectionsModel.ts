@@ -73,8 +73,9 @@ export function checkedSince(at: string, payday: string | undefined, today: stri
 
 /**
  * The document without what was recorded after a pot's check, for what the pot was expected to hold then. A bill paid from
- * the pot stays when the checked balance already had it taken off. Sorts stay as they are now: they move money between
- * Left and Waiting to move, never the total. Payday moves and Amex pot top-ups stay too: Expected doesn't read them.
+ * the pot stays when the checked balance already had it taken off. Sorts stay as they are now (the one before isn't kept):
+ * in an open month they move money between Left and Waiting to move, not the total. Paid ticks stay, so ticking one again
+ * changes nothing. Payday moves and Amex pot top-ups stay too: Expected doesn't read them.
  */
 function atCheck(document: BudgetDocument, potId: string, checkedAt: string): BudgetDocument {
   const tracker = cardTracker(document)
@@ -83,7 +84,6 @@ function atCheck(document: BudgetDocument, potId: string, checkedAt: string): Bu
   return { ...document, card: {
     ...tracker,
     transactions: tracker.transactions.filter(row => row.importedAt <= checkedAt),
-    statements: Object.fromEntries(Object.entries(tracker.statements).map(([key, statement]) => [key, statement.ticks ? { ...statement, ticks: Object.fromEntries(Object.entries(statement.ticks).filter(([, tick]) => recorded(tick))) } : statement])),
     ...pot?.movedOut ? { pots: { ...tracker.pots, [potId]: { ...pot, movedOut: pot.movedOut.filter(recorded) } } } : {},
     moves: tracker.moves?.filter(recorded),
     dismissedMoves: tracker.dismissedMoves?.filter(recorded),

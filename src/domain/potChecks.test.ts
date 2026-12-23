@@ -271,6 +271,26 @@ describe('Check pots on a pot that is its account’s main balance', () => {
     }
   })
 
+  it('correcting a bill payment recorded before the check keeps the figure', () => {
+    for (const main of [false, true]) {
+      const document = household(main)
+      const item = document.budget.items.find(row => row.id === 'item-07')!
+      for (const details of [item.spans[0]!.starts, ...Object.values(item.spans[0]!.changes)]) details.destination = GROCERIES
+      // Groceries' own bill, already due, was paid from Holidays: Groceries keeps its money.
+      const paidEarly = bill({ date: '2026-12-22', pence: 8778, source: HOLIDAYS, inBalance: true })(document, '2026-12-22T09:00:00.000Z')
+      const short = checkPotBalance(paidEarly, 'groceries', potSum(paidEarly, 'groceries', '2026-12', '2026-12-23').expectedPence! - 1200, at('2026-12-23T09:00:00.000Z'), { reason: 'spent-outside' })
+      expect(outside(short, '2026-12-23')).toEqual([1200, 1200, 1200])
+      expect(outside(bill({ date: '2026-12-22', pence: 9000, source: HOLIDAYS, inBalance: true })(short, '2026-12-23T10:00:00.000Z'), '2026-12-23')).toEqual([1200, 1200, 1200])
+    }
+  })
+
+  it('unticking Paid and ticking it again leaves a purchase covered before the check covered', () => {
+    const covered = paid(household(false), '2026-12-02T09:00:00.000Z', { dismissedMoves: [{ id: 'd1', cardId: 'amex', transactionId: WAITING.transactionId, destination: GROCERIES, amountPence: WAITING.pence, at: '2026-12-03T09:00:00.000Z' }] })
+    const short = checkPotBalance(covered, 'groceries', potSum(covered, 'groceries', '2026-12', DAY).expectedPence! - 1200, at('2026-12-08T09:00:00.000Z'), { reason: 'spent-outside' })
+    expect(outside(short, DAY)).toEqual([1200, 1200, 1200])
+    expect(outside(paid(short, '2026-12-09T09:00:00.000Z'), DAY)).toEqual([1200, 1200, 1200])
+  })
+
   it('Groceries’ own bill, paid from another pot after the check, leaves the figure alone whatever that pot’s balance had', () => {
     for (const inBalance of [false, true]) {
       const matched = household(false)

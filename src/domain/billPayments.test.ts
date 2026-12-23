@@ -60,6 +60,21 @@ describe('marking a bill as paid', () => {
     expect(billsBeforePayday(undone, 'bills', TODAY).pence).toBe(42000)
   })
 
+  it('keeps when it was first recorded when it’s corrected, unless it now comes off a balance entered since', () => {
+    const first = '2026-12-01T09:00:00.000Z', later = new Date('2026-12-28T09:00:00.000Z')
+    const at = (document: BudgetDocument) => document.card!.billPayments![0]!.at
+    const entered = (iso: string) => { const document = household(); document.card!.pots.bills!.checkedBalance!.at = iso; return recordBillPayment(document, paid(false), new Date(first)) }
+    const before = entered('2026-11-30T09:00:00.000Z'), since = entered('2026-12-05T09:00:00.000Z')
+    expect(at(recordBillPayment(before, paid(false, 'bills', 100), later))).toBe(first)
+    expect(at(recordBillPayment(since, paid(true, 'bills', 100), later))).toBe(first)
+    const takenOff = recordBillPayment(since, paid(false, 'bills', 100), later)
+    expect(at(takenOff)).toBe(later.toISOString())
+    expect(potBalance(takenOff, 'bills', '2026-12-28').balancePence).toBe(14900)
+    expect(at(recordBillPayment(before, paid(true, 'spare'), later))).toBe(later.toISOString())
+    // Undo records the payment as it was, at its own time.
+    for (const payment of [paid(false), paid(true)]) expect(at(recordBillPayment(takenOff, payment, new Date(first)))).toBe(first)
+  })
+
   it('answers “was it already out?” from the dates, and not on the day of the check', () => {
     const at = '2026-12-18T08:00:00.000Z'
     expect([alreadyInBalance('2026-12-17', at), alreadyInBalance('2026-12-19', at), alreadyInBalance(TODAY, at)]).toEqual([true, false, undefined])

@@ -1,10 +1,9 @@
 import { useId, useState } from 'react'
 import { destinationNames } from '../domain/accountNames'
-import { alreadyInBalance } from '../domain/billPayments'
+import { alreadyInBalance, sourceCheck } from '../domain/billPayments'
 import type { BudgetDocument } from '../domain/budgetDocument'
-import { cardTracker, destinationKey, localDate, parsePence, type BillPayment } from '../domain/cardTracker'
+import { destinationKey, localDate, parsePence, type BillPayment } from '../domain/cardTracker'
 import type { BudgetDestination } from '../domain/monthlyBudget'
-import { potBalance } from '../domain/potBalances'
 import { topUpSources } from '../domain/topUp'
 import { longDay } from '../formatting/date'
 import { pounds } from './spendingFormat'
@@ -22,11 +21,6 @@ type Props = {
   onRemove: () => void
 }
 
-/** What the source held when it was last entered. */
-function entered(document: BudgetDocument, source: BudgetDestination, today: string) {
-  return source.kind === 'pot' ? potBalance(document, source.potId, today).checked : cardTracker(document).accounts?.[source.accountId]?.checkedBalance
-}
-
 /** What really paid a bill: how much, when, from where, and whether the balance North has already allows for it. */
 export function BillPaymentForm({ id, document, potId, today, plannedPence, payment, onSave, onRemove }: Props) {
   const own: BudgetDestination = { kind: 'pot', potId }
@@ -40,7 +34,7 @@ export function BillPaymentForm({ id, document, potId, today, plannedPence, paym
   const errorId = useId()
 
   const source = sources.find(row => destinationKey(row) === from) ?? own
-  const check = entered(document, source, today)
+  const check = sourceCheck(document, source)
   const pence = parsePence(amount)
   // A record already made keeps its answer, unless the balance has been entered again since: that one allows for it.
   const kept = payment && payment.date === date && destinationKey(payment.source) === from
