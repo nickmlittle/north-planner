@@ -324,3 +324,31 @@ describe('covered another way', () => {
     expect(potReferences(place(document, 'shoes', pot('groceries'), 4000), 'ada-treats').other).toBe(1)
   })
 })
+
+describe('a £40.00 purchase with £15.00 coming back on the next bill', () => {
+  const refund = (document: BudgetDocument, pence = 1500) => linkRefund(add(document, tx('shoes-back', '2026-12-10', -pence, null, DEC)), 'shoes-back', 'shoes', true, at('2026-12-11'))
+  const start = (lines: Parameters<typeof sortTransaction>[2]) => sortTransaction(household(tx('shoes', '2026-11-20', 4000, null)), 'shoes', lines, at('2026-11-21'))
+  const send = (document: BudgetDocument, date: string) => tickAllMoves(document, 'ada', at(date), date).document
+
+  it('all of it sent first: the refund goes back', () => {
+    const document = add(pay(send(start([{ amountPence: 4000, destination: pot('ada-treats') }]), '2026-12-01')), tx('shoes-back', '2026-12-10', -1500, pot('ada-treats'), DEC))
+    expect([intoRows(document), backRows(document)]).toEqual([[], [[TREATS, 1500]]])
+  })
+
+  it('waiting for the refund: nothing is asked for, then the net', () => {
+    const document = pay(start(someGoingBackLines({ amountPence: 4000 }, pot('ada-treats'))))
+    expect([intoRows(document), backRows(document)]).toEqual([[], []])
+    expect([intoRows(refund(document)), backRows(refund(document))]).toEqual([[[TREATS, 2500]], []])
+  })
+
+  it.each(['before', 'after'])('only what is owed sent now, %s the bill is paid: the refund settles the rest', when => {
+    const split = start([{ amountPence: 2500, destination: pot('ada-treats'), item: 'Kept' }, { amountPence: 1500, destination: pot('ada-treats'), item: 'Going back', expectingBack: true }])
+    const document = when === 'before' ? split : pay(split)
+    expect(intoRows(document)).toEqual([[TREATS, 2500]])
+    const sent = when === 'before' ? pay(send(document, '2026-12-01')) : send(document, '2026-12-09')
+    expect([intoRows(sent), backRows(sent)]).toEqual([[], []])
+    expect([intoRows(refund(sent)), backRows(refund(sent))]).toEqual([[], []])
+    // £12.00 came back, not £15.00: the £3.00 is asked for.
+    expect([intoRows(refund(sent, 1200)), backRows(refund(sent, 1200))]).toEqual([[[TREATS, 300]], []])
+  })
+})
