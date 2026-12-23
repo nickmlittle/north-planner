@@ -33,7 +33,7 @@ const AMEX_ONLY = ['amex', 'renew-due'].includes(base)
 const CHECKING = state === 'checking'
 const NOTHING_NEW = base === 'nothing-new'
 const OLD = '16/12 21:40'
-const APPROVE = '../account-setup/setup.html?state=again' // straight to approving
+const APPROVE = '../account-setup/setup.html?state=again' // straight to approving; -early is before access ends
 const SAVED = asked.get('saved') // the typed balance, once saved here
 const CHASE_DUE = !(FRESH || AMEX_ONLY || BEHIND || ENDED || SAVED)
 /** One account: its name, what it was last updated by and when, whether it's due, and what pressing it does. */
@@ -129,7 +129,7 @@ function accountList() {
     return `<li>${opens === 'any' ? press() : `<div class="on-computer">${press()}</div><div class="on-phone"><div class="task-link">${text(late ? ' · needs a computer' : '')}</div></div>`}</li>`
   }
   const group = (title, list) => list.length ? `<section><h3 class="pot-group">${title}</h3><ul>${list.map(row).join('')}</ul></section>` : ''
-  const fix = ENDED || RENEW && !BEN ? `<section class="account-fix"><span class="task-text"><span class="task-title">Ada’s Monzo</span><span class="task-meta supporting">${BEN ? 'Ada needs to approve Monzo again' : ENDED ? 'North can’t check Monzo until you approve it again' : 'Approve again by 29 December'}</span></span>${BEN ? '' : `<a class="button button--outline button--small" href="${APPROVE}">Approve again</a>`}</section>` : ''
+  const fix = ENDED || RENEW && !BEN ? `<section class="account-fix"><span class="task-text"><span class="task-title">Ada’s Monzo</span><span class="task-meta supporting">${BEN ? 'Ada needs to approve Monzo again' : ENDED ? 'North can’t check Monzo until you approve it again' : 'Approve again by 29 December'}</span></span>${BEN ? '' : `<a class="button button--outline button--small" href="${ENDED ? APPROVE : `${APPROVE}-early`}">Approve again</a>`}</section>` : ''
   const fine = mine.filter((a) => !a.due), theirs = accounts.filter((a) => a.of === OTHER)
   const check = (cls, kind = 'outline') => `<button type="button" class="button button--${kind} ${cls}"${CHECKING ? ' disabled' : ' data-check'}>${CHECKING ? 'Checking…' : 'Check now'}</button>`
   // Update is for something a person has to bring in. When only the banks can be asked again, it's Check now, as on the phone.
