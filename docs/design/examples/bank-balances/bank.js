@@ -26,7 +26,8 @@ const COPY = icon('<rect x="5.5" y="5.5" width="8" height="8" rx="1.5"/><path d=
 const DOTS = '<svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><circle cx="3" cy="8" r="1.4"/><circle cx="8" cy="8" r="1.4"/><circle cx="13" cy="8" r="1.4"/></svg>'
 const nav24 = (path, size) => `<svg aria-hidden="true" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">${path}</svg>`
 const NAV = [['Home', '<path d="M4 10.5L12 4l8 6.5V20h-5.5v-6h-5v6H4z"/>'], ['Spending', '<rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M7 15h4"/>'], ['Plan', '<rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/>']]
-const LAST = 'last checked 09:12'
+// A time is "09:12" today and "16/12 21:40" on an earlier day. Payday's last check was the same morning; Home's and the pots' the evening before.
+const LAST = state.startsWith('payday') ? 'last checked 09:12' : 'last checked 16/12 21:40'
 
 // ——— The page around each screen ———
 function shell(current, body) {
