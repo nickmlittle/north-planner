@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { useState } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { decodeBudgetDocument, newBudgetDocument, type BudgetDocument } from '../domain/budgetDocument'
 import { arrivalDate, confirmPay, snoozePay } from '../domain/payConfirmation'
 import { longDayDate } from '../formatting/date'
@@ -831,20 +831,33 @@ describe('Is your pay in?', () => {
     renderHome(asking(), '2026-11-28')
     expect(cardMeta()).toMatch(/^Ada · expected Friday 27 November · £[\d,]+$/)
   })
-  it('Not yet hides the card until tomorrow, and Undo brings it back', () => {
+  it('Not yet hides the card for an hour, and Undo brings it back', () => {
     window.localStorage.setItem('north.transferPerson', 'ada')
     let latest!: BudgetDocument
     render(<Live initial={asking()} today="2026-11-27" onOpen={vi.fn()} onChange={document => { latest = document }}/>)
     const before = JSON.stringify(latest)
     fireEvent.click(card().getByRole('button', { name: 'Not yet' }))
     expect(card().queryByText('Is your pay in?')).toBeNull()
-    expect(latest.payConfirmations?.['2026-12']?.ada).toEqual({ notYetOn: '2026-11-27' })
+    expect(latest.payConfirmations?.['2026-12']?.ada).toEqual({ notYetOn: '2026-11-27', notYetAt: expect.any(String) })
+    expect(screen.getByText('We’ll ask again in an hour')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
     expect(card().getByText('Is your pay in?')).toBeInTheDocument()
     expect(JSON.stringify(latest)).toBe(before)
     cleanup()
     renderHome(snoozed(asking(), '2026-11-27'), '2026-11-28')
     expect(card().getByText('Is your pay in?')).toBeInTheDocument()
+  })
+  it('asks again by itself once the hour is up', () => {
+    window.localStorage.setItem('north.transferPerson', 'ada')
+    vi.useFakeTimers({ now: new Date('2026-11-27T09:00:00Z') })
+    try {
+      renderHome(snoozed(asking(), '2026-11-27'), '2026-11-27')
+      expect(card().queryByText('Is your pay in?')).toBeNull()
+      act(() => { vi.advanceTimersByTime(59 * 60_000) })
+      expect(card().queryByText('Is your pay in?')).toBeNull()
+      act(() => { vi.advanceTimersByTime(2 * 60_000) })
+      expect(card().getByText('Is your pay in?')).toBeInTheDocument()
+    } finally { vi.useRealTimers() }
   })
 })
 const snoozed = (document: BudgetDocument, day: string) => snoozePay(document, '2026-12', 'ada', day)
