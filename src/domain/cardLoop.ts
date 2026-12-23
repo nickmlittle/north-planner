@@ -3,7 +3,7 @@ import { cancelMatch } from './cardRefunds'
 import { transactionsToSort } from './cardSorting'
 import { cardTracker, destinationKey, type CardAccount, type CardTracker, type MovedLine } from './cardTracker'
 import { billPaid, toMove, type ToMoveRow } from './setAside'
-import { billOutstanding, floatTopUp } from './payFloat'
+import { billOutstanding, floatParts, floatTopUp, type FloatPart } from './payFloat'
 import { formatGBP } from '../formatting/money'
 
 /**
@@ -58,18 +58,35 @@ function betweenAccounts(document: Pick<BudgetDocument, 'budget'>, lines: readon
  * money. What a top-up at Pay already put in for them isn't owed to that bill. It still moves, then goes back as extra.
  */
 export function owedFromPaidBills(document: Pick<BudgetDocument, 'budget' | 'card' | 'ticks'>, card: CardAccount, today: string): { rows: ToMoveRow[]; pence: number } {
+  const bills = [...movingFromPaidBills(document, card, today).values()]
+  return { rows: bills.flatMap(bill => bill.rows), pence: bills.reduce((sum, bill) => sum + bill.pence, 0) }
+}
+
+/** `owedFromPaidBills`, bill by bill. */
+function movingFromPaidBills(document: Pick<BudgetDocument, 'budget' | 'card' | 'ticks'>, card: CardAccount, today: string): Map<string, { rows: ToMoveRow[]; pence: number }> {
   const tracker = cardTracker(document)
   const bills = new Map<string, ToMoveRow[]>()
   for (const row of loopMoveRows(document, card.id, today)) if (billPaid(tracker, row.transaction.statementKey)) bills.set(row.transaction.statementKey, [...bills.get(row.transaction.statementKey) ?? [], row])
-  const owed: { rows: ToMoveRow[]; pence: number } = { rows: [], pence: 0 }
+  const owed = new Map<string, { rows: ToMoveRow[]; pence: number }>()
   for (const [key, rows] of bills) {
     const moving = movingPence(rows, card)
     const pence = floatTopUp(tracker, key) > 0 ? Math.min(moving, billOutstanding(document, key)) : moving
     if (!pence && moving) continue
-    owed.rows.push(...rows)
-    owed.pence += pence
+    owed.set(key, { rows, pence })
   }
   return owed
+}
+
+/** A paid bill that still owes the card's pot more than it has to move, and what that waits on. */
+export type LentBill = { statementKey: string; pence: number; parts: FloatPart[] }
+
+/** The paid bills the card's pot is still lending to, oldest first: what's to sort, waiting on someone or on its way back. */
+export function lentToPaidBills(document: Pick<BudgetDocument, 'budget' | 'card' | 'ticks'>, card: CardAccount, today: string): LentBill[] {
+  const tracker = cardTracker(document), moving = movingFromPaidBills(document, card, today)
+  return Object.keys(tracker.statements).filter(key => tracker.statements[key]!.cardId === card.id && billPaid(tracker, key)).sort().flatMap(key => {
+    const pence = billOutstanding(document, key) - (moving.get(key)?.pence ?? 0)
+    return pence > 0 ? [{ statementKey: key, pence, parts: floatParts(document, key) }] : []
+  })
 }
 
 /** "4 to sort · £140.59 to move", naming only the parts that aren't zero. */

@@ -15,10 +15,14 @@ export const floatTopUpId = (statementKey: string, id: string) => `${TOP_UP}${st
 
 const paidAt = (tracker: Pick<CardTracker, 'statements'>, key: string) => tracker.statements[key]?.ticks?.[SETTLE_PAY_KEY]
 
-/** What was topped up into the Amex pot for this bill at Pay (from the buffer, or for a short). */
-export function floatTopUp(tracker: Pick<CardTracker, 'gapMoves'>, statementKey: string): number {
+const LATER = 'later-'
+/** A top-up made at a later bill's Pay, for what this paid bill still owed. */
+export const laterTopUpId = (statementKey: string, id: string) => floatTopUpId(statementKey, `${LATER}${id}`)
+
+/** What was topped up into the Amex pot for this bill: at its own Pay (`own` alone), and at a later bill's for what it still owed. */
+export function floatTopUp(tracker: Pick<CardTracker, 'gapMoves'>, statementKey: string, own = false): number {
   const prefix = `${TOP_UP}${statementKey}:`
-  return (tracker.gapMoves ?? []).filter(row => row.id.startsWith(prefix)).reduce((sum, row) => sum - row.pence, 0)
+  return (tracker.gapMoves ?? []).filter(row => row.id.startsWith(prefix) && !(own && row.id.startsWith(`${prefix}${LATER}`))).reduce((sum, row) => sum - row.pence, 0)
 }
 
 /** Each of the bill's purchases and refunds with what it still owes the Amex pot: its amount less what has moved in. */
@@ -46,7 +50,15 @@ export function billOutstanding(document: Pick<BudgetDocument, 'budget' | 'card'
     - (fronted.has(transaction.id) ? 0 : pence - [...dismissed.get(transaction.id)?.values() ?? []].reduce((total, row) => total + row.pence, 0)), 0)
   const out = tick.amountPence - settled
   const topUp = floatTopUp(tracker, statementKey)
-  return topUp > 0 ? Math.max(0, out - topUp) : out
+  // A refund on a later bill that's still to move pays its purchase back, so what was topped up for that is no longer needed.
+  return topUp > 0 ? Math.max(0, out - topUp, Math.min(out, refundedLater(tracker, statementKey))) : out
+}
+
+/** Linked refunds of this bill's purchases that are on other bills, sorted and not moved yet. */
+function refundedLater(tracker: CardTracker, statementKey: string): number {
+  const bought = new Set(statementTransactions(tracker, statementKey).map(row => row.id))
+  const keys = new Set(tracker.transactions.filter(row => row.statementKey !== statementKey && row.sort && row.refundOf && bought.has(row.refundOf.transactionId)).map(row => row.statementKey))
+  return [...keys].flatMap(key => owing(tracker, key)).filter(({ transaction }) => transaction.sort && transaction.refundOf && bought.has(transaction.refundOf.transactionId)).reduce((sum, { pence }) => sum + Math.max(0, -pence), 0)
 }
 
 /** Σ every paid bill's outstanding float: what the Amex pot is under for the bills still in it. */
@@ -68,7 +80,7 @@ export type FloatPart = { kind: FloatPartKind; key: string; count: number; pence
 
 /**
  * What the Amex pot floats for a bill, by part: waiting rows by who or what they wait on, returns on their way back, and
- * rows still to sort. Each is what it still owes the pot. Sorted rows still to move aren't floated: they move first.
+ * rows still to sort. Each is what it still owes the pot, so rows a stored Front covered are left out. Sorted rows still to move aren't floated: they move first.
  */
 export function floatParts(document: Pick<BudgetDocument, 'card'>, statementKey: string): FloatPart[] {
   const tracker = cardTracker(document)
@@ -81,7 +93,9 @@ export function floatParts(document: Pick<BudgetDocument, 'card'>, statementKey:
     part.pence += pence
     parts.set(key, part)
   }
+  const fronted = new Set(frontOf(tracker, statementKey)?.transactions.map(row => row.transactionId))
   for (const { transaction, pence } of owing(tracker, statementKey)) {
+    if (fronted.has(transaction.id)) continue
     if (held.has(transaction.id)) add('return', 'return', held.get(transaction.id)!)
     else if (!transaction.sort && isWaiting(transaction)) add('waiting', `waiting:${transaction.waiting!.on.kind === 'person' ? transaction.waiting!.on.personId : 'discuss'}`, pence, transaction.waiting!.on)
     else if (!transaction.sort) add('to-sort', 'to-sort', pence)
@@ -104,6 +118,6 @@ export function paidRecord(document: Pick<BudgetDocument, 'card'>, statementKey:
   const movedBy = new Map<string, number>()
   for (const move of tracker.moves ?? []) if (move.at <= tick.at) for (const row of move.transactions) movedBy.set(row.transactionId, (movedBy.get(row.transactionId) ?? 0) + row.lines.reduce((sum, line) => sum + line.amountPence, 0))
   const inPot = statementTransactions(tracker, statementKey).filter(row => row.kind !== 'payment').reduce((sum, row) => sum + (movedBy.get(row.id) ?? 0), 0)
-  const topUpPence = floatTopUp(tracker, statementKey)
+  const topUpPence = floatTopUp(tracker, statementKey, true)
   return { at: tick.at, pence: tick.amountPence, floatedPence: Math.max(0, tick.amountPence - inPot - topUpPence), topUpPence }
 }

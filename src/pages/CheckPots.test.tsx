@@ -5,6 +5,7 @@ import { useState } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { decodeBudgetDocument, newBudgetDocument, type BudgetDocument } from '../domain/budgetDocument'
+import { SETTLE_PAY_KEY, setSettleTick } from '../domain/cardStatements'
 import { savePotKind } from '../domain/potKinds'
 import { checkPotBalance } from '../domain/potBalances'
 import { recordMove } from '../domain/setAside'
@@ -205,10 +206,34 @@ it('the Amex pot short opens the top-up picker, and its extra offers Move £X ba
   expect(cardTracker(saved!).pots['amex-pot']!.checkedBalance).toMatchObject({ pence: north })
   // The move is recorded against its source.
   expect(cardTracker(saved!).gapMoves?.at(-1)).toMatchObject({ pence: -580, destination: { kind: 'account', accountId: 'joint' } })
+  // November's closed bill has £195.79 to sort and nothing else to cover it, so that much extra stays.
+  typeIn(joint(), 'Amex in Monzo', north + 1000)
+  expect(within(joint()).getByText('£10.00 more in Monzo')).toBeInTheDocument()
+  expect(within(joint()).queryByRole('button', { name: /back to Monzo Joint/ })).toBeNull()
+  typeIn(joint(), 'Amex in Monzo', north + 19579 + 1000)
+  fireEvent.click(within(joint()).getByRole('button', { name: 'Move £10.00 back to Monzo Joint' }))
+  fireEvent.click(within(joint()).getByRole('button', { name: 'Sent it' }))
+  expect(cardTracker(saved!).pots['amex-pot']!.checkedBalance).toMatchObject({ pence: north + 19579 })
+  expect(screen.getByText('Amex: moved £10.00 back.')).toBeInTheDocument()
+  cleanup()
+  // Before the bill closes, all of it goes back.
+  render(<Harness initial={document} person="ada" onChange={next => { saved = next }}/>)
   typeIn(joint(), 'Amex in Monzo', north + 1000)
   fireEvent.click(within(joint()).getByRole('button', { name: 'Move £10.00 back to Monzo Joint' }))
   fireEvent.click(within(joint()).getByRole('button', { name: 'Sent it' }))
   expect(cardTracker(saved!).pots['amex-pot']!.checkedBalance).toMatchObject({ pence: north })
+})
+
+it('offers back what comes in after extra money paid a bill', () => {
+  // November's £649.23 is paid with £195.79 still to sort and £140.59 to move, from a pot checked to hold enough.
+  let document = seed()
+  document = checkPotBalance(document, 'amex-pot', 64923, new Date(`${DEC}T08:00:00Z`))
+  document = setSettleTick(document, 'amex:2026-11-24', SETTLE_PAY_KEY, 64923, new Date(`${DEC}T08:30:00Z`))
+  render(<Harness initial={document} person="ada" today={DEC}/>)
+  const joint = screen.getByRole('region', { name: 'Monzo Joint' })
+  expect(northOf(document, 'amex-pot')).toBe(0)
+  typeIn(joint, 'Amex in Monzo', 4000)
+  expect(within(joint).getByRole('button', { name: 'Move £40.00 back to Monzo Joint' })).toBeInTheDocument()
 })
 
 it('ends with Done, which returns to whatever opened the page, and the other person’s pots open with a chevron', () => {

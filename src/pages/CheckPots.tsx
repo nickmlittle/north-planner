@@ -3,6 +3,8 @@ import { useContext, useId, useState, type Dispatch, type SetStateAction, useEff
 import { contentIcon, FieldError, MoveStep, PageHeader } from '../components/ui'
 import { useToast } from '../components/ui/useToast'
 import type { BudgetDocument } from '../domain/budgetDocument'
+import { neededInPot } from '../domain/billSum'
+import { shouldHold } from '../domain/setAsideCheck'
 import { cardLoop, loopCard } from '../domain/cardLoop'
 import { cardTracker, localDate, parsePence, POT_CHECK_REASONS, type PotCheckReason } from '../domain/cardTracker'
 import { householdState } from '../domain/householdState'
@@ -195,6 +197,8 @@ function AccountCheck({ document, setDocument, account, names, by, today, now, o
   // Rows still needing a figure or an answer: not checked since payday, or typed with a gap.
   const left = account.rows.filter(row => !matching.includes(row) && (!row.since || parsed.has(row.key) || invalid.has(row.key))).length
   const clear = (key: string) => setTyped(current => { const next = { ...current }; delete next[key]; return next })
+  /** What the Amex pot shows beyond what it should hold and what its bills need. */
+  const extraIn = (shows: number) => { const cardId = loopCard(cardTracker(document))!.id; return shows - shouldHold(document, cardId) - neededInPot(document, cardId, today) }
   const close = () => { setOpen(null); setReason(null); setNote('') }
   /** A figure differs from the one on screen when this one was typed. */
   const moved = (row: CheckRow, base: EditBase) => {
@@ -238,7 +242,7 @@ function AccountCheck({ document, setDocument, account, names, by, today, now, o
         const gap = shows === undefined ? undefined : gapOf(row, shows)
         const opened = open?.key === row.key ? open.kind : null
         const topUp = open?.key === row.key && open.kind === 'top-up' ? open : null, target = { kind: 'pot' as const, potId: row.potId }
-        const back = row.kind === 'amex' && gap && gap > 0 ? extraBack(document, gap) : undefined
+        const back = row.kind === 'amex' && gap && gap > 0 ? extraBack(document, extraIn(shows!)) : undefined
         const elseButton = (onClick: () => void) => <button type="button" className="button button--quiet" onClick={onClick}>It’s something else</button>
         const result = invalid.has(row.key) ? <FieldError id={`${fieldId}-error`}>Enter it like 1240.00</FieldError>
           : gap && spentOutsideGap(row, gap) ? <span className="check-gap is-counted"><span className="check-ok"><Check aria-hidden="true"/>{bank} has {pounds(-gap)} less · counted as spent outside the Amex</span>
@@ -272,7 +276,7 @@ function AccountCheck({ document, setDocument, account, names, by, today, now, o
             <span className="check-actions"><button type="button" className="button button--quiet" onClick={close}>Cancel</button></span>
           </div>}
           {opened === 'back' && back && <div className="check-panel card" role="cell">
-            <ol className="steps"><MoveStep text={back.text} copyPence={back.pence} done={false} onSent={() => save(row, row.north!, `${name}: moved ${pounds(back.pence)} back. It matches ${bank} now.`)}/></ol>
+            <ol className="steps"><MoveStep text={back.text} copyPence={back.pence} done={false} onSent={() => save(row, shows! - back.pence, `${name}: moved ${pounds(back.pence)} back.${back.pence === gap ? ` It matches ${bank} now.` : ''}`)}/></ol>
             <span className="check-actions"><button type="button" className="button button--quiet" onClick={close}>Cancel</button></span>
           </div>}
           {opened === 'explain' && gap && <div className="check-panel card" role="cell">

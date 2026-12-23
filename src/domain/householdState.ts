@@ -1,10 +1,11 @@
 import type { BudgetDocument } from './budgetDocument'
-import { billSum, homeBill, type BillSum } from './billSum'
-import { cardLoop, type CardLoop } from './cardLoop'
+import { billSum, homeBill, neededInPot, type BillSum } from './billSum'
+import { cardLoop, lentToPaidBills, type CardLoop, type LentBill } from './cardLoop'
+import { floatParts } from './payFloat'
 import { monthSpending, type DestinationSpending, type PaceBasis } from './cardSpending'
 import { paidOutside, statementSummary } from './cardStatements'
 import { lastImport, transactionsWaiting, type WaitingGroup } from './cardSorting'
-import { addDays, cardTracker, daysBetween, daysInMonth, firstDayOf, lastDayOf, localDate, monthOf, shiftMonth, type WaitingOn } from './cardTracker'
+import { addDays, cardTracker, daysBetween, daysInMonth, firstDayOf, lastDayOf, localDate, monthOf, parseStatementKey, shiftMonth, type WaitingOn } from './cardTracker'
 import { jointWaitingOn, payerStates, whosePay } from './jointGate'
 import { moneyArrivesDates, monthPaydayPlans } from './monthStages'
 import { checksFor, potChecks } from './potChecks'
@@ -18,7 +19,7 @@ import { weeklyPace } from './potSum'
 import { priceRisesInView, type PriceRiseInView } from './priceReminders'
 import { renewalsInView } from './recurringBills'
 import { reviewFlow, type ReviewFlow } from './reviewFlow'
-import { amexState, amexStatusLine, billRowText, makeFitTask, paydayMonth, paydayMonths as paydayModel, planAnswer, planState, potLines, spentOutside, type AmexState, type PaydayState, type PaydayStepLine, type PlanState, type PotLine } from './sectionsModel'
+import { amexState, amexStatusLine, billRowText, makeFitTask, paydayMonth, paydayMonths as paydayModel, payCover, planAnswer, planState, potLines, spentOutside, type AmexState, type PaydayState, type PaydayStepLine, type PlanState, type PotLine } from './sectionsModel'
 import { setAsideCheck } from './setAsideCheck'
 import { householdProgress, paydaySteps, personProgress, stepStatus } from './transferTicks'
 import { dayDate } from '../formatting/date'
@@ -200,11 +201,12 @@ export function nowMonth(document: Pick<BudgetDocument, 'budget' | 'household' |
  * £50.00 waiting", or "£1,250.00, all in the Amex pot". Once the bill has closed with nothing to move or sort, what's
  * waiting or expected back is what the Amex pot floats at Pay. The parts always add up to the bill.
  */
-export function billSentence(bill: Pick<BillSum, 'open' | 'billPence' | 'inPotPence' | 'toMovePence' | 'toSortPence' | 'waitingPence' | 'expectingBackPence'>, potName = 'the Amex pot'): string {
+export function billSentence(bill: Pick<BillSum, 'open' | 'billPence' | 'inPotPence' | 'toMovePence' | 'toSortPence' | 'waitingPence' | 'expectingBackPence'> & Partial<Pick<BillSum, 'lentPence'>>, potName = 'the Amex pot'): string {
+  const lentPence = bill.lentPence ?? 0
   const fronted = !bill.open && bill.toMovePence === 0 && bill.toSortPence === 0
   const parts: Array<[number, string]> = fronted
-    ? [[bill.inPotPence, `in ${potName}`], [bill.waitingPence + bill.expectingBackPence, `${potName} floats`]]
-    : [[bill.inPotPence, `in ${potName}`], [bill.toMovePence, 'to move'], [bill.toSortPence, 'to sort'], [bill.waitingPence, 'waiting'], [bill.expectingBackPence, 'expecting back']]
+    ? [[bill.inPotPence, `in ${potName}`], [lentPence, 'lent to earlier bills'], [bill.waitingPence + bill.expectingBackPence, `${potName} floats`]]
+    : [[bill.inPotPence, `in ${potName}`], [lentPence, 'lent to earlier bills'], [bill.toMovePence, 'to move'], [bill.toSortPence, 'to sort'], [bill.waitingPence, 'waiting'], [bill.expectingBackPence, 'expecting back']]
   const shown = parts.filter(([pence]) => pence !== 0)
   if (!shown.length) return bill.billPence === 0 ? 'nothing yet' : pounds(bill.billPence)
   if (shown.length === 1 && shown[0]![1] === `in ${potName}` && shown[0]![0] === bill.billPence) return `${pounds(bill.billPence)}, all in ${potName}`
@@ -280,17 +282,21 @@ export function householdState(document: BudgetDocument, today: string = localDa
   // Closed bills not paid yet, oldest first: what's still to move or sort before each is due.
   const closedBills = card ? unpaidClosedBills(document, card.id, today) : []
   const urgentBill = closedBills.find(bill => bill.fromPot && !bill.covered && daysBetween(today, bill.dueDate) <= TASK_DUE_DAYS)
+  const forBill = (bill: ClosedBill) => `For the ${monthName(bill.closeDate.slice(0, 7))} bill · due ${dayDate(bill.dueDate)}`
+  const lent = card?.setAside ? lentToPaidBills(document, card, today) : []
   if (flow) {
     // The card loop is one task: sort, then move what's sorted into the Amex pot (Moves).
     const loop = cardLoop(document, today)
     const due = urgentBill ? { due: urgentBill.dueDate } : {}
+    // A closed bill the pot can't pay while an earlier bill's rows are still to sort: sorting them is for that bill.
+    const sortsFor = closedBills.find(bill => bill.shortPence > 0 && lent.some(row => row.parts.some(part => part.kind === 'to-sort')))
     const sortTarget: HomeTarget = { view: 'spending', section: 'sort' }
     if (loop && loop.toSort > 0) {
       add({ key: 'card-loop', kind: 'card-loop', owner: EITHER, title: `Sort ${plural(loop.toSort, 'new transaction')}`, action: `Sort ${loop.toSort}`,
-        meta: `Then move them into ${amexPot}${loop.toMovePence > 0 ? `: ${pounds(loop.toMovePence)} so far` : ''}`, ...due, target: sortTarget })
+        meta: sortsFor ? forBill(sortsFor) : `Then move them into ${amexPot}${loop.toMovePence > 0 ? `: ${pounds(loop.toMovePence)} so far` : ''}`, ...due, target: sortTarget })
     } else if (loop && loop.toMovePence > 0) {
       add({ key: 'card-loop', kind: 'card-loop', owner: EITHER, title: `Move ${pounds(loop.toMovePence)} into ${amexPot}`, action: 'Make the moves',
-        meta: urgentBill ? `For the ${monthName(urgentBill.closeDate.slice(0, 7))} bill · due ${dayDate(urgentBill.dueDate)}` : 'Until then, your Monzo pots show more than you have', ...due, target: sortTarget })
+        meta: urgentBill ? forBill(urgentBill) : 'Until then, your Monzo pots show more than you have', ...due, target: sortTarget })
     }
     // Refunds North placed back to their purchase, still to check, and refunds still to sort that cancel their purchase
     // out (the card loop leaves those out of To sort).
@@ -310,17 +316,19 @@ export function householdState(document: BudgetDocument, today: string = localDa
     const target: HomeTarget = { view: 'spending', section: 'statements', statementKey: key }
     const billName = `${monthName(bill.closeDate.slice(0, 7))} bill`
     const soon = daysBetween(today, bill.dueDate) <= TASK_DUE_DAYS
-    const first = bill.toMovePence > 0 ? `${pounds(bill.toMovePence)} to move first` : bill.toSort ? `${plural(bill.toSort, 'transaction')} to sort first` : bill.fromPot ? `${pounds(bill.billPence)} from ${amexPot}` : pounds(bill.billPence)
+    const first = bill.toMovePence > 0 ? `${pounds(bill.toMovePence)} to move first` : bill.shortPence > 0 ? shortBecause(document, bill, lent, person === 'both' ? name : id => id === person ? 'you' : name(id)) : bill.toSort ? `${plural(bill.toSort, 'transaction')} to sort first` : bill.fromPot ? `${pounds(bill.billPence)} from ${amexPot}` : pounds(bill.billPence)
     // Pay, for a bill ready to pay, is available 7 days before it's due and can be Next before that; a bill not ready
     // (still to sort or move) has a task only from 7 days before it's due.
     if (bill.ready || soon) add({ key: `pay:${key}`, kind: 'pay-bill', owner: EITHER, title: `Pay the ${billName}`, action: 'Open',
       meta: [first, `due ${dueWhen(bill.dueDate, today)}${bill.dueDate === addDays(today, 1) ? `, ${dayDate(bill.dueDate)}` : ''}`].join(' · '),
       availableFrom: addDays(bill.dueDate, -TASK_DUE_DAYS), due: bill.dueDate, next: `pay the ${billName} by ${dayDate(bill.dueDate)}`, target })
   }
-  if (card?.setAside && gap?.gapPence) {
+  // Extra that a bill needs stays in the pot.
+  const extra = card?.setAside && gap?.gapPence ? gap.gapPence > 0 ? Math.max(0, gap.gapPence - neededInPot(document, card.id, today)) : gap.gapPence : 0
+  if (card?.setAside && gap && extra) {
     add({ key: `gap:${card.id}`, kind: 'amex-gap', owner: EITHER, action: 'Open',
-      title: gap.gapPence > 0 ? `Move ${pounds(gap.gapPence)} extra out of ${amexPot}` : `${capitalFirst(amexPot)} is ${pounds(-gap.gapPence)} short`,
-      meta: [gap.gapPence > 0 ? 'More than its bills need' : 'Less than its bills need', gap.checkedAt ? `checked ${dayDate(localDate(new Date(gap.checkedAt)))}` : ''].filter(Boolean).join(' · '),
+      title: extra > 0 ? `Move ${pounds(extra)} extra out of ${amexPot}` : `${capitalFirst(amexPot)} is ${pounds(-extra)} short`,
+      meta: [extra > 0 ? 'More than its bills need' : 'Less than its bills need', gap.checkedAt ? `checked ${dayDate(localDate(new Date(gap.checkedAt)))}` : ''].filter(Boolean).join(' · '),
       target: { view: 'month', month: calendar, potId: card.setAside.potId } })
   }
 
@@ -491,7 +499,7 @@ function waitingTask(group: WaitingGroup, cardName: string, today: string): Omit
   return { key: `questions:${group.key}`, kind: 'questions', owner: personOwner(group.on.personId), title: `Answer ${plural(group.rows.length, `${cardName} question`)}`, action: 'Answer them', meta, target }
 }
 
-type ClosedBill = { statementKey: string; closeDate: string; dueDate: string; ready: boolean; billPence: number; toMovePence: number; toSort: number; covered: boolean; fromPot: boolean }
+type ClosedBill = { statementKey: string; closeDate: string; dueDate: string; ready: boolean; billPence: number; toMovePence: number; toSort: number; covered: boolean; fromPot: boolean; /** What the Amex pot can't pay (`payCover`). */ shortPence: number }
 
 /**
  * The card's closed bills that aren't paid yet, oldest first, with their due dates and whether they can be paid. A bill
@@ -508,9 +516,21 @@ export function unpaidClosedBills(document: BudgetDocument, cardId: string, toda
     if (bill?.paid) return []
     const base = { statementKey: key, closeDate: summary.closeDate, dueDate: summary.dueDate, ready: summary.ready }
     return [bill
-      ? { ...base, billPence: bill.billPence, toMovePence: bill.toMovePence, toSort: bill.toSort, covered: bill.toMovePence === 0 && bill.toSortPence === 0, fromPot: true }
-      : { ...base, billPence: summary.totalPence, toMovePence: 0, toSort: summary.toSort, covered: summary.toSort === 0 && summary.waiting === 0, fromPot: false }]
+      ? { ...base, billPence: bill.billPence, toMovePence: bill.toMovePence, toSort: bill.toSort, covered: bill.toMovePence === 0 && bill.toSortPence === 0, fromPot: true, shortPence: payCover(document, key, today)?.shortPence ?? 0 }
+      : { ...base, billPence: summary.totalPence, toMovePence: 0, toSort: summary.toSort, covered: summary.toSort === 0 && summary.waiting === 0, fromPot: false, shortPence: 0 }]
   })
+}
+
+/**
+ * "£40.00 short: 1 from November to sort", "… waiting on Ben", "… a refund is on its way": what the bill and the paid bills
+ * the pot is lending to wait on. More than two reasons, or none North knows of, is the amount alone.
+ */
+function shortBecause(document: BudgetDocument, bill: ClosedBill, lent: readonly LentBill[], nameOf: (personId: string) => string): string {
+  const reasons = [...lent.map(row => ({ parts: row.parts, from: ` from ${monthName(parseStatementKey(row.statementKey)!.closeDate.slice(0, 7))}` })), { parts: floatParts(document, bill.statementKey), from: '' }]
+    .flatMap(({ parts, from }) => parts.map(part => part.kind === 'to-sort' ? `${part.count}${from} to sort` : part.kind === 'return' ? part.count === 1 ? 'a refund is on its way' : 'refunds are on their way'
+      : part.on?.kind === 'person' ? `waiting on ${nameOf(part.on.personId)}` : 'some to talk through'))
+  const unique = [...new Set(reasons)]
+  return `${pounds(bill.shortPence)} short${unique.length && unique.length <= 2 ? `: ${unique.join(' and ')}` : ''}`
 }
 
 function missingPayday(document: BudgetDocument): string[] {

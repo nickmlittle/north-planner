@@ -70,7 +70,7 @@ export function checkerOf(document: Pick<BudgetDocument, 'budget' | 'household'>
 
 /**
  * Every account's checks, in the accounts' order: each pot in the plan's order, from Home's pot lines (`lines`) with
- * North's figure, and the card's Amex pot with what it should hold.
+ * North's figure, and the card's Amex pot with what it should hold (never below nothing, as when extra money paid a bill).
  */
 export function potChecks(document: BudgetDocument, lines: readonly PotLine[], today: string): PotChecks {
   const tracker = cardTracker(document)
@@ -78,7 +78,7 @@ export function potChecks(document: BudgetDocument, lines: readonly PotLine[], t
   const month = monthOf(today)
   const amex = new Map(tracker.cards.flatMap(card => {
     const check = setAsideCheck(document, card.id, today)
-    return check ? [[check.potId, check.shouldHoldPence] as const] : []
+    return check ? [[check.potId, Math.max(0, check.shouldHoldPence)] as const] : []
   }))
   const accounts = document.budget.accounts.flatMap((account): CheckAccount[] => {
     const rows: CheckRow[] = document.budget.pots.flatMap((pot): CheckRow[] => {
