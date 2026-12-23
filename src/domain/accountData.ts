@@ -1,4 +1,5 @@
-import type { MoveAnswer } from './bankMoveNames'
+import type { MoveAnswer } from './bankMoveAnswers'
+import type { BudgetDocument } from './budgetDocument'
 
 /**
  * What North has from the bank for one household: which pots are linked, what each held, and the moves between them.
@@ -34,6 +35,9 @@ export type BankMove = {
   fromOtherAccount: boolean
   /** The adult who sent it, by person ID. */
   sentBy?: string
+  /** The same amount had just come into the main balance from another account, and who paid it, when that's known. */
+  afterPaymentIn?: boolean
+  paymentInBy?: string
   /** From before `countsFrom`, and agreed when the pot was linked. */
   accepted?: MoveAnswer | true
 }
@@ -49,4 +53,15 @@ export function readingOf(data: AccountData, potId: string): BankReading | undef
   const link = linkOf(data, potId)
   return link && data.readings.filter(row => row.sourceId === link.sourceId)
     .reduce<BankReading | undefined>((latest, row) => latest && Date.parse(latest.confirmedAt) >= Date.parse(row.confirmedAt) ? latest : row, undefined)
+}
+
+/** The adults whose own accounts have a linked pot, each with those accounts. */
+export function linkedAdults(document: BudgetDocument, data: AccountData): Map<string, string[]> {
+  const adults = new Map<string, string[]>()
+  for (const pot of document.budget.pots) {
+    const owners = document.budget.accounts.find(account => account.id === pot.accountId)?.ownerPersonIds ?? []
+    if (owners.length !== 1 || !linkOf(data, pot.id)) continue
+    adults.set(owners[0]!, [...new Set([...adults.get(owners[0]!) ?? [], pot.accountId])])
+  }
+  return adults
 }

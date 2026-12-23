@@ -1,6 +1,7 @@
 import { linkOf, readingOf, type AccountData } from './accountData'
 import { allocateSetAside } from './bankAllocation'
-import { nameMoves, type MoveAnswer, type NamedMove } from './bankMoveNames'
+import type { MoveAnswer } from './bankMoveAnswers'
+import { nameMoves, type NamedMove } from './bankMoveNames'
 import { billsAlreadyOut } from './billPayments'
 import type { BudgetDocument } from './budgetDocument'
 import { SETTLE_PAY_KEY, setSettleTick } from './cardStatements'
@@ -46,7 +47,9 @@ function withTicks(document: BudgetDocument, named: readonly NamedMove[]): Budge
     const planned = plannedOf(move)
     if (!planned) continue
     const key = 'stepKey' in planned ? `${planned.month} ${planned.stepKey}` : planned.statementKey, row = totals.get(key)
-    totals.set(key, { planned, pence: (row?.pence ?? 0) + move.pence, at: row && row.at > move.at ? row.at : move.at, provider: move.provider })
+    // Money sent from another pot is counted into the step's.
+    const pence = 'stepKey' in planned && planned.stepKey.endsWith(`:move:${move.otherPotId}`) ? -move.pence : move.pence
+    totals.set(key, { planned, pence: (row?.pence ?? 0) + pence, at: row && row.at > move.at ? row.at : move.at, provider: move.provider })
   }
   return [...totals.values()].reduce((next, { planned, pence, at, provider }) => {
     const amount = Math.abs(pence), by = `${BANK_MARK}${provider}`

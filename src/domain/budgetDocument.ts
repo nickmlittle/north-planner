@@ -4,6 +4,7 @@ import { validPayConfirmations, validPayDates, type PayConfirmations, type PayDa
 import { validCardTracker, type CardTracker } from './cardTracker'
 import { readPriceReminders, type PriceReminders } from './priceReminders'
 import { validBillsState, type BillsState } from './recurringBills'
+import { readBankMoveAnswers, type BankMoveAnswers } from './bankMoveAnswers'
 import { itemVersions } from './datedItems'
 import { defaultMonthlyBudget, validCopiedBudget, validDestination, validMonthlyBudget, type BudgetItem, type CopiedBudget, type IncomePolicyValue, type MonthlyBudget } from './monthlyBudget'
 import { copiesFromItems, itemsFromCopies, sameEveryMonth, type MonthlyCopies } from './monthlyCopies'
@@ -57,6 +58,8 @@ export interface BudgetDocument {
   payDates?: PayDates
   /** Items to remind about before their price goes up. Optional like `card`: an item named here may since have gone. */
   priceReminders?: PriceReminders
+  /** What someone said a bank move was, when North couldn't tell. Optional like `card`: the move may no longer be read. */
+  bankMoveAnswers?: BankMoveAnswers
 }
 
 interface V2Line { id: string; category?: string; categoryId?: string; ownerName?: string; name: string; entryAmountPence: number; frequency: 'monthly' | 'annually'; amountPence: number; potId: string; funding: 'proportional' | 'equal' | 'custom' | 'single'; singleFunderId?: string; customShares?: Record<string, number> }
@@ -107,8 +110,8 @@ export function decodeBudgetDocument(raw: unknown): BudgetDocument | null {
   if (value.scenarios !== undefined && !validScenarios(value.scenarios)) return null
   const document = version === 4 ? value as BudgetDocument : withDatedItems(value as unknown as V3Document)
   if (!document) return null
-  // Ignore saved monthly plan checks when decoding a budget. A bad pin or price reminder is dropped too: it must not lock a budget.
-  if ('planChecks' in value || 'pins' in value || 'priceReminders' in value || !payConfirmations || !payDates) {
+  // Ignore saved monthly plan checks when decoding a budget. A bad pin, price reminder or answer about a bank move is dropped too: it must not lock a budget.
+  if ('planChecks' in value || 'pins' in value || 'priceReminders' in value || 'bankMoveAnswers' in value || !payConfirmations || !payDates) {
     const rest = { ...document } as Record<string, unknown>
     delete rest.planChecks
     if (!payConfirmations) delete rest.payConfirmations
@@ -119,6 +122,9 @@ export function decodeBudgetDocument(raw: unknown): BudgetDocument | null {
     const reminders = readPriceReminders(value.priceReminders)
     if (reminders) rest.priceReminders = reminders
     else delete rest.priceReminders
+    const answers = readBankMoveAnswers(value.bankMoveAnswers)
+    if (answers) rest.bankMoveAnswers = answers
+    else delete rest.bankMoveAnswers
     return foldMainBalance(rest as unknown as BudgetDocument)
   }
   return foldMainBalance(document)

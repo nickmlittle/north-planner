@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { bankMove, bankPair, linked, named, reading } from '../test/bank'
 import { baselineDocument, baselineWithMainPot } from '../test/baseline'
 import type { AccountData, BankMove } from './accountData'
-import { nameMoves, type MoveAnswer, type NamedMove } from './bankMoveNames'
+import { listMoves, type MoveAnswer, type NamedMove } from './bankMoveNames'
 import { applyBank, BANK_MARK, keepBankRecords, withoutBank } from './bankRecords'
 import { recordBillPayment } from './billPayments'
 import { accountBalance, bufferBalance } from './buffer'
@@ -98,12 +98,12 @@ describe('the bank’s moves that count', () => {
       bankMove('agreed', 'groceries', 300, '2026-10-31T09:00:00.000Z', { accepted: { kind: 'spent' } }), bankMove('agreed-too', 'groceries', 400, '2026-10-31T10:00:00.000Z', { accepted: true }),
       bankMove('elsewhere', 'bills', 500, '2026-12-01T09:00:00.000Z'),
     ])
-    expect(nameMoves(document, data).map(move => [move.key, move.pence, move.answer?.kind])).toEqual([['agreed', 300, 'spent'], ['agreed-too', 400, undefined], ['first', 200, undefined]])
+    expect(listMoves(document, data).map(move => [move.key, move.pence, move.answer?.kind])).toEqual([['agreed', 300, 'spent'], ['agreed-too', 400, undefined], ['first', 200, undefined]])
   })
 
   it('takes both halves of a transfer as one, from the pot it left', () => {
     const data = bank({ groceries: 100, holidays: 100 }, bankPair('pair', 'groceries', 'holidays', 700, '2026-12-01T09:00:00.000Z').reverse())
-    expect(nameMoves(document, data)).toMatchObject([{ key: 'pair', potId: 'groceries', otherPotId: 'holidays', pence: -700, provider: 'made-up' }])
+    expect(listMoves(document, data)).toMatchObject([{ key: 'pair', potId: 'groceries', otherPotId: 'holidays', pence: -700, provider: 'made-up' }])
   })
 
   it('makes no record of one nobody has named', () => {
@@ -543,7 +543,7 @@ describe('saving an edit', () => {
 
 describe('any mix of the bank’s moves and records made by hand', () => {
   let seed = 91226
-  const random = (below: number) => { seed = (seed * 1103515245 + 12345) % 2147483648; return Math.floor(seed / 2147483648 * below) }
+  const random = (below: number) => { seed = seed * 48271 % 2147483647; return Math.floor(seed / 2147483647 * below) }
   const time = () => new Date(Date.UTC(2026, 10, 25) + random(15 * 24 * 60) * 60_000).toISOString()
   const POTS = ['bills', 'groceries', 'holidays', 'ada-spend']
 
@@ -566,7 +566,7 @@ describe('any mix of the bank’s moves and records made by hand', () => {
       })
       const data = bank({ bills: random(90000), groceries: random(90000), holidays: random(90000), 'ada-spend': random(90000), 'amex-pot': random(90000) }, moves)
       const next = apply(document, data, names)
-      const mine = nameMoves(document, data).filter(move => names[move.key]!.name === 'set-aside')
+      const mine = listMoves(document, data).filter(move => names[move.key]!.name === 'set-aside')
       const bankIn = mine.reduce((sum, move) => sum + (move.potId === 'amex-pot' ? move.pence : -move.pence), 0)
       const derived = (next.card!.moves ?? []).filter(move => move.id.startsWith(BANK_MARK)).flatMap(move => move.transactions).flatMap(row => row.lines).reduce((sum, line) => sum + line.amountPence, 0)
       const ahead = (next.card!.movedAhead?.from ?? []).reduce((sum, row) => sum + row.pence, 0)

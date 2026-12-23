@@ -102,7 +102,7 @@ describe('the balance rule', () => {
 
   it('holds for any mix of records made by hand', () => {
     let seed = 20261209
-    const random = (below: number) => { seed = (seed * 1103515245 + 12345) % 2147483648; return Math.floor(seed / 2147483648 * below) }
+    const random = (below: number) => { seed = seed * 48271 % 2147483647; return Math.floor(seed / 2147483647 * below) }
     const time = () => new Date(Date.UTC(2026, 10, 1) + random(39 * 24 * 60) * 60_000).toISOString()
     const pots = ['bills', 'groceries', 'holidays', 'ada-spend', 'ben-spend', 'emergency', 'amex-pot']
     let counted = 0

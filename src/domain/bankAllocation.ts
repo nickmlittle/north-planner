@@ -1,5 +1,5 @@
-import { isoTime, type NamedMove } from './bankMoveNames'
-import { linkOf, type AccountData } from './accountData'
+import { isoTime, senderOf, type NamedMove } from './bankMoveNames'
+import { linkedAdults, linkOf, type AccountData } from './accountData'
 import type { BudgetDocument } from './budgetDocument'
 import { loopMoveRows } from './cardLoop'
 import { cardTracker, destinationKey, type MovedAhead, type MovedLine, type SetAsideMove } from './cardTracker'
@@ -39,17 +39,6 @@ function take(lots: readonly Lot[], pence: number): Array<{ lot: Lot; pence: num
   })
 }
 
-/** The adults whose own accounts have a linked pot, each with those accounts. */
-function linkedAdults(document: BudgetDocument, data: AccountData): Map<string, string[]> {
-  const adults = new Map<string, string[]>()
-  for (const pot of document.budget.pots) {
-    const owners = document.budget.accounts.find(account => account.id === pot.accountId)?.ownerPersonIds ?? []
-    if (owners.length !== 1 || !linkOf(data, pot.id)) continue
-    adults.set(owners[0]!, [...new Set([...adults.get(owners[0]!) ?? [], pot.accountId])])
-  }
-  return adults
-}
-
 /** Whether a move put money in the card's set-aside pot, or took it out, and whose or which pot's it was. */
 function setAsideSource(document: BudgetDocument, data: AccountData, move: NamedMove, potId: string): { source: BudgetDestination } | { personId: string } | undefined {
   const { answer, name } = move, main = { source: { kind: 'account' as const, accountId: accountOf(document.budget, { kind: 'pot', potId })! } }
@@ -58,8 +47,8 @@ function setAsideSource(document: BudgetDocument, data: AccountData, move: Named
   if (answer ? answer.kind !== 'outside' : name !== 'set-aside' && name !== 'covered-by-tick') return undefined
   const other = [move.potId, move.otherPotId].find(id => id && id !== potId)
   if (!answer && other) return { source: { kind: 'pot', potId: other } }
-  const sentBy = move.moves.find(row => row.sentBy)?.sentBy
-  if (!answer && name === 'set-aside') return sentBy && move.moves.some(row => row.fromOtherAccount) ? { personId: sentBy } : main
+  const sentBy = senderOf(move)
+  if (!answer && name === 'set-aside') return sentBy ? { personId: sentBy } : main
   // An account North can't see: whose it is, or the one adult with no account linked.
   const linked = linkedAdults(document, data), unlinked = document.household.adults.filter(adult => !linked.has(adult.id))
   const personId = sentBy ?? (unlinked.length === 1 ? unlinked[0]!.id : undefined)

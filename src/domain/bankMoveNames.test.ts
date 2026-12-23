@@ -1,0 +1,436 @@
+import { describe, expect, it } from 'vitest'
+import { bankMove, bankPair, linked, reading } from '../test/bank'
+import { baselineDocument, baselineWithMainPot } from '../test/baseline'
+import type { AccountData, BankMove } from './accountData'
+import { answerMove, type MoveAnswer } from './bankMoveAnswers'
+import { answersFor, askedOf, nameMoves, unnamedMoves, type NamedMove } from './bankMoveNames'
+import { applyBank, withoutBank } from './bankRecords'
+import { decodeBudgetDocument, type BudgetDocument } from './budgetDocument'
+import { SETTLE_PAY_KEY, setSettleTick } from './cardStatements'
+import type { CardTransaction } from './cardTracker'
+import { monthPaydayPlans } from './monthStages'
+import type { BudgetDestination } from './monthlyBudget'
+import { movesModel } from './moves'
+import { confirmPay, setPayDate } from './payConfirmation'
+import { checkPotBalance, checkedOf, potBalance } from './potBalances'
+import { potSum } from './potSum'
+import { spentOutside } from './sectionsModel'
+import { toMove } from './setAside'
+import { setAsideCheck } from './setAsideCheck'
+import { paydaySteps, setStepTick, stepStatus } from './transferTicks'
+
+// December's pay lands on 27 November for Ada and 30 November for Ben; January's on 24 and 29 December.
+const TODAY = '2026-12-09', NOW = '2026-12-09T20:00:00.000Z', BILL = 'amex:2026-11-24', BILL_PENCE = 64923
+const pot = (potId: string): BudgetDestination => ({ kind: 'pot', potId })
+const on = (date: string, time = '09:00:00') => `${date}T${time}.000Z`
+const POTS = ['bills', 'groceries', 'holidays', 'ada-spend', 'amex-pot']
+
+function bank(moves: BankMove[], pots: Record<string, number> = {}, at = NOW): AccountData {
+  return { ...linked(Object.fromEntries(POTS.map(potId => [potId, reading(pots[potId] ?? 50000, at)]))), moves }
+}
+/** A move on one of Ada's own pots, in her own account at the same bank. */
+const adas = (id: string, pence: number, at: string, more: Partial<BankMove> = {}, potId = 'ada-spend') => bankMove(id, potId, pence, at, { sourceAccountId: 'ada-account', ...more })
+const from = (personId: string) => ({ fromOtherAccount: true, sentBy: personId })
+const names = (document: BudgetDocument, moves: BankMove[]) => Object.fromEntries(nameMoves(document, bank(moves)).map(move => [move.key, move.name]))
+const asked = (document: BudgetDocument, moves: BankMove[], today = TODAY) => unnamedMoves(document, bank(moves), today).map(move => move.key)
+const one = (document: BudgetDocument, data: AccountData, key: string): NamedMove => nameMoves(document, data).find(move => move.key === key)!
+const offered = (document: BudgetDocument, moves: BankMove[], key: string, today = TODAY) => {
+  const data = bank(moves)
+  return answersFor(one(document, data, key), applyBank(document, data, today), data, today)
+}
+const kinds = (answers: MoveAnswer[]) => answers.map(answer => answer.kind)
+const say = (document: BudgetDocument, key: string, answer: MoveAnswer) => answerMove(document, { provider: 'made-up', key }, answer)
+const amountOf = (document: BudgetDocument, potId: string, month = '2026-12') => paydaySteps(monthPaydayPlans(document, month).plans).find(step => step.kind === 'move' && step.potId === potId)!.amountPence
+const step = (potId: string, month = '2026-12', who = 'household'): MoveAnswer => ({ kind: 'planned', month, stepKey: `${who}:move:${potId}` })
+
+const bought = (id: string, date: string, amountPence: number, destination: BudgetDestination, statementKey = 'amex:2026-12-24'): CardTransaction => ({
+  id, cardId: 'amex', date, description: id, merchant: id.toUpperCase(), amountPence, kind: amountPence < 0 ? 'refund' : 'purchase', cardSuffix: '41001', statementKey, importedAt: on(date), sort: { lines: [{ amountPence, destination }], by: 'person', at: on(date) },
+})
+function withCard(rows: CardTransaction[]): BudgetDocument {
+  const document = baselineDocument()
+  document.card = { ...document.card!, transactions: rows, statements: {} }
+  delete document.card.moves
+  return document
+}
+
+describe('paying the card', () => {
+  it('is a move out of its pot for exactly what a closed bill came to, whatever the bank calls it', () => {
+    const document = baselineDocument()
+    for (const label of ['bill', 'person', 'other'] as const) {
+      const data = bank([bankMove('paid', 'amex-pot', -BILL_PENCE, on('2026-12-05'), { label })])
+      expect(one(document, data, 'paid')).toMatchObject({ name: 'pay-card', planned: { kind: 'planned', statementKey: BILL } })
+      expect(applyBank(document, data, TODAY).card!.statements[BILL]!.ticks![SETTLE_PAY_KEY]).toEqual({ amountPence: BILL_PENCE, at: on('2026-12-05'), by: 'bank:made-up' })
+    }
+    // Not before it closes, not twice, and not into the pot.
+    expect(names(document, [bankMove('early', 'amex-pot', -BILL_PENCE, on('2026-11-24'))])).toEqual({ early: undefined })
+    expect(names(document, [bankMove('a', 'amex-pot', -BILL_PENCE, on('2026-12-05')), bankMove('b', 'amex-pot', -BILL_PENCE, on('2026-12-06'))])).toEqual({ a: 'pay-card', b: undefined })
+  })
+
+  it('asks about another amount, with that bill first', () => {
+    const document = withCard([bought('shop', '2026-11-20', 125000, pot('groceries'), BILL)])
+    const moves = [bankMove('paid', 'amex-pot', -122500, on('2026-12-05'), { label: 'bill' })]
+    expect(asked(document, moves)).toEqual(['paid'])
+    expect(offered(document, moves, 'paid')).toEqual([{ kind: 'planned', statementKey: BILL }, { kind: 'refund-back' }, { kind: 'extra-out' }, { kind: 'outside' }, { kind: 'other' }])
+    const said = say(document, 'paid', { kind: 'planned', statementKey: BILL })
+    expect(asked(said, moves)).toEqual([])
+    expect(applyBank(said, bank(moves), TODAY).card!.statements[BILL]!.ticks![SETTLE_PAY_KEY]).toMatchObject({ amountPence: 122500 })
+  })
+
+  it('knows the payment of a bill already ticked, near its due date or the tick, and adds no tick', () => {
+    const ticked = setSettleTick(baselineDocument(), BILL, SETTLE_PAY_KEY, BILL_PENCE, new Date(on('2026-12-05')))
+    for (const [date, name] of [['2026-12-03', 'pay-card'], ['2026-12-18', 'pay-card'], ['2026-12-30', undefined]] as const) {
+      const moves = [bankMove('paid', 'amex-pot', -BILL_PENCE, on(date))]
+      expect([date, names(ticked, moves).paid]).toEqual([date, name])
+    }
+    expect(applyBank(ticked, bank([bankMove('paid', 'amex-pot', -BILL_PENCE, on('2026-12-03'))]), TODAY).card!.statements).toEqual(ticked.card!.statements)
+  })
+})
+
+it('goes by the bank’s own label for round-ups and bills', () => {
+  expect(names(baselineDocument(), [bankMove('up', 'groceries', 37, on('2026-12-05'), { label: 'round-up' }), bankMove('bill', 'bills', -4100, on('2026-12-05'), { label: 'bill' })])).toEqual({ up: 'round-up', bill: 'bill' })
+})
+
+describe('payday', () => {
+  const document = baselineDocument(), bills = amountOf(document, 'bills')
+  const into = (id: string, pence: number, date: string, more: Partial<BankMove> = {}, potId = 'bills') => bankMove(id, potId, pence, on(date), more)
+
+  it('names every step made by hand on payday, and asks nothing', () => {
+    const moves = [...['bills', 'groceries', 'holidays'].map(potId => into(potId, amountOf(document, potId), '2026-11-27', {}, potId)), adas('own', amountOf(document, 'ada-spend'), on('2026-11-27'))]
+    expect(names(document, moves)).toEqual({ bills: 'payday', groceries: 'payday', holidays: 'payday', own: 'payday' })
+    expect(asked(document, moves, '2026-11-27')).toEqual([])
+    const applied = applyBank(document, bank(moves), TODAY)
+    // The month Payday shows them in, though the money came in November.
+    for (const potId of ['bills', 'groceries', 'holidays']) expect(stepStatus(applied.ticks!['2026-12'], `household:move:${potId}`, amountOf(document, potId)).state).toBe('done')
+    expect(Object.keys(applied.ticks!)).toEqual(['2026-12'])
+    expect(one(document, bank([into('jan', bills, '2026-12-24')]), 'jan').planned).toEqual(step('bills', '2027-01'))
+  })
+
+  it('names a household step from either adult’s payday, and a person’s from their own', () => {
+    for (const date of ['2026-11-27', '2026-11-30', '2026-12-03']) expect([date, one(document, bank([into('a', bills, date)]), 'a').planned]).toEqual([date, step('bills')])
+    const own = amountOf(document, 'ada-spend')
+    expect(names(document, [adas('sorted', own - 500, on('2026-11-30'), { label: 'salary-sorter' })])).toEqual({ sorted: 'payday' })
+    expect(names(document, [adas('sorted', own - 500, on('2026-12-01'), { label: 'salary-sorter' })])).toEqual({ sorted: undefined })
+  })
+
+  it('takes the salary sorter at any amount, though never into the card’s pot', () => {
+    expect(names(document, [into('sorted', 5000, '2026-11-27', { label: 'salary-sorter' }), into('rest', bills - 5000, '2026-12-08')])).toEqual({ sorted: 'payday', rest: 'payday' })
+    expect(names(document, [bankMove('sorted', 'amex-pot', 5000, on('2026-11-27'), { label: 'salary-sorter' })])).toEqual({ sorted: 'set-aside' })
+  })
+
+  it('asks about the wrong amount once the three days are up, and offers that step', () => {
+    const november = into('november', bills, '2026-11-02')
+    for (const [pence, date] of [[bills - 1000, '2026-11-27'], [bills - 1000, '2026-11-26'], [bills, '2026-11-20']] as const) {
+      const moves = [november, into('a', pence, date)]
+      expect(names(document, moves)).toEqual({ november: 'payday', a: undefined })
+      expect([date, asked(document, moves, '2026-12-03')]).toEqual([date, []])
+      expect([date, asked(document, moves, '2026-12-04')]).toEqual([date, ['a']])
+      expect(offered(document, moves, 'a')).toContainEqual(step('bills'))
+    }
+    expect(offered(document, [into('a', bills - 1000, '2026-11-27')], 'a')[0]).toEqual(step('bills'))
+    // An amount that couldn't be next month's isn't kept waiting for it.
+    expect(asked(document, [into('a', 2000, '2026-11-15')], '2026-11-16')).toEqual(['a'])
+  })
+
+  it('adds up several that come to the step’s amount, and names none that don’t', () => {
+    const both = [into('a', bills - 4000, '2026-11-27'), into('b', 4000, '2026-11-28')]
+    expect(names(document, both)).toEqual({ a: 'payday', b: 'payday' })
+    expect(applyBank(document, bank(both), TODAY).ticks!['2026-12']!['household:move:bills']).toMatchObject({ amountPence: bills, at: on('2026-11-28') })
+    const short = [into('a', bills - 4000, '2026-11-27'), into('b', 3000, '2026-11-28')]
+    expect(names(document, short)).toEqual({ a: undefined, b: undefined })
+    // Once one is answered, the rest of the step can be seen.
+    expect(names(say(document, 'a', step('bills')), [short[0]!, into('b', 4000, '2026-12-08')])).toEqual({ a: 'answered', b: 'payday' })
+  })
+
+  it('names the exact amount late, unless the next month’s has begun or two steps fit', () => {
+    expect(one(document, bank([into('a', bills, '2026-12-08')]), 'a')).toMatchObject({ name: 'payday', planned: step('bills') })
+    expect(one(document, bank([into('a', bills, '2026-12-21')]), 'a').planned).toEqual(step('bills', '2027-01'))
+    expect(names(document, [into('a', bills - 1, '2026-12-08')])).toEqual({ a: undefined })
+  })
+
+  it('asks when two open steps fit, and knows the second once the first is answered', () => {
+    // A month ticked the older way: each adult moves their own half into Bills.
+    const old = setStepTick(document, '2026-12', 'ada:move:bills', 1, new Date(on('2026-11-27')))
+    const forBills = old.budget.items.filter(item => item.spans.some(span => span.starts.destination.kind === 'pot' && span.starts.destination.potId === 'bills'))
+    const span = forBills[0]!.spans[0]!
+    const starts = { ...span.starts, price: { entryAmountPence: 10000, frequency: 'monthly' as const }, split: { funding: 'equal' as const } }
+    delete starts.bill
+    old.budget = { ...old.budget, items: [...old.budget.items.filter(item => !forBills.includes(item)), { ...forBills[0]!, spans: [{ ...span, starts, changes: {} }] }] }
+    expect(paydaySteps(monthPaydayPlans(old, '2026-12').plans).filter(row => row.kind === 'move' && row.potId === 'bills').map(row => [row.personId, row.amountPence])).toEqual([['ada', 5000], ['ben', 5000]])
+    const moves = [into('a', 5000, '2026-11-30'), into('b', 5000, '2026-12-08')]
+    expect(asked(old, moves)).toEqual(['a', 'b'])
+    expect(offered(old, moves, 'a')).toEqual(expect.arrayContaining([step('bills', '2026-12', 'ada'), step('bills', '2026-12', 'ben')]))
+    expect(one(say(old, 'a', step('bills', '2026-12', 'ada')), bank(moves), 'b')).toMatchObject({ name: 'payday', planned: step('bills', '2026-12', 'ben') })
+  })
+
+  it('counts the exact amounts when pay comes early, and leaves last month’s step open', () => {
+    const early = into('a', bills, '2026-12-22')
+    expect(one(document, bank([early]), 'a').planned).toEqual(step('bills', '2027-01'))
+    expect(applyBank(document, bank([early], {}, on('2026-12-23')), '2026-12-23').ticks).not.toHaveProperty('2026-12')
+    // Earlier still, once the pay is said to be in.
+    const sooner = [into('a', bills, '2026-12-19')]
+    expect(one(document, bank(sooner), 'a').planned).toEqual(step('bills'))
+    expect(one(confirmPay(document, '2027-01', 'ada', new Date(on('2026-12-19')), 'ada'), bank(sooner), 'a').planned).toEqual(step('bills', '2027-01'))
+    expect(one(setPayDate(document, '2027-01', 'ada', '2026-12-18'), bank(sooner), 'a').planned).toEqual(step('bills', '2027-01'))
+  })
+
+  it('never takes a move between two pots for payday', () => {
+    expect(names(document, [...bankPair('pair', 'holidays', 'bills', bills, on('2026-11-27')), ...bankPair('card', 'holidays', 'amex-pot', bills, on('2026-11-27'))])).toEqual({ pair: 'between-pots', card: 'set-aside' })
+  })
+})
+
+describe('the card’s pot', () => {
+  it('takes any money from a pot or the main balance, and still does when another purchase is sorted', () => {
+    const rows = [bought('shop', '2026-12-03', 4000, pot('groceries'))]
+    const moves = [bankMove('main', 'amex-pot', 1234, on('2026-12-05')), ...bankPair('pair', 'groceries', 'amex-pot', 4100, on('2026-12-05'))]
+    for (const document of [withCard(rows), withCard([...rows, bought('more', '2026-12-04', 1234, pot('groceries'))])]) expect(names(document, moves)).toEqual({ main: 'set-aside', pair: 'set-aside' })
+  })
+
+  it('names refunds going back to a linked pot, and asks about money out to the main balance', () => {
+    const document = withCard([bought('sofa', '2026-12-03', 5000, { kind: 'account', accountId: 'joint' }), bought('refund', '2026-12-06', -1600, { kind: 'account', accountId: 'joint' })])
+    expect(names(document, bankPair('back', 'amex-pot', 'groceries', 999, on('2026-12-07')))).toEqual({ back: 'set-aside' })
+    const moves = [bankMove('in', 'amex-pot', 5000, on('2026-12-04')), bankMove('out', 'amex-pot', -1600, on('2026-12-07'))], data = bank(moves, { 'amex-pot': 3400 })
+    expect(asked(document, moves)).toEqual(['out'])
+    expect(kinds(offered(document, moves, 'out'))).toEqual(['refund-back', 'extra-out', 'outside', 'other'])
+    const before = applyBank(document, data, TODAY), after = applyBank(say(document, 'out', { kind: 'refund-back' }), data, TODAY)
+    expect([movesModel(before, TODAY).backPence, movesModel(after, TODAY).backPence]).toEqual([1600, 0])
+    for (const { id } of document.budget.pots) expect(potSum(after, id, '2026-12', TODAY).carriedOverPence).toBe(potSum(before, id, '2026-12', TODAY).carriedOverPence)
+  })
+
+  it('knows Ben’s money when it comes through the joint main balance', () => {
+    const document = withCard([bought('sofa', '2026-12-03', 8000, { kind: 'account', accountId: 'joint' })])
+    const moves = [bankMove('ben', 'amex-pot', 6000, on('2026-12-05'), { sentBy: 'ada', afterPaymentIn: true, paymentInBy: 'ben' })]
+    expect(names(document, moves)).toEqual({ ben: 'covered-by-tick' })
+    const next = applyBank(document, bank(moves, { 'amex-pot': 6000 }), TODAY)
+    expect(setAsideCheck(next, 'amex', TODAY)).toMatchObject({ waitingForTick: [{ personId: 'ben', pence: 6000 }], toMovePence: 8000 })
+    // Paid in by nobody North knows: asked.
+    const { paymentInBy, ...unknown } = moves[0]!
+    expect(paymentInBy).toBe('ben')
+    expect(asked(document, [unknown])).toEqual(['ben'])
+  })
+
+  it('holds money sent where North can’t see against the adult with nothing linked, whoever moved it', () => {
+    const document = say(withCard([]), 'out', { kind: 'outside' })
+    const next = applyBank(document, bank([bankMove('out', 'amex-pot', -1600, on('2026-12-07'), { sentBy: 'ada' })], { 'amex-pot': 0 }), TODAY)
+    expect(next.card!.movedAhead!.people).toEqual([{ personId: 'ben', pence: -1600 }])
+  })
+})
+
+describe('money sent from another account', () => {
+  const document = baselineDocument()
+  it('is one move from Ada’s pot, straight there or by way of the joint main balance', () => {
+    const out = adas('out', -4000, on('2026-12-05'), { sentBy: 'ada' })
+    for (const more of [from('ada'), { sentBy: 'ada', afterPaymentIn: true, paymentInBy: 'ada' }]) {
+      const data = bank([out, bankMove('in', 'groceries', 4000, on('2026-12-05', '09:03:00'), more)])
+      expect(nameMoves(document, data)).toMatchObject([{ key: 'in', name: 'between-pots', potId: 'ada-spend', otherPotId: 'groceries', pence: -4000 }])
+      expect(unnamedMoves(document, data, TODAY)).toEqual([])
+      expect(applyBank(document, data, TODAY).card!.potMoves).toMatchObject([{ from: pot('ada-spend'), to: pot('groceries'), pence: 4000 }])
+    }
+    // Too long before, or not known to be hers: two moves.
+    expect(asked(document, [out, bankMove('in', 'groceries', 4000, on('2026-12-05', '09:11:00'), from('ada'))])).toEqual(['out', 'in'])
+    expect(asked(document, [out, bankMove('in', 'groceries', 4000, on('2026-12-05', '09:03:00'))])).toEqual(['out', 'in'])
+  })
+
+  it('asks once when it’s asked about, of either adult', () => {
+    const moves = [adas('out', -4000, on('2026-12-05')), bankMove('in', 'groceries', 4000, on('2026-12-05', '09:03:00'), from('ada'))]
+    const said = say(document, 'in', { kind: 'ask' }), [move] = unnamedMoves(said, bank(moves), TODAY)
+    expect(asked(said, moves)).toEqual(['in'])
+    expect(askedOf(document, move!)).toEqual(['ada', 'ben'])
+    expect(kinds(offered(said, moves, 'in'))).toEqual(expect.arrayContaining(['between-pots', 'other']))
+  })
+
+  it('makes a payday step, at the amount that arrived', () => {
+    const bills = amountOf(document, 'bills')
+    const data = bank([adas('out', 4000 - bills, on('2026-11-27')), bankMove('in', 'bills', bills - 4000, on('2026-11-27', '09:03:00'), from('ada')), bankMove('rest', 'bills', 4000, on('2026-11-28'))])
+    expect(applyBank(document, data, TODAY).ticks!['2026-12']!['household:move:bills']).toMatchObject({ amountPence: bills })
+  })
+
+  it('stands on Ben’s own tick when it’s his', () => {
+    expect(names(document, [bankMove('in', 'groceries', 4000, on('2026-12-05'), from('ben')), bankMove('through', 'groceries', 4100, on('2026-12-05'), { afterPaymentIn: true, paymentInBy: 'ben' })])).toEqual({ in: 'covered-by-tick', through: 'covered-by-tick' })
+  })
+
+  it('takes in the pots it was gathered from', () => {
+    const card = withCard([bought('book', '2026-12-03', 4000, pot('ada-spend')), bought('gift', '2026-12-04', 2500, { kind: 'account', accountId: 'ada' })])
+    card.budget.pots.push({ id: 'ada-gifts', name: 'Gifts', accountId: 'ada' })
+    const moves = [adas('a', -4000, on('2026-12-05')), adas('b', -2500, on('2026-12-05', '09:01:00'), {}, 'ada-gifts'), bankMove('across', 'amex-pot', 6500, on('2026-12-05', '09:04:00'), from('ada'))]
+    const data = bank(moves, { 'amex-pot': 6500 })
+    data.links.push({ ...data.links[0]!, potId: 'ada-gifts', sourceId: 'source-ada-gifts' })
+    data.readings.push({ sourceId: 'source-ada-gifts', ...reading(100, NOW) })
+    expect(nameMoves(card, data)).toMatchObject([{ key: 'across', name: 'set-aside', pence: 6500 }])
+    expect(unnamedMoves(card, data, TODAY)).toEqual([])
+    const next = applyBank(card, data, TODAY)
+    expect(toMove(next, 'amex', undefined, TODAY)).toEqual([])
+    expect(setAsideCheck(next, 'amex', TODAY)).toMatchObject({ state: 'matches' })
+    // More left the pots than arrived: that isn't what they were for.
+    const more = { ...data, moves: [adas('c', -9000, on('2026-12-05')), ...moves.slice(1)] }
+    expect(unnamedMoves(card, more, TODAY).map(move => move.key)).toEqual(['c', 'b'])
+  })
+
+  it('doesn’t choose between two pots it could have come from', () => {
+    const card = withCard([])
+    card.budget.pots.push({ id: 'ada-gifts', name: 'Gifts', accountId: 'ada' })
+    const data = bank([adas('a', -4000, on('2026-12-05')), adas('b', -4000, on('2026-12-05', '09:01:00'), {}, 'ada-gifts'), bankMove('in', 'groceries', 4000, on('2026-12-05', '09:03:00'), from('ada'))])
+    data.links.push({ ...data.links[0]!, potId: 'ada-gifts', sourceId: 'source-ada-gifts' })
+    expect(unnamedMoves(card, data, TODAY).map(move => move.key)).toEqual(['a', 'b', 'in'])
+  })
+})
+
+describe('asking', () => {
+  const document = baselineDocument(), cash = (id: string, date: string, pence = 3000) => bankMove(id, 'groceries', -pence, on(date))
+
+  it('is only for what matches nothing, and offers only what fits', () => {
+    const moves = [cash('cash', '2026-12-05'), ...bankPair('pair', 'groceries', 'holidays', 700, on('2026-12-05')), bankMove('up', 'groceries', 5, on('2026-12-05'), { label: 'round-up' })]
+    expect(asked(document, moves)).toEqual(['cash'])
+    expect(kinds(offered(document, moves, 'cash'))).toEqual(['spent', 'from-carry-over', 'outside', 'other'])
+    expect(kinds(offered(document, [bankMove('half', 'groceries', -3000, on('2026-12-05'), { pairId: 'p' })], 'p'))).toEqual(['untracked-pot', 'other'])
+    // Bills carries over by itself, so there's nothing carried over to take it from.
+    expect(kinds(offered(document, [bankMove('b', 'bills', -3000, on('2026-12-05'))], 'b'))).toEqual(['spent', 'outside', 'other'])
+    expect(askedOf(document, one(document, bank(moves), 'cash'))).toEqual(['ada', 'ben'])
+    expect(askedOf(document, one(document, bank([adas('own', -100, on('2026-12-05'))]), 'own'))).toEqual(['ada'])
+  })
+
+  it('learns from the last two, for the same pot and amount', () => {
+    const moves = [cash('a', '2026-12-01'), cash('b', '2026-12-03'), cash('c', '2026-12-05'), cash('d', '2026-12-05', 3500), bankMove('e', 'holidays', -3000, on('2026-12-06'))]
+    for (const kind of ['spent', 'other'] as const) {
+      const said = say(say(document, 'a', { kind }), 'b', { kind })
+      expect(asked(said, moves)).toEqual(['d', 'e'])
+      expect(one(said, bank(moves), 'c')).toMatchObject({ name: 'answered', answer: { kind }, learned: true })
+      // Undo asks after all.
+      expect(asked(say(said, 'c', { kind: 'ask' }), moves)).toEqual(['c', 'd', 'e'])
+    }
+    expect(asked(say(say(document, 'a', { kind: 'spent' }), 'b', { kind: 'other' }), moves)).toEqual(['c', 'd', 'e'])
+    expect(spentOutside(applyBank(say(say(document, 'a', { kind: 'spent' }), 'b', { kind: 'spent' }), bank(moves.slice(0, 3)), TODAY), 'groceries')).toBe(9000)
+  })
+
+  it('offers any other answer first the next time', () => {
+    const said = say(say(document, 'a', { kind: 'outside' }), 'b', { kind: 'outside' }), moves = [cash('a', '2026-12-01'), cash('b', '2026-12-03'), cash('c', '2026-12-05')]
+    expect(asked(said, moves)).toEqual(['c'])
+    expect(kinds(offered(said, moves, 'c'))).toEqual(['outside', 'spent', 'from-carry-over', 'other'])
+  })
+
+  it('leaves out anything from before the pot was linked', () => {
+    expect(asked(document, [cash('before', '2026-10-30'), { ...cash('agreed', '2026-10-31', 200), accepted: true }])).toEqual([])
+  })
+
+  it('waits for the bank’s next reading before asking about a move just made', () => {
+    const data = bank([bankMove('a', 'groceries', -3000, on(TODAY, '19:55:00'))])
+    expect(unnamedMoves(document, data, TODAY)).toEqual([])
+    expect(unnamedMoves(document, data, '2026-12-10')).toHaveLength(1)
+    expect(unnamedMoves(document, bank(data.moves, {}, on(TODAY, '20:06:00')), TODAY)).toHaveLength(1)
+  })
+
+  it('takes one answer for both sides of a move between two pots', () => {
+    const moves = [bankMove('out', 'groceries', -900, on('2026-12-05')), bankMove('in', 'holidays', 900, on('2026-12-05', '15:00:00')), bankMove('other-day', 'bills', 900, on('2026-12-06'))]
+    expect(asked(document, moves)).toEqual(['out', 'in', 'other-day'])
+    const answer: MoveAnswer = { kind: 'between-pots', otherPotId: 'holidays' }
+    expect(offered(document, moves, 'out').filter(row => row.kind === 'between-pots')).toEqual([answer])
+    const said = say(document, 'out', answer)
+    expect(asked(said, moves)).toEqual(['other-day'])
+    const expected = [{ from: pot('groceries'), to: pot('holidays'), pence: 900 }]
+    expect(applyBank(said, bank(moves), TODAY).card!.potMoves).toMatchObject(expected)
+    // Both adults answering makes one move too.
+    const twice = applyBank(say(said, 'in', { kind: 'between-pots', otherPotId: 'groceries' }), bank(moves), TODAY).card!.potMoves
+    expect(twice).toMatchObject(expected)
+    expect(twice).toHaveLength(1)
+  })
+
+  it('makes it the card’s money when the other pot is the card’s', () => {
+    const card = withCard([bought('shop', '2026-12-03', 4000, pot('groceries'))])
+    const moves = [bankMove('out', 'groceries', -4000, on('2026-12-05')), bankMove('in', 'amex-pot', 4000, on('2026-12-05', '09:20:00'))], answer: MoveAnswer = { kind: 'between-pots', otherPotId: 'amex-pot' }
+    expect(offered(card, moves, 'out')).toContainEqual(answer)
+    const next = applyBank(say(card, 'out', answer), bank(moves, { 'amex-pot': 4000 }), TODAY)
+    expect(setAsideCheck(next, 'amex', TODAY)).toMatchObject({ state: 'matches', toMovePence: 0 })
+    expect(next.card).not.toHaveProperty('movedAhead')
+  })
+})
+
+describe.each([['ordinary pots', baselineDocument], ['a main pot', () => baselineWithMainPot('bills')]] as const)('answering, with %s', (_, make) => {
+  const document = make(), moves = [bankMove('out', 'groceries', -900, on('2026-12-05')), bankMove('in', 'holidays', 900, on('2026-12-05')), bankMove('late', 'holidays', 1000, on('2026-12-08'))]
+  const expected = (potId: string) => potSum(applyBank(document, bank([]), TODAY), potId, '2026-12', TODAY).expectedPence!
+  const data = bank(moves, { groceries: expected('groceries') - 900, holidays: expected('holidays') + 900 })
+  const balances = (from: BudgetDocument) => from.budget.pots.map(row => potBalance(from, row.id, TODAY).balancePence)
+  const gap = (from: BudgetDocument, potId: string) => potSum(from, potId, '2026-12', TODAY).notExplainedPence
+  const answered = (key: string, answer: MoveAnswer) => applyBank(say(document, key, answer), data, TODAY)
+
+  it('changes no balance, whatever the answer', () => {
+    const before = balances(applyBank(document, data, TODAY))
+    for (const move of unnamedMoves(document, data, TODAY)) for (const answer of answersFor(move, applyBank(document, data, TODAY), data, TODAY)) expect([answer, balances(answered(move.key, answer))]).toEqual([answer, before])
+  })
+
+  it('explains what it can, and shows the rest as explained', () => {
+    const before = applyBank(document, data, TODAY)
+    expect([gap(before, 'groceries'), gap(before, 'holidays')]).toEqual([-900, 900])
+    const between = answered('out', { kind: 'between-pots', otherPotId: 'holidays' })
+    expect([gap(between, 'groceries'), gap(between, 'holidays')]).toEqual([0, 0])
+    expect(gap(answered('out', { kind: 'from-carry-over' }), 'groceries')).toBe(0)
+    for (const [kind, reason] of [['spent', 'spent-outside'], ['other', 'other']] as const) {
+      const next = answered('out', { kind }), hand = checkPotBalance(document, 'groceries', expected('groceries') - 900, new Date(NOW), { reason, ...kind === 'spent' ? { short: { pence: 900, alreadyOut: {} } } : {} })
+      expect(gap(next, 'groceries')).toBe(-900)
+      expect(checkedOf(next, 'groceries')).toMatchObject({ reason })
+      expect(potSum(next, 'groceries', '2026-12', TODAY)).toEqual(potSum(hand, 'groceries', '2026-12', TODAY))
+      expect(spentOutside(next, 'groceries')).toBe(spentOutside(hand, 'groceries'))
+    }
+  })
+
+  it('marks a step done at the bank’s amount', () => {
+    expect(answered('late', step('holidays')).ticks!['2026-12']!['household:move:holidays']).toEqual({ amountPence: 1000, at: on('2026-12-08'), by: 'bank:made-up' })
+  })
+
+  it('is saved with the budget, and nothing else is', () => {
+    const said = say(document, 'out', { kind: 'spent' }), back = withoutBank(said, applyBank(said, data, TODAY))
+    expect(back).toStrictEqual(said)
+    expect(decodeBudgetDocument(JSON.parse(JSON.stringify(back)))).toEqual(said)
+  })
+})
+
+it('names the same in any order, read twice, and with or without the records it makes', () => {
+  const document = say(baselineDocument(), 'cash', { kind: 'spent' }), bills = amountOf(document, 'bills')
+  const data = bank([
+    bankMove('pay', 'bills', bills, on('2026-11-27')), bankMove('paid', 'amex-pot', -BILL_PENCE, on('2026-12-05')), bankMove('cash', 'groceries', -3000, on('2026-12-05')), bankMove('main', 'amex-pot', 700, on('2026-12-05')),
+    ...bankPair('pair', 'groceries', 'holidays', 700, on('2026-12-05')), ...bankPair('card', 'groceries', 'amex-pot', 6240, on('2026-12-06')), adas('out', -400, on('2026-12-06')), bankMove('in', 'groceries', 400, on('2026-12-06', '09:01:00'), from('ada')), bankMove('what', 'bills', -55, on('2026-12-07')),
+  ])
+  const first = nameMoves(document, data)
+  expect(first.filter(move => !move.name).map(move => move.key)).toEqual(['what'])
+  expect(nameMoves(document, { ...data, moves: [...data.moves].reverse().concat(data.moves) })).toEqual(first)
+  expect(nameMoves(applyBank(document, data, TODAY), data)).toEqual(first)
+})
+
+it('keeps every move once, and names the same, for any mix of them', () => {
+  let seed = 41226
+  const random = (below: number) => { seed = seed * 48271 % 2147483647; return Math.floor(seed / 2147483647 * below) }
+  const answers: MoveAnswer[] = [{ kind: 'spent' }, { kind: 'other' }, { kind: 'ask' }, { kind: 'outside' }, { kind: 'from-carry-over' }, { kind: 'between-pots', otherPotId: 'holidays' }, { kind: 'between-pots', otherPotId: 'amex-pot' }, step('bills')]
+  const seen = new Set<string | undefined>()
+  for (let round = 0; round < 80; round++) {
+    let document = round % 2 ? baselineDocument() : baselineWithMainPot('bills')
+    const moves = Array.from({ length: 14 }, (_, index) => {
+      // Few days and amounts, so that many could be the same thing.
+      const id = `m${index}`, at = new Date(Date.parse(on('2026-11-25')) + random(9) * 86_400_000 + random(6) * 240_000).toISOString(), pence = [3000, 4000, amountOf(baselineDocument(), 'bills'), BILL_PENCE][random(4)]!, potId = POTS[random(5)]!, kind = random(6)
+      if (!random(3)) document = say(document, id, answers[random(answers.length)]!)
+      const label = (['person', 'person', 'salary-sorter', 'bill'] as const)[random(4)]!
+      if (!kind) return bankPair(id, 'groceries', ['holidays', 'amex-pot'][random(2)]!, pence, at)
+      if (kind < 3) return [adas(id, -pence, at)]
+      return [bankMove(id, potId, kind === 3 ? -pence : pence, at, { label, sourceAccountId: potId === 'ada-spend' ? 'ada-account' : 'account', ...kind === 4 ? from(random(3) ? 'ada' : 'ben') : kind === 5 && random(2) ? { afterPaymentIn: true, paymentInBy: 'ada' } : {} })]
+    }).flat()
+    const data = bank(moves), first = nameMoves(document, data)
+    for (const move of first) seen.add(move.name)
+    expect(first.flatMap(move => move.moves.map(row => row.providerId)).sort()).toEqual(moves.map(row => row.providerId).sort())
+    expect(nameMoves(document, { ...data, moves: [...moves].reverse().concat(moves) })).toEqual(first)
+    const applied = applyBank(document, data, TODAY)
+    expect([round, nameMoves(applied, data)]).toEqual([round, first])
+    expect(withoutBank(document, applied)).toStrictEqual(document)
+  }
+  expect([...seen].sort()).toEqual(['answered', 'between-pots', 'bill', 'covered-by-tick', 'pay-card', 'payday', 'set-aside', undefined])
+})
+
+describe('saved answers', () => {
+  const read = (value: unknown) => decodeBudgetDocument({ ...JSON.parse(JSON.stringify(baselineDocument())), bankMoveAnswers: value })
+  it('keeps the good ones and drops the rest, never the budget', () => {
+    const good = { 'made-up:a': { kind: 'spent' }, 'made-up:b': { kind: 'between-pots', otherPotId: 'gone' }, 'made-up:c': step('bills'), 'made-up:d': { kind: 'planned', statementKey: BILL } }
+    const bad = { 'made-up:e': { kind: 'dream' }, 'made-up:f': { kind: 'between-pots' }, 'made-up:g': { kind: 'planned', month: '2026-13', stepKey: 'ada:move:bills' }, 'made-up:h': { kind: 'planned', month: '2026-12', stepKey: 'bills' }, 'made-up:i': { kind: 'planned', statementKey: 'amex' }, 'made-up:j': null, nokey: { kind: 'spent' } }
+    expect(read({ ...good, ...bad })!.bankMoveAnswers).toEqual(good)
+    for (const value of [bad, 'x', null, [], {}, 5]) {
+      const document = read(value)
+      expect(document).not.toBeNull()
+      expect(document).not.toHaveProperty('bankMoveAnswers')
+    }
+  })
+})

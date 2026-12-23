@@ -1,5 +1,5 @@
 import type { AccountData, BankMove, BankReading } from '../domain/accountData'
-import { nameMoves, type NamedMove } from '../domain/bankMoveNames'
+import { listMoves, type NamedMove } from '../domain/bankMoveNames'
 import type { BudgetDocument } from '../domain/budgetDocument'
 
 /** A made-up bank's reading. `trueAt` is when the balance last changed. */
@@ -18,5 +18,5 @@ export const bankMove = (id: string, potId: string, pence: number, at: string, m
 /** Both halves of a transfer between two linked pots. */
 export const bankPair = (id: string, from: string, to: string, pence: number, at: string): BankMove[] => [bankMove(`${id}-out`, from, -pence, at, { pairId: id }), bankMove(`${id}-in`, to, pence, at, { pairId: id })]
 
-/** The bank's moves with what each one was, by key. */
-export const named = (document: BudgetDocument, data: AccountData, names: Record<string, Pick<NamedMove, 'name' | 'planned' | 'answer'>>): NamedMove[] => nameMoves(document, data).map(move => ({ ...move, ...names[move.key] }))
+/** The bank's moves with what each one was, by key, in place of the rules. */
+export const named = (document: BudgetDocument, data: AccountData, names: Record<string, Pick<NamedMove, 'name' | 'planned' | 'answer'>>): NamedMove[] => listMoves(document, data).map(move => ({ ...move, ...names[move.key] }))
