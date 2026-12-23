@@ -43,6 +43,25 @@ it('pins the title, figure and menu in the header, and leaves the date, card and
   expect(screen.getByText('Second')).not.toBeVisible()
 })
 
+it('shows a card that belongs to a section under the tabs, with that section only', () => {
+  phone()
+  render(<PageLayout className="north-foundation" bodyClassName="body" header={{ title: 'December', titleText: 'Home' }} card={<p>Card</p>} cardSection="one"
+    sections={{ label: 'Sections', tabs: [{ id: 'one', label: 'One' }, { id: 'two', label: 'Two' }] }}>{given => <><section {...given.panel('one')}>First</section><section {...given.panel('two')}>Second</section></>}</PageLayout>)
+  const at = order('Two', 'Card', 'First')
+  expect(at).toEqual([...at].sort((a, b) => a - b))
+  expect(screen.getByText('Card')).toBeVisible()
+  act(() => screen.getByRole('tab', { name: 'Two' }).click())
+  expect(screen.getByText('Card')).not.toBeVisible()
+})
+
+it('leads with the card when its section has no tab', () => {
+  phone()
+  render(<PageLayout className="north-foundation" bodyClassName="body" header={{ title: 'December', titleText: 'Home' }} card={<p>Card</p>} cardSection="todo"
+    sections={{ label: 'Sections', tabs: [{ id: 'one', label: 'One' }, { id: 'two', label: 'Two' }] }}>{given => <><section {...given.panel('one')}>First</section><section {...given.panel('two')}>Second</section></>}</PageLayout>)
+  const at = order('Card', 'One', 'First')
+  expect(at).toEqual([...at].sort((a, b) => a - b))
+})
+
 it('measures the title row, and lets go of it when the page leaves', () => {
   phone()
   const { unmount } = view()

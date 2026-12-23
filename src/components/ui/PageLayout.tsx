@@ -31,11 +31,11 @@ function usePinnedTitle(phone: boolean) {
 
 /**
  * Home, Spending and Plan. On a phone it decides the order, what stays pinned and how the page scrolls: the title row
- * (name, figure or control, account), then the section tabs, then a list's own PageFind. The date and the card scroll
- * away, and one section shows. The page itself scrolls. A page supplies only its content, and can't place anything
+ * (name, figure or control, account), then the section tabs, then a list's own PageFind. The date scrolls away, one
+ * section shows, and the card shows with its own section (`cardSection`), under the tabs. The page itself scrolls. A page supplies only its content, and can't place anything
  * pinned. From 768px it's the page's header over its body, with every section showing.
  */
-export function PageLayout({ header, phoneTitle, figure, card, sections, className, bodyClassName, frameRef, onClickCapture, after, children }: {
+export function PageLayout({ header, phoneTitle, figure, card, cardSection, sections, className, bodyClassName, frameRef, onClickCapture, after, children }: {
   header: Omit<ComponentProps<typeof PageHeader>, 'figure' | 'dateInPage' | 'portal'>
   /** The phone's title, where it isn't the header's: a month that's the section's heading on a wide page. */
   phoneTitle?: ReactNode
@@ -43,6 +43,8 @@ export function PageLayout({ header, phoneTitle, figure, card, sections, classNa
   figure?: ReactNode
   /** Above the sections, whichever shows: Home's next thing. */
   card?: ReactNode
+  /** The section the card belongs to. On a phone showing that section's tab, the card sits under the tabs and shows with it. */
+  cardSection?: string
   sections?: { label: string; tabs: SectionTab[]; initial?: string }
   className: string
   bodyClassName: string
@@ -54,14 +56,17 @@ export function PageLayout({ header, phoneTitle, figure, card, sections, classNa
 }) {
   const phone = usePhoneLayout()
   const tabs = useSectionTabs(sections ?? { label: 'Sections', tabs: [] })
+  // With no tab for its section, the card leads the page as it does on a wide one.
+  const cardUnder = !!card && tabs.current !== undefined && !!sections?.tabs.some(tab => tab.id === cardSection)
   usePinnedTitle(phone)
   usePinnedRows(phone)
   return <div ref={frameRef} className={`page-frame ${className}${phone ? ' page-layout--phone' : ''}`} onClickCapture={onClickCapture}>
     {phone ? <PageHeader {...header} {...phoneTitle ? { title: phoneTitle, titleInDate: true } : {}} figure={figure} dateInPage/> : <PageHeader {...header}/>}
     {phone && header.date && <div className="page-header-date page-date"><p className="page-header-today">{header.date}</p>{header.basis && <p className="page-header-basis">{header.basis}</p>}</div>}
     <div className={bodyClassName}>
-      {card}
+      {!cardUnder && card}
       {tabs.tablist}
+      {cardUnder && <div className="page-card" hidden={tabs.current !== cardSection}>{card}</div>}
       {children({ phone, panel: tabs.panel, show: tabs.show })}
     </div>
     {after}

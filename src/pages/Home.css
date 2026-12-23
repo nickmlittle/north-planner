@@ -74,9 +74,11 @@ button.home-owes:hover strong { text-decoration: underline; }
 .home-event .date-edit svg { color: var(--moss); margin-inline-start: var(--space-1); }
 .home-event .status { white-space: nowrap; font: var(--type-small); font-weight: var(--weight-medium); }
 
-/* Phones, one section at a time: the row follows today's card and leads the shown section by 16px. The first to-do and
+/* Phones, one section at a time: the row leads, today's card is the first thing in To do, 16px under the row, and the
+   row leads any other section by 16px. The first to-do and
    the first stop overhang their targets into that gap, and why a status says what it does opens under it, clear of the row. */
 .home-split > .section-tabs { margin-block-end: calc(var(--space-4) - var(--space-6)); }
+.home-split > .page-card { margin-block-end: calc(var(--space-4) - var(--space-6)); }
 .home-owners:not(:has(> :not([hidden]))) { display: none; }
 .home-page :is(.home-list, .home-coming)[data-section-panel] { margin-block-start: calc(-1 * var(--space-2)); }
 .home-page [data-section-panel] .home-why { inset-block: calc(100% + var(--space-1)) auto; inset-inline: 0 auto; }
