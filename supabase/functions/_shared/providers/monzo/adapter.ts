@@ -104,11 +104,10 @@ export function monzoAdapter(call: Call, now: () => Date): ProviderAdapter {
     async transactions(listProviderId, since, before) {
       const found: TransactionBatch = { transactions: [], moves: [], potLists: [] }
       const seen = new Set<string>()
-      let cursor = since
       let pages = 0
       try {
         for (const piece of planPieces(since, before)) {
-          cursor = piece.since
+          let cursor = piece.since
           for (;;) {
             if (pages === MOST_PAGES) return { ...found, next: cursor }
             const { status, body } = await call('GET', '/transactions', { account_id: listProviderId, since: cursor, before: piece.before, limit: String(PAGE), 'expand[]': 'merchant' })

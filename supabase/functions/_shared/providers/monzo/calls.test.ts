@@ -3,7 +3,7 @@ import { monzoCall } from './calls.ts'
 
 const client = { id: 'client-north', secret: 'made-up-client-secret' }
 const setup = (response: Response | Error = Response.json({ ok: true })) => {
-  const fetch = vi.fn(async (..._sent: Parameters<typeof globalThis.fetch>) => { if (response instanceof Error) throw response; return response.clone() })
+  const fetch = vi.fn<typeof globalThis.fetch>(async () => { if (response instanceof Error) throw response; return response.clone() })
   return { fetch, call: monzoCall({ fetch, client, access: 'made-up-access' }) }
 }
 const range = { account_id: 'acc_ada', since: '2027-01-01T00:00:00Z', before: '2027-02-01T00:00:00Z', limit: '100' }
