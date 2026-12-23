@@ -17,7 +17,6 @@
   #body.has-section-tabs { gap: var(--space-4); }
   .t-sections:not(:has(> :not([hidden]))) { display: none; }
   /* The first link overhangs its target into the gap under the row. */
-  .has-section-tabs .t-record { margin-block-start: calc(-1 * var(--space-2)); }
 }
 </style>
 </head>
@@ -51,10 +50,9 @@
 <script src="trends.js"></script>
 <script src="../sections.js"></script>
 <script>
-// Household, Yours (or each adult) and Transactions take turns. A chart is drawn at its width, so a section shown again redraws.
+// Household and Yours (or each adult) take turns; the transactions open from the line under the date. A chart is drawn at its width, so a section shown again redraws.
 sectionTabs({ root: document.getElementById('body'), label: 'Spending sections', panels: () => [
   ...[...document.querySelectorAll('#body .t-section')].map(el => { const title = el.querySelector('.section-title'); return { id: title.id, name: title.textContent, el, status: () => el.querySelector('.section-head .status') } }),
-  { id: 'transactions', name: 'Transactions', el: document.querySelector('#body .t-record') },
 ], onShow: () => draw() })
 </script>
 </body>

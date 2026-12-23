@@ -60,7 +60,6 @@
 .t-other { margin-top: var(--space-3); }
 
 /* Transactions: sorting is a task link here, as on Home, then the record's ways in. */
-.t-record { display: flex; flex-direction: column; }
 .task-link { display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); min-height: var(--target); padding-block: var(--space-2); text-decoration: none; color: var(--text); }
 .task-link .chevron, .t-link .chevron { margin-inline-end: calc(-1 * var(--space-1)); color: var(--text-muted); }
 .task-link:hover .task-title, .t-link:hover { text-decoration: underline; }
@@ -87,12 +86,19 @@
    rows (heading, sentence, chart, pots), so their charts and pots line up however long a sentence runs. On a shared
    device each adult stacks beside Household and Transactions take the space under Household; beside a lone section
    they take the other column. */
+/* The card's task, while there is one: wide pages only; the phone has it on Home. */
+.t-record { display: flex; flex-direction: column; }
+@media (max-width: 767px) { .t-record { display: none; } }
 @media (min-width: 1180px) {
+  .t-record { grid-column: 1; grid-row: 5 / span 4; margin-top: var(--space-7); }
+  .t-sections:has(> .t-section:only-child) + .t-record { grid-column: 2; grid-row: 1 / span 4; margin-top: 0; }
   .t-page { max-width: 1504px; }
   #body { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: var(--space-7); row-gap: 0; align-items: start; }
   .t-sections { display: contents; }
   .t-section { display: grid; grid-template-rows: subgrid; grid-row: span 4; align-items: start; }
   .t-section:nth-child(n + 3) { margin-top: var(--space-7); }
-  .t-record { grid-column: 1; grid-row: 5 / span 4; margin-top: var(--space-7); }
-  .t-sections:has(> .t-section:only-child) + .t-record { grid-column: 2; grid-row: 1 / span 4; margin-top: 0; }
 }
+
+/* The quiet line's link to the transactions: Ink in the line's own type. */
+.t-basis-link { color: var(--ink); font-weight: 600; text-decoration: none; white-space: nowrap; }
+.t-basis-link svg { color: var(--moss); vertical-align: middle; }

@@ -160,15 +160,13 @@ export function SpendingTrend({ document, setDocument, month, onMonthChange, onO
             </div>
           </section>
         })}</div>
-        {record && !phone && <section className="trend-record" aria-labelledby="spending-transactions">
-          <h2 className="quiet-heading" id="spending-transactions">Transactions</h2>
-          {task && <button type="button" className="task-link" onClick={onSort}>
+        {/* Only while the card has something to sort or move, and only with room: the way into it from here, and what
+            the figures are still missing. The phone has this on Home. */}
+        {task && !phone && <section className="trend-record" aria-label="To do">
+          <button type="button" className="task-link" onClick={onSort}>
             <span className="task-text"><span className="task-title">{task.title}</span><span className="task-meta supporting">{toSort > 0 ? stillToSort(month, toSort) : task.meta}</span></span>
             <ChevronRight className="chevron" {...contentIcon}/>
-          </button>}
-          {inMonth > 0 && <button type="button" className="task-link trend-link" onClick={() => onOpenRecord()}>All {inMonth} {label} transactions<ChevronRight className="chevron" {...contentIcon}/></button>}
-          {returns > 0 && <button type="button" className="task-link trend-link" onClick={() => onOpenRecord('returns')}>Expecting back · {returns}<ChevronRight className="chevron" {...contentIcon}/></button>}
-          {paid > 0 && <button type="button" className="task-link trend-link" onClick={() => onOpenRecord('payments')}>Payments to {card?.name ?? 'the card'} · {paid}<ChevronRight className="chevron" {...contentIcon}/></button>}
+          </button>
         </section>}
     </>}</PageLayout>
     {toast}
