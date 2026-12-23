@@ -41,18 +41,19 @@ export function SectionTasks({ tasks, waiting = [], title, household, ...actions
 /**
  * Phones: every to-do in one list under the card, each labelled with its side. `limit` of them show, then Show N
  * more; one more than the limit is shown rather than hidden behind a row as tall. A limit of none folds them all.
+ * `keep`: its tab shows for today's card alone, so the section stays with no rows in it.
  */
-export function TodoList({ rows, waiting = [], limit, panel, ...actions }: Actions & { rows: { task: HouseholdTask; label: string; household: boolean }[]; waiting?: { task: HouseholdTask; label: string; household: boolean }[]; limit: number; panel?: HTMLAttributes<HTMLElement> }) {
+export function TodoList({ rows, waiting = [], limit, panel, keep, ...actions }: Actions & { rows: { task: HouseholdTask; label: string; household: boolean }[]; waiting?: { task: HouseholdTask; label: string; household: boolean }[]; limit: number; panel?: HTMLAttributes<HTMLElement>; keep?: boolean }) {
   const [expanded, setExpanded] = useState(false)
-  if (!rows.length && !waiting.length) return null
+  if (!rows.length && !waiting.length && !keep) return null
   const canExpand = rows.length > limit + 1
   const shown = canExpand && !expanded ? rows.slice(0, limit) : rows
   return <section className="home-list" aria-labelledby="home-list-title" {...panel}>
     <h2 className="section-title" id="home-list-title">To do</h2>
-    <ul className="home-tasks" id="home-task-list">
+    {(rows.length > 0 || waiting.length > 0) && <ul className="home-tasks" id="home-task-list">
       {shown.map(row => <TaskRow key={row.task.key} {...row} {...actions}/>)}
       {waiting.map(row => <TaskRow key={row.task.key} {...row} {...actions}/>)}
-    </ul>
+    </ul>}
     {canExpand && <button type="button" className="button button--quiet button--small home-task-more" aria-expanded={expanded} aria-controls="home-task-list" onClick={() => setExpanded(!expanded)}>
       {expanded ? 'Show less' : limit ? `Show ${rows.length - limit} more` : `${rows.length} other things to do`}<ChevronDown className="chevron" {...contentIcon}/>
     </button>}

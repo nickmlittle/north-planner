@@ -265,16 +265,18 @@ export function Home({ document, setDocument, onOpen: onOpenElsewhere, today = l
     return section ? [{ task, label: section.title, household: section.side === 'household' }] : []
   })
   const waitingRows = sections.flatMap(section => section.waiting.map(task => ({ task, label: section.title, household: section.side === 'household' })))
-  // Phones show one section at a time under today's card, which stays above them. A linked pot opens on its own section.
+  // Phones show one section at a time. Today's card is the first thing in To do, so a day with a card has that section.
+  // A linked pot opens on its own section.
+  const todoTab = mobile && !!(todoRows.length || waitingRows.length || focus.lead.kind !== 'quiet' || covered)
   const linkedSide = openPotId ? sections.find(section => section.pots.some(pot => pot.potId === openPotId))?.side : undefined
   const homeTabs = { label: 'Home sections', initial: linkedSide, tabs: [
-    ...mobile && (todoRows.length || waitingRows.length) ? [{ id: 'todo', label: 'To do' }] : [],
+    ...todoTab ? [{ id: 'todo', label: 'To do' }] : [],
     ...sections.map(section => ({ id: section.side, label: section.title, ...statusTab(section.status) })),
     ...comingRows.length ? [{ id: 'coming', label: 'Coming up' }] : [],
   ] }
   return <PageLayout className={'home-page north-foundation' + (rise ? ' home-page--rise' : '')} bodyClassName="home-split" onClickCapture={() => { acted.current = true }}
     header={{ titleText: 'Home', titlePrefix: 'Home, ', title: name, titleInDate: true, date: longDayDate(today), basis }}
-    sections={homeTabs}
+    sections={homeTabs} cardSection="todo"
     card={<HomeNext {...words} done={covered} doneNote={clears || isCleared ? `${paidName} is covered` : undefined} lead={focus.lead} side={headingFor(leadSide(focus.lead))} household={(solo ?? leadSide(focus.lead)) === 'household'} focusRef={card} next={cardName ? upcoming?.replace(/ bill by /, ` ${cardName} bill by `) : upcoming} onPlan={openPlan} onFind={pot => { setFinding(true); setPot(pot) }}
         onNext={state.status.next && state.upcoming[0] ? () => onOpen(state.upcoming[0]!.target, state.upcoming[0]) : undefined}
         onOpen={onOpen} onOpenPot={setPot} onCheck={pot => setChecking({ pot })} onQuickAnswer={samePrice} onTransfers={forMonth => onOpenElsewhere({ flow: 'transfers', month: forMonth })} onPayIn={payIn} onPayNotYet={payNotYet}
@@ -300,8 +302,8 @@ export function Home({ document, setDocument, onOpen: onOpenElsewhere, today = l
     {renewal && <RenewalSheet document={document} setDocument={setDocument} itemId={renewal.itemId} date={renewal.date} today={today} onClose={() => setRenewal(undefined)}
       onAnswered={(text, undo) => { setRenewal(undefined); answered(text, undo) }}
       onEditItem={(itemId, itemMonth) => { setRenewal(undefined); onOpenElsewhere({ view: 'plan', editItemId: itemId, month: itemMonth ?? state.month }) }}/>}
-    </>}>{({ panel }) => <>
-      {mobile && <TodoList {...words} limit={busy ? 0 : SHOWN_TASKS} rows={todoRows} waiting={waitingRows} onOpen={onOpen} onQuickAnswer={samePrice} panel={panel('todo')}/>}
+    </>}>{({ panel, phone }) => <>
+      {mobile && <TodoList {...words} limit={busy ? 0 : SHOWN_TASKS} rows={todoRows} waiting={waitingRows} onOpen={onOpen} onQuickAnswer={samePrice} panel={panel('todo')} keep={phone && todoTab}/>}
       <div className="home-owners">{sections.map(section => <HomeSection key={section.side} section={section} document={document} person={person} month={state.month} today={today} stale={!!fresh?.stale}
         onOpenPot={setPot} onSetOwner={() => onOpen({ view: 'settings', section: 'accounts' })} onPlan={openPlan} onMoves={() => onOpenElsewhere({ view: 'move' })} nameAccount={naming.nameAccount} panel={panel(section.side)}>
         {!mobile && <SectionTasks {...words} tasks={section.tasks} waiting={section.waiting} title={section.title} household={section.side === 'household'} onOpen={onOpen} onQuickAnswer={samePrice}/>}
