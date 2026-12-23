@@ -1,13 +1,15 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { MoveStep } from '../components/ui'
 import { destinationNames } from '../domain/accountNames'
+import { bankMakesMove } from '../domain/bankMakes'
 import type { BudgetDocument } from '../domain/budgetDocument'
 import { destinationKey, parsePence, sameDestination } from '../domain/cardTracker'
 import type { BudgetDestination } from '../domain/monthlyBudget'
 import { holdsEnough, topUpPlan, topUpSources, usualFirst, type TopUpSource, type TopUpStep } from '../domain/topUp'
 import type { StepTick } from '../domain/transferTicks'
+import { timeWhen } from '../formatting/time'
 import { SourceOption } from './SourceOption'
-import { dayOf, pounds } from './spendingFormat'
+import { pounds } from './spendingFormat'
 
 type Props = {
   document: BudgetDocument
@@ -37,7 +39,7 @@ type Props = {
  * short pot's side first (Monzo Joint's main balance leading its side), with what North has where it knows. The whole amount comes from the choice
  * unless it's lowered. Nothing is chosen for you but a usual cover; while it doesn't cover everything, "£Y still to find" asks again. Each source becomes one move,
  * ticked with Sent it, and keeps its amount whatever changes meanwhile: someone may be at their bank with it. Check pots uses it, and Pay's "£X to move first". A source says what it would hold after, and
- * whose it is when it's on another side from the short pot.
+ * whose it is when it's on another side from the short pot. A move the bank shows is ticked by it, so it has only Copy.
  */
 export function TopUpPicker({ document, target, shortPence, today, now = () => new Date(), onStart, onSteps, onTick, nowOnly, usual, picked, onPick }: Props) {
   const list = useRef<HTMLOListElement>(null)
@@ -86,13 +88,13 @@ export function TopUpPicker({ document, target, shortPence, today, now = () => n
     setTicks(next)
     const step = plan.steps.find(row => keyOf(row) === key)
     if (step) onTick?.(step, pence === null ? null : at, id)
-    if (!plan.stillToFindPence && plan.steps.every(step => next[keyOf(step)]?.amountPence === step.pence)) onSteps([...sent, ...plan.steps])
+    if (!plan.stillToFindPence && plan.steps.every(step => bankMakesMove(document, step.source, target) || next[keyOf(step)]?.amountPence === step.pence)) onSteps([...sent, ...plan.steps])
   }
 
   if (!plan.steps.length && !plan.stillToFindPence) return null
   return <div className="top-up">
     {plan.steps.length > 0 && <ol ref={list} className="steps" aria-label="Moves for the top-up">
-      {plan.steps.map(step => { const made = ticks[keyOf(step)]; return <MoveStep key={keyOf(step)} text={stepText(step)} copyPence={step.pence} done={!!made} state={made && `Sent ${dayOf(made.at)}`} onSent={() => tick(keyOf(step), step.pence)} onUndo={() => tick(keyOf(step), null)}/> })}
+      {plan.steps.map(step => { const made = ticks[keyOf(step)]; return <MoveStep key={keyOf(step)} text={stepText(step)} copyPence={step.pence} done={!!made} state={made && `Sent ${timeWhen(made.at, today)}`} onSent={bankMakesMove(document, step.source, target) ? undefined : () => tick(keyOf(step), step.pence)} onUndo={() => tick(keyOf(step), null)}/> })}
     </ol>}
     {plan.stillToFindPence > 0 && plan.steps.length > 0 && <p className="top-up__left">{pounds(plan.stillToFindPence)} still to find</p>}
     {plan.stillToFindPence > 0 && sources.length > 0 && <fieldset className="form-part top-up__question">

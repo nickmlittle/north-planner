@@ -77,7 +77,7 @@ function paydayPage() {
     if (left && to === 'Groceries') return { text: 'Move £630.00 to Groceries', pence: 630, done: 'Moved 09:38, £10.00 less than planned', undo: true }
     if (unlinked && to === 'Holidays') return { text, pence, by: 'tick' }
     if (made || less || unlinked) return { text, pence, done: when }
-    if (lost) return i === 0 || to === 'Bills' ? { text, done: 'Moved 09:05' } : { text: `${money(pence)} to ${to}`, by: 'plan' }
+    if (lost) return i === 0 || to === 'Bills' ? { text, done: i === 0 ? 'Moved 23/12 16:20' : 'Moved 09:05' } : { text: `${money(pence)} to ${to}`, by: 'plan' }
     return { text, pence }
   })
   const count = (list) => `${list.filter((m) => m.done).length} of ${list.length} done`

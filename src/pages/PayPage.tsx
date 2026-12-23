@@ -4,6 +4,8 @@ import { ChevronRight, Copy } from 'lucide-react'
 import { contentIcon, EmptyState, PageHeader } from '../components/ui'
 import { useStepCopy, writeClipboard } from '../components/ui/useStepCopy'
 import { useToast } from '../components/ui/useToast'
+import { bankMakesMove, bankName, bankPays, paidAnotherWay } from '../domain/bankMakes'
+import { isFromBank } from '../domain/bankRecords'
 import type { BudgetDocument } from '../domain/budgetDocument'
 import { billSum } from '../domain/billSum'
 import { paidOutside, SETTLE_PAY_KEY, setSettleTick, statementKeys, statementSummary, wholeBillMissing } from '../domain/cardStatements'
@@ -19,6 +21,9 @@ import { reviewFlow } from '../domain/reviewFlow'
 import { dueDay, longDay, longDayDate } from '../formatting/date'
 import { noting, undoing, type Press } from '../domain/undo'
 import { formatMonth } from '../formatting/month'
+import { useBank } from '../state/bank'
+import { useSharedEditing } from '../state/sharedEditing'
+import { useBankCheck } from '../state/useBankCheck'
 import { useViewerPerson } from '../state/transferPerson'
 import { shortAccountLabels } from './budgetLabels'
 import { CHANGED_SINCE, madeUndo } from './placing'
@@ -81,6 +86,8 @@ function until(document: BudgetDocument, parts: readonly FloatPart[]): string {
  * payment row in a later upload ticks Paid by itself. Afterwards it's the record. No pot check here: that's Check pots.
  * What's shown is what someone pays at their bank, so an unpaid bill's amount holds from when it's first shown until it's
  * paid, or an upload here changes it, and it's what Paid it records. A payment already recorded is never replaced.
+ * With the Amex pot linked, the bank marks the bill paid: there's no Paid it, and one it doesn't show by its due date can be
+ * marked as paid another way.
  */
 export function PayPage({ document, setDocument, statementKey, today, now = () => new Date(), onMove, onAnswer, onSort }: Props) {
   const { show, toast } = useToast()
@@ -90,6 +97,7 @@ export function PayPage({ document, setDocument, statementKey, today, now = () =
   const [topping, setTopping] = useState<{ key: string; sentPence: number } | null>(null)
   const adultIds = document.household.adults.map(adult => adult.id)
   const person = useViewerPerson(adultIds)
+  const signedIn = useSharedEditing()?.adultId, bank = useBank(), check = useBankCheck(document, today, { asks: true })
   // A bill paid outside North (an old link) isn't Pay's to do: fall back to the bill that is.
   const key = statementKey && !paidOutside(document, statementKey) ? statementKey : billToPay(document, today)
   const summary = key ? statementSummary(document, key, today) : null
@@ -114,16 +122,22 @@ export function PayPage({ document, setDocument, statementKey, today, now = () =
   }
   const phrase = potPhrase(pot.name)
   const month = monthName(bill.closeDate.slice(0, 7))
+  const linked = bankPays(document), bankIs = linked ? bankName(document, pot.id) : ''
+  // Nothing is said of what the pot holds or needs, or of the payment, until the bank can be asked.
+  const lost = check.stale.has(pot.id), late = linked && summary.dueDate < today, shortPence = lost ? 0 : cover.shortPence
+  // The bank has shown the top-up, so there's nothing left to find.
+  if (topping && linked && !topping.sentPence && !shortPence) setTopping(null)
   const title = `Pay the ${month} bill`
   const labels = shortAccountLabels(document.budget.accounts, document.household.adults)
   const payFrom = labels.get(pot.accountId) ?? 'the account'
 
   const untick = (current: BudgetDocument) => setSettleTick(current, key, SETTLE_PAY_KEY, null, now())
-  const paidIt = () => {
+  /** `by`: someone says it was paid another way, though the bank doesn't show it. */
+  const paidIt = (by?: string) => {
     if (!settled()) return
     const press: Press = {}, at = now()
     const payment = (current: BudgetDocument) => cardTracker(current).statements[key]?.ticks?.[SETTLE_PAY_KEY]
-    flushSync(() => setDocument(noting(press, current => payment(current) ? current : setSettleTick(current, key, SETTLE_PAY_KEY, billPence, at))))
+    flushSync(() => setDocument(noting(press, current => payment(current) ? current : setSettleTick(current, key, SETTLE_PAY_KEY, billPence, at, by))))
     // Someone else's got there first: the page shows it.
     if (press.before && payment(press.before)) return
     const undo = undoing(press, payment, (current, before) => payment(before) ? current : untick(current))
@@ -131,6 +145,7 @@ export function PayPage({ document, setDocument, statementKey, today, now = () =
   }
   // Each step is saved as it's sent, so money already moved isn't forgotten if the page is left.
   const topUpTick = (step: TopUpStep, at: Date | null, id: string) => {
+    if (at && bankMakesMove(document, step.source, { kind: 'pot', potId: pot.id })) return
     setDocument(current => at ? recordPayTopUp(current, key, step.pence, at, id, step.source, today) : undoPayTopUp(current, id))
     setTopping(open => open && { ...open, sentPence: open.sentPence + (at ? step.pence : -step.pence) })
   }
@@ -145,7 +160,7 @@ export function PayPage({ document, setDocument, statementKey, today, now = () =
     <div className="pay-body section">
       <p className="pay-amount-line">
         <button type="button" className="pay-amount button button--quiet" aria-label={`Copy ${pounds(billPence)}`} onClick={() => void copy(billPence)}><span>{pounds(billPence)}</span><Copy aria-hidden="true"/></button>
-        <span className="supporting"> · due {dueDay(summary.dueDate, today)}</span>
+        <span className="supporting"> · {late ? 'was due' : 'due'} {dueDay(summary.dueDate, today)}</span>
       </p>
       {copied}
     </div>
@@ -154,14 +169,15 @@ export function PayPage({ document, setDocument, statementKey, today, now = () =
   if (record) {
     const outstanding = billOutstanding(document, key)
     const still = outstanding > 0 ? floatParts(document, key) : []
-    const parts = [`Paid ${dayOf(record.at)}`, `${pounds(record.pence)} from ${phrase}`, record.floatedPence ? `${pounds(record.floatedPence)} floated` : '',
+    const otherWay = !!bank && paidAnotherWay(document, key, bank.data), tick = tracker.statements[key]?.ticks?.[SETTLE_PAY_KEY]
+    const parts = otherWay ? ['Paid another way', pounds(record.pence), dayOf(record.at)] : [`Paid ${dayOf(record.at)}`, `${pounds(record.pence)} from ${phrase}`, record.floatedPence ? `${pounds(record.floatedPence)} floated` : '',
       record.topUpPence ? `${pounds(record.topUpPence)} topped up` : ''].filter(Boolean)
     return <div className="page-frame page-frame--reading pay-page north-foundation is-paid">
       {head}
       <div className="pay-body section">
         <p className="pay-record">{parts.join(' · ')}</p>
         {outstanding > 0 && still.length > 0 && <p className="note">{pounds(outstanding)} still floated: {still.map(part => part.kind === 'waiting' && part.on?.kind === 'person' ? partName(document, part) : partName(document, part).toLowerCase()).join(', ')}. It moves into {phrase} once {until(document, still)}.</p>}
-        <p><button type="button" className="button button--quiet" onClick={() => setDocument(untick)}>Untick Paid</button></p>
+        {!(tick && isFromBank(tick)) && <p><button type="button" className="button button--quiet" onClick={() => setDocument(untick)}>Untick Paid</button></p>}
       </div>
       {toast}
     </div>
@@ -194,7 +210,7 @@ export function PayPage({ document, setDocument, statementKey, today, now = () =
     ]
   }
   const answers = [
-    cover.toMovePence > 0 && <p key="move">{pounds(cover.toMovePence)} to move first{action('Move', onMove)}</p>,
+    cover.toMovePence > 0 && !lost && <p key="move">{pounds(cover.toMovePence)} to move first{action('Move', onMove)}</p>,
     ...waitsOn(key, floatParts(document, key)),
     ...lentToPaidBills(document, card, today).flatMap(row => waitsOn(row.statementKey, row.parts)),
     wholeBillMissing(document, key) && <p key="upload">Upload again to see the whole bill{action('Upload', () => setUploading(true))}</p>,
@@ -204,15 +220,17 @@ export function PayPage({ document, setDocument, statementKey, today, now = () =
   return <div className="page-frame page-frame--reading pay-page north-foundation">
     {head}
     <div className="pay-body section">
-      {cover.covered ? <p className="status">✓ {capitalFirst(phrase)} covers it</p>
-        : cover.shortPence > 0 ? <p className="status status--attention pay-short">{capitalFirst(phrase)} is {pounds(cover.shortPence)} short · <button type="button" className="button button--quiet" aria-expanded={!!topping} onClick={() => setTopping(open => open ? null : { key, sentPence: 0 })}>Top up<ChevronRight className="chevron" {...contentIcon}/></button></p> : null}
-      {topping && <TopUpPicker document={document} target={{ kind: 'pot', potId: pot.id }} shortPence={cover.shortPence + topping.sentPence} today={today} now={now} onTick={topUpTick} onSteps={toppedUp}/>}
+      {lost ? null : cover.covered ? <p className="status">✓ {capitalFirst(phrase)} covers it</p>
+        : shortPence > 0 ? <p className="status status--attention pay-short">{capitalFirst(phrase)} is {pounds(cover.shortPence)} short · <button type="button" className="button button--quiet" aria-expanded={!!topping} onClick={() => setTopping(open => open ? null : { key, sentPence: 0 })}>Top up<ChevronRight className="chevron" {...contentIcon}/></button></p> : null}
+      {topping && !lost && <TopUpPicker document={document} target={{ kind: 'pot', potId: pot.id }} shortPence={cover.shortPence + topping.sentPence} today={today} now={now} onTick={topUpTick} onSteps={toppedUp}/>}
 
       <div className="pay-step card">
         <p className="pay-step-name">Pay {card.name}</p>
         <p className="supporting">from {phrase} · {payFrom}</p>
-        <button type="button" className="button button--primary" onClick={paidIt}>Paid it</button>
-        <p className="supporting">{payment ? `${card.name} shows a payment of ${pounds(-payment.amountPence)} on ${longDay(payment.date)}.` : 'The next Amex upload marks this Paid by itself.'}</p>
+        {!linked ? <button type="button" className="button button--primary" onClick={() => paidIt()}>Paid it</button>
+          : late && !lost && <><p>{bankIs} doesn’t show this payment.</p><button type="button" className="button button--outline" onClick={() => paidIt(signedIn ?? (person === 'both' ? adultIds[0] : person))}>Paid another way</button></>}
+        {(!late || lost) && linked ? <p className="supporting">{lost ? `${check.line}${check.checking ? '' : '.'} Check the bill isn’t already paid.` : `North marks this Paid when ${bankIs} shows it.`}</p>
+          : !linked && <p className="supporting">{payment ? `${card.name} shows a payment of ${pounds(-payment.amountPence)} on ${longDay(payment.date)}.` : 'The next Amex upload marks this Paid by itself.'}</p>}
       </div>
 
       {answers.length > 0 && <section className="section" aria-label="The other answers">
