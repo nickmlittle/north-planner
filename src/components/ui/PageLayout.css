@@ -54,7 +54,6 @@
 /* Arriving. Content rises in once: a page when it opens, a section (and Home's card) each time its tab shows it, since
    showing a hidden element starts its animation again. The title row, date and tabs stay still. Pages outside
    PageLayout rise as a whole. Sheets and toasts lie outside what moves. */
-@keyframes page-in{from{opacity:0;transform:translateY(var(--space-4))}}
-.page-body,.page-body [data-section-panel],.page-card,.page-frame:not(.page-layout){animation:page-in .5s var(--ease) backwards}
+.page-body,.page-body [data-section-panel],.page-card,.page-frame:not(.page-layout){animation:page-in var(--rise-time) var(--rise-ease) backwards}
 .page-body:has(> .section-tabs){animation:none}
 @media (prefers-reduced-motion:reduce){.page-body,.page-body [data-section-panel],.page-card,.page-frame:not(.page-layout){animation:none}}

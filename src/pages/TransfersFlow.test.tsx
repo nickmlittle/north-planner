@@ -14,6 +14,7 @@ import { paydaySteps, setStepTick } from '../domain/transferTicks'
 import { SharedEditingContext } from '../state/sharedEditing'
 import { sharedAs } from './shared.testkit'
 import { TransfersFlow } from './TransfersFlow'
+import { SENT_MS } from './TransferMove'
 import { editEveryMonth, setMonth } from '../test/months'
 
 const MONTH = '2027-01'
@@ -1533,4 +1534,22 @@ it('lets go of the list’s place at the end, and holds it again after Undo', ()
   expect(page()).not.toHaveClass('is-held')
   undoToast()
   expect(page()).toHaveClass('is-held')
+})
+
+it('says Sent on the button for a moment before the next move arrives, where motion is allowed', () => {
+  vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener: () => {}, removeEventListener: () => {} }))
+  const animate = Element.prototype.animate
+  Element.prototype.animate = (() => ({})) as unknown as typeof animate
+  // Only the timers: the page's clock is this file's own.
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+  try {
+    open()
+    const first = heading().textContent
+    press('Sent it')
+    expect(screen.getByRole('button', { name: 'Sent' })).toHaveClass('is-sent')
+    expect(heading().textContent).toBe(first)
+    act(() => { vi.advanceTimersByTime(SENT_MS) })
+    expect(heading().textContent).not.toBe(first)
+    expect(screen.getByRole('button', { name: 'Sent it' })).not.toHaveClass('is-sent')
+  } finally { vi.useRealTimers(); Element.prototype.animate = animate; vi.unstubAllGlobals() }
 })
