@@ -3,7 +3,7 @@ import { handleAccounts, handleOpen, type HandlerDeps } from './handlers.ts'
 import { NOW, busyMonzo } from './providers/monzo/fixtures.ts'
 import { answer } from './providers/monzo/fixtures.ts'
 import { monzoProvider } from './providers/monzo/provider.ts'
-import { ada, testClock, testDeps } from './testing.ts'
+import { ada, ben, testClock, testDeps } from './testing.ts'
 
 const ORIGIN = 'https://north.example'
 
@@ -90,5 +90,102 @@ describe('coming back', () => {
     await settle()
     await note(await open('/nothing-here'))
     expect([...seen, ...logged].join('\n')).not.toMatch(/access-\d|refresh-\d|client-secret|shared-secret|code-ada/)
+  })
+})
+
+describe('refreshing and leaving', () => {
+  const connectedUp = async () => {
+    const made = setup()
+    const { address } = await (await made.post({ action: 'connect', provider: 'monzo', ...made.mine })).json() as { address: string }
+    await made.open(`/return?state=${new URL(address).searchParams.get('state')}&code=code-ada`)
+    await made.settle()
+    const secret = { 'x-accounts-secret': 'shared-secret-value' }
+    while (made.chained.length) {
+      expect((await made.open('/catch-up', { method: 'POST', headers: secret, body: JSON.stringify(made.chained.shift()) })).status).toBe(202)
+      await made.settle()
+    }
+    const [connection] = [...made.store.connections.values()]
+    made.clock.at += 3_600_000
+    made.bank.calls.length = 0
+    const asBen = (body: unknown) => handleAccounts(new Request('https://functions.example/accounts', { method: 'POST', headers: { authorization: 'Bearer jwt-ben', origin: ORIGIN }, body: JSON.stringify(body) }), { ...made.deps, user: async () => ben.userId })
+    return { ...made, connection: connection!, secret, asBen, bens: { household_id: ben.householdId, membership_id: ben.membershipId } }
+  }
+
+  it('catches up through its own requests', async () => {
+    expect((await connectedUp()).connection.state).toBe('active')
+  })
+
+  it('refreshes for either adult when it feeds a joint account', async () => {
+    const { asBen, bens, connection, store } = await connectedUp()
+    expect(await (await asBen({ action: 'refresh', ...bens })).json()).toEqual({ outcomes: [{ connection_id: connection.id, outcome: 'good' }] })
+    store.accounts = store.accounts.filter(row => !row.joint)
+    expect(await (await asBen({ action: 'refresh', ...bens })).json()).toEqual({ outcomes: [] })
+  })
+
+  it('answers a webhook the same whether or not it knows the key, and refreshes only for a right one', async () => {
+    const { bank, connection, open, settle } = await connectedUp()
+    const message = { method: 'POST', body: JSON.stringify({ type: 'transaction.created', data: { amount: -123_456 } }) }
+    const described = async (response: Response) => [response.status, await response.text(), JSON.stringify([...response.headers])]
+    const wrong = await open('/webhook/not-a-key', message)
+    await settle()
+    expect(bank.calls).toEqual([])
+    expect(await described(await open(`/webhook/${connection.webhookKey}`, message))).toEqual(await described(wrong))
+    await settle()
+    expect(bank.calls.length).toBeGreaterThan(0)
+  })
+
+  it('runs the daily refresh and the next piece only for the shared secret', async () => {
+    const { bank, open, settle, secret, connection } = await connectedUp()
+    for (const path of ['/daily', '/catch-up']) {
+      for (const headers of [{}, { 'x-accounts-secret': 'shared-secret-valuf' }, { 'x-accounts-secret': '' }] as Record<string, string>[]) {
+        expect((await open(path, { method: 'POST', headers, body: JSON.stringify({ connectionId: connection.id }) })).status).toBe(401)
+      }
+    }
+    await settle()
+    expect(bank.calls).toEqual([])
+    expect((await open('/daily', { method: 'POST', headers: secret })).status).toBe(202)
+    await settle()
+    expect(bank.calls.length).toBeGreaterThan(0)
+  })
+
+  it.each(['a removed member', 'a stopped household'])('makes no provider call for %s, whoever asks', async who => {
+    const { bank, connection, mine, open, post, secret, settle, store } = await connectedUp()
+    if (who === 'a removed member') store.members.delete(ada.membershipId)
+    else expect(await (await post({ action: 'stop', ...mine })).json()).toEqual({ stopped: true })
+    await post({ action: 'refresh', ...mine })
+    await post({ action: 'check', connection_id: connection.id, ...mine })
+    await post({ action: 'approve-again', connection_id: connection.id, ...mine })
+    await open(`/webhook/${connection.webhookKey}`, { method: 'POST' })
+    await open('/daily', { method: 'POST', headers: secret })
+    await open('/catch-up', { method: 'POST', headers: secret, body: JSON.stringify({ connectionId: connection.id }) })
+    await settle()
+    await post({ action: 'disconnect', connection_id: connection.id, ...mine })
+    await settle()
+    expect(bank.calls).toEqual([])
+  })
+
+  it('starts again when either adult resumes', async () => {
+    const { asBen, bens, mine, post } = await connectedUp()
+    await post({ action: 'stop', ...mine })
+    expect(await (await asBen({ action: 'resume', ...bens })).json()).toEqual({ stopped: false })
+    expect(await (await post({ action: 'refresh', ...mine })).json()).toMatchObject({ outcomes: [{ outcome: 'good' }] })
+  })
+
+  it('refuses to disconnect for the other adult, and for its owner ends the access once and deletes the tokens', async () => {
+    const { asBen, bank, bens, connection, mine, post, store } = await connectedUp()
+    expect((await asBen({ action: 'disconnect', connection_id: connection.id, ...bens })).status).toBe(403)
+    expect(connection.tokens).toBeDefined()
+    expect(await (await post({ action: 'disconnect', connection_id: connection.id, ...mine })).json()).toEqual({ ended: true, access_ended: true, data_deleted: false })
+    expect(bank.calls.filter(call => call.path === '/oauth2/logout')).toHaveLength(1)
+    expect(connection).toMatchObject({ state: 'ended' })
+    expect(connection.tokens).toBeUndefined()
+    expect(store.moves.size).toBeGreaterThan(0)
+  })
+
+  it('deletes the fetched data when asked, and says when the bank didn’t confirm the access ended', async () => {
+    const { bank, connection, mine, post, store } = await connectedUp()
+    bank.interrupt.push({ path: '/oauth2/logout', status: 500 }, { path: '/oauth2/logout', status: 500 })
+    expect(await (await post({ action: 'disconnect', connection_id: connection.id, delete_data: true, ...mine })).json()).toEqual({ ended: true, access_ended: false, data_deleted: true })
+    expect([store.moves.size, store.transactions.size]).toEqual([0, 0])
   })
 })

@@ -1,6 +1,6 @@
-import { approveAgain, completeReturn, connect } from './connect.ts'
-import { carryOn } from './catchUp.ts'
-import { faultCode, type Deps } from './deps.ts'
+import { approveAgain, completeReturn, connect, disconnect } from './connect.ts'
+import { carryOn, prompt } from './catchUp.ts'
+import { faultCode, type Deps, type Step } from './deps.ts'
 import type { Member } from './store.ts'
 
 export type HandlerDeps = Deps & {
@@ -48,17 +48,71 @@ type Action = (deps: HandlerDeps, member: Member, body: Record<string, unknown>)
 const ACTIONS: Record<string, Action> = {
   connect: (deps, member, body) => connect(deps, member, String(body.provider)),
   'approve-again': (deps, member, body) => approveAgain(deps, member, String(body.connection_id)),
+  /** The screen is waiting for an approval, so a wait that stopped is started again. */
+  async check(deps, member, body) {
+    const connectionId = String(body.connection_id)
+    if (!await deps.store.ownsConnection(member, connectionId)) return { refused: 'unavailable' }
+    const connection = await deps.store.readConnection(connectionId)
+    if (connection?.tokens && ['awaiting-approval', 'catching-up'].includes(connection.state)) deps.background(carryOn(deps, { connectionId }))
+    return { state: connection?.state }
+  },
+  async refresh(deps, member) {
+    const connections = await deps.store.connectionsToRefresh(member)
+    if (!connections) return { refused: 'unavailable' }
+    return { outcomes: await Promise.all(connections.map(async connectionId => ({ connection_id: connectionId, outcome: await prompt(deps, connectionId) }))) }
+  },
+  disconnect: (deps, member, body) => disconnect(deps, member, String(body.connection_id), body.delete_data === true),
+  async stop(deps, member) {
+    if (!await deps.store.stopSync(member)) return { refused: 'unavailable' }
+    deps.log('stop', 'stopped')
+    return { stopped: true }
+  },
+  async resume(deps, member) {
+    if (!await deps.store.resumeSync(member)) return { refused: 'unavailable' }
+    deps.log('resume', 'resumed')
+    return { stopped: false }
+  },
+}
+
+/** Compares every character, so the time taken says nothing about where two differ. */
+function same(given: string | null, wanted: string) {
+  let different = given?.length === wanted.length && wanted ? 0 : 1
+  for (let index = 0; index < wanted.length; index += 1) different |= (given?.charCodeAt(index) ?? 0) ^ wanted.charCodeAt(index)
+  return different === 0
+}
+
+async function daily(deps: HandlerDeps) {
+  const ended = await deps.store.endIdle()
+  deps.log('daily', ended ? 'ended-idle' : 'started')
+  for (const connectionId of await deps.store.connectionsDue()) await prompt(deps, connectionId).catch((error: unknown) => { deps.log('fault', faultCode(error)) })
+}
+
+const stepOf = (value: unknown): Step | undefined => {
+  const step = value as Partial<Step> | null
+  return step && id(step.connectionId) ? { connectionId: step.connectionId, ...id(step.holder) ? { holder: step.holder } : {}, ...id(step.until) ? { until: step.until } : {} } : undefined
 }
 
 /** Reached with no sign-in. Each path proves the caller for itself. */
 export async function handleOpen(request: Request, deps: HandlerDeps): Promise<Response> {
   const { pathname, searchParams } = new URL(request.url)
-  const [action] = pathname.replace(/^.*?\/accounts-open\/?/, '').split('/')
+  const [action, key] = pathname.replace(/^.*?\/accounts-open\/?/, '').split('/')
   try {
     if (action === 'return' && request.method === 'GET') {
       const connectionId = await completeReturn(deps, { state: searchParams.get('state') ?? undefined, code: searchParams.get('code') ?? undefined }).catch((error: unknown) => { deps.log('fault', faultCode(error)); return undefined })
       if (connectionId) deps.background(carryOn(deps, { connectionId }))
       return new Response(null, { status: 303, headers: { location: deps.northAddress, 'referrer-policy': 'no-referrer', 'cache-control': 'no-store' } })
+    }
+    if (action === 'webhook' && request.method === 'POST') {
+      // Only a nudge. What it says is never read, and the answer is the same whether or not the key is known.
+      deps.background(deps.store.connectionForWebhook(key ?? '').then(connectionId => connectionId && prompt(deps, connectionId)))
+      return empty(200)
+    }
+    if ((action === 'daily' || action === 'catch-up') && request.method === 'POST') {
+      if (!same(request.headers.get('x-accounts-secret'), deps.sharedSecret)) return empty(401)
+      const step = action === 'catch-up' ? stepOf(await request.json().catch(() => null)) : undefined
+      if (action === 'catch-up' && !step) return empty(400)
+      deps.background(step ? carryOn(deps, step) : daily(deps))
+      return empty(202)
     }
     return empty(404)
   } catch (error) {

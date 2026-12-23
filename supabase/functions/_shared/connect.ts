@@ -55,6 +55,18 @@ export async function completeReturn(deps: Deps, { state, code }: { state?: stri
   return claimed.connectionId
 }
 
+/** Ends North's access now. The bank is told once more if it doesn't confirm, and the tokens are gone either way. */
+export async function disconnect(deps: Deps, member: Member, connectionId: string, deleteData: boolean) {
+  const ended = await deps.store.endConnection(member, connectionId)
+  if (!ended) return { refused: 'unavailable' as const }
+  const provider = deps.provider(ended.provider)
+  // With syncing stopped there is no access here, because nothing may be said to the provider.
+  const accessEnded = !!provider && !!ended.access && (await provider.endAccess(ended.access) || await provider.endAccess(ended.access))
+  const deleted = deleteData && await deps.store.deleteData(member, connectionId)
+  deps.log('disconnect', accessEnded ? 'ended' : 'ended-here-only')
+  return { ended: true, access_ended: accessEnded, data_deleted: deleted }
+}
+
 /** Every account the access reaches, with the pots of those that are open. Throws `ProviderRefused`. */
 export async function readSources(provider: Provider, access: string): Promise<SourceRows[]> {
   const adapter = provider.adapter(access)

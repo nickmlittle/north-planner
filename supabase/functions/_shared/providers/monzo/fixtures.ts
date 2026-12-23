@@ -28,6 +28,8 @@ export type FakeMonzo = {
   calls: { method: string; path: string; query: Record<string, string>; form: Record<string, string> }[]
   /** Answer instead of the bank, once per entry, for the first call that matches. */
   interrupt: { path: string; status: number; code?: string; when?: (query: Record<string, string>) => boolean }[]
+  /** Rows left out of the next few answers that should have held them. */
+  hidden: Map<string, number>
   /** The refresh token that works now. It works once. */
   refreshToken: string
   accessToken: string
@@ -47,7 +49,7 @@ export const pot = (id: string, accountId: string, name: string, more: Json = {}
 
 export function fakeMonzo(): FakeMonzo {
   return {
-    now: NOW, approvedAt: daysAgo(20), calls: [], interrupt: [], refreshToken: 'refresh-0', accessToken: 'access-0', tokensIssued: 0,
+    now: NOW, approvedAt: daysAgo(20), calls: [], interrupt: [], hidden: new Map(), refreshToken: 'refresh-0', accessToken: 'access-0', tokensIssued: 0,
     accounts: [account(PERSONAL, 'uk_retail', [ADA]), account(JOINT, 'uk_retail_joint', [ADA, BEN])],
     pots: [
       pot('pot_holiday', PERSONAL, 'Holiday'), pot('pot_lunch', PERSONAL, 'Lunches', { has_virtual_cards: true }),
@@ -170,5 +172,10 @@ function transactions(bank: FakeMonzo, query: Record<string, string>) {
   const isAccount = bank.accounts.some(row => row.id === list)
   if (since < now - 90 * DAY && (!fresh || !isAccount)) return error(403, 'forbidden.verification_required')
   const rows = (bank.lists[list] ?? []).filter(row => Date.parse(row.created) >= since && Date.parse(row.created) < before)
-  return { status: 200, body: { transactions: rows.slice(0, Number(query.limit ?? 30)) } }
+  const page = rows.slice(0, Number(query.limit ?? 30)).filter(row => {
+    const times = bank.hidden.get(row.id) ?? 0
+    if (times) bank.hidden.set(row.id, times - 1)
+    return !times
+  })
+  return { status: 200, body: { transactions: page } }
 }
