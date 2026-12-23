@@ -1,8 +1,9 @@
 /* Tabs. Tokens only (styles.tokens.test.ts). Names in Small type at 600 in Moss; the chosen one Ink at 700 over a 2px Ink
    line, each a 44px target. A Lichen line runs under the row. */
 .tabs{display:flex;gap:var(--space-5);margin:0;border-bottom:var(--hairline) solid var(--lichen);overflow-x:auto;scrollbar-width:none}
-.tab{position:relative;display:inline-flex;align-items:center;justify-content:center;gap:var(--space-1);flex:none;min-width:var(--target);min-height:var(--target);margin:0;padding:0;border:0;background:transparent;color:var(--moss);font:var(--type-small);font-weight:var(--weight-medium);white-space:nowrap;cursor:pointer}
-.tab:hover{color:var(--ink)}
+.tab{position:relative;display:inline-flex;align-items:center;justify-content:center;gap:var(--space-1);flex:none;min-width:var(--target);min-height:var(--target);margin:0;padding:0;border:0;background:transparent;color:var(--moss);font:var(--type-small);font-weight:var(--weight-medium);white-space:nowrap;cursor:pointer;-webkit-tap-highlight-color:transparent}
+/* A press is answered by the tab itself becoming the chosen one, so the phone's grey tap flash is off, and hover is for a pointer only. */
+@media(hover:hover){.tab:hover{color:var(--ink)}}
 .tab[aria-selected=true]{color:var(--ink);font-weight:var(--weight-bold)}
 .tab[aria-selected=true]::after{content:"";position:absolute;inset-inline:0;inset-block-end:calc(-1 * var(--hairline));height:var(--focus-width);background:var(--ink)}
 .tab:focus-visible{outline-offset:calc(-1 * var(--focus-width))}

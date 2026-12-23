@@ -387,6 +387,8 @@ main[tabindex="-1"]:focus{outline:none}
   .mobile-bottom-nav button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-width:0;min-height:48px;margin:0;padding:2px;border:0;border-radius:var(--radius-md);background:transparent;color:var(--on-pine-muted);font:var(--weight-medium) var(--text-sm) var(--font-family);cursor:pointer}
   .mobile-nav-icon{position:relative;display:grid;place-items:center;width:var(--tab-icon-width);height:var(--tab-icon-height);border-radius:var(--radius-control);transition:background-color .16s ease}
   .mobile-nav-count{position:absolute;top:-4px;left:32px;background:var(--nav-badge);color:var(--on-nav-badge)}
+  /* The chosen page's mark answers the press; the phone's grey tap flash is off. */
+  .mobile-bottom-nav button{-webkit-tap-highlight-color:transparent}
   .mobile-bottom-nav button[aria-current=page]{color:var(--pale-pebble);font-weight:var(--weight-bold)}
   .mobile-bottom-nav button[aria-current=page] .mobile-nav-icon{background:var(--nav-selected);color:var(--nav-text)}
   @media(hover:hover){.mobile-bottom-nav button:not([aria-current=page]):hover .mobile-nav-icon{background:var(--on-pine-faint)}}
