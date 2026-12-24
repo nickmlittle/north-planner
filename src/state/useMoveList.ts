@@ -86,7 +86,7 @@ export type MoveListControls = MoveList & {
  * was drawn from goes with it, and the server moves nothing once the budget or the bank has moved on from that.
  *
  * If the bank now shows something new moved by hand (`asks`), nothing is sent until someone has said whether it was one of these.
- * Where that's listed with nothing asked, `listed` stands for it, and nothing is sent until the page has shown it.
+ * One it shows late, from before the last answer, or on payday, isn't asked about: `listed` stands for what's listed, and nothing is sent until the page has shown it.
  *
  * A press with no answer may have arrived. It isn't sent again by itself, because by then it may no longer be due. The next
  * press for the same moves uses the same IDs, which can't start them twice.
