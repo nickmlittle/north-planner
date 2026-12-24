@@ -2,7 +2,9 @@ import type { BudgetDocument } from './budgetDocument'
 import type { BillPayment } from './cardTracker'
 import { addDays, daysBetween, daysInMonth, monthOf, shiftMonth } from './cardTracker'
 import { itemVersions } from './datedItems'
+import { moneyArrivesDates, monthPaydayPlans } from './monthStages'
 import { payDateOverride } from './payConfirmation'
+import { paydaySteps } from './transferTicks'
 import { sameValue, undoing, type Press } from './undo'
 import { moneyArrives } from './workingDays'
 import { DEFAULT_REMIND_WEEKS, monthlyContributionPence, resolveBudget, updateBudgetAtMonth, type BillDay, type BillPaidBy, type BudgetDestination, type BudgetItem, type RecurringBill } from './monthlyBudget'
@@ -90,19 +92,32 @@ export function nextPayLands(document: Pick<BudgetDocument, 'budget' | 'payDates
   return dates.filter(date => date > today).sort()[0]
 }
 
+type PaydayDocument = Pick<BudgetDocument, 'budget' | 'card' | 'payDates' | 'ticks'> & Partial<Pick<BudgetDocument, 'household'>>
+
+/** Whether a month's pay is all in but its payday move into a pot is still to make. Made in part, it counts as made. */
+function awaitsMove({ household, ...rest }: PaydayDocument, potId: string, month: string, today: string): boolean {
+  if (!household) return false
+  const document = { ...rest, household }
+  return moneyArrivesDates(document, month).every(date => date <= today) && paydaySteps(monthPaydayPlans(document, month).plans)
+    .some(step => step.kind === 'move' && step.potId === potId && !document.ticks?.[month]?.[step.key])
+}
+
 /**
  * A pot's bills still to leave it before the next payday's money lands: every
- * untracked bill after today and before that day, so after a payday it includes the next month's early bills. With no
- * pay dates, it's the rest of this month's.
+ * untracked bill after today and before that day, so after a payday it includes the next month's early bills, once the
+ * payday move that pays for them is made. Until then they're left out, up to the 1st. With no pay dates, it's the rest
+ * of this month's.
  */
-export function billsBeforePayday(document: Pick<BudgetDocument, 'budget' | 'card' | 'payDates'>, potId: string, today: string): { pence: number; payday?: string } {
+export function billsBeforePayday(document: PaydayDocument, potId: string, today: string): { pence: number; payday?: string; bills: MonthBill[] } {
   const payday = nextPayLands(document, today)
   const months = [monthOf(today)]
   while (payday && months.at(-1)! < monthOf(payday)) months.push(shiftMonth(months.at(-1)!, 1))
-  const pence = months.flatMap(month => monthBills(document, month, today))
-    .filter(bill => bill.state === 'due' && !bill.tracked && bill.destination.kind === 'pot' && bill.destination.potId === potId && (!payday || bill.date < payday))
-    .reduce((total, bill) => total + bill.amountPence, 0)
-  return { pence, ...payday ? { payday } : {} }
+  const bills = months.flatMap(month => {
+    const due = monthBills(document, month, today)
+      .filter(bill => bill.state === 'due' && !bill.tracked && bill.destination.kind === 'pot' && bill.destination.potId === potId && (!payday || bill.date < payday))
+    return due.length && month > monthOf(today) && awaitsMove(document, potId, month, today) ? [] : due
+  })
+  return { pence: bills.reduce((total, bill) => total + bill.amountPence, 0), ...payday ? { payday } : {}, bills }
 }
 
 /** One pot's bills in a month, as Spending counts them. Bills to an account aren't counted. */

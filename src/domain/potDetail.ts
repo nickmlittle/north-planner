@@ -1,6 +1,6 @@
 import type { BudgetDocument } from './budgetDocument'
 import { destinationNames } from './accountNames'
-import { cardTracker, checkTime, localDate, monthOf, shiftMonth, type BillPayment, type CardTransaction } from './cardTracker'
+import { cardTracker, checkTime, localDate, monthOf, type BillPayment, type CardTransaction } from './cardTracker'
 import { monthSpending, monthTransactions } from './cardSpending'
 import { countedTotals, heldOut } from './expectingBack'
 import { dismissedByTransaction } from './setAside'
@@ -119,16 +119,11 @@ export function potDetail(document: Doc, potId: string, today: string = localDat
     }
   }
 
-  const { payday } = billsBeforePayday(document, potId, today)
-  const months = [monthOf(today)]
-  while (payday && months.at(-1)! < monthOf(payday)) months.push(shiftMonth(months.at(-1)!, 1))
-  // The same bills `billsBeforePayday` counts, so the rows add up to the figure on the card.
-  const due: DueRow[] = months.flatMap(at => monthBills(document, at, today)
-    .filter(bill => mine(bill) && bill.state === 'due' && !bill.tracked && (!payday || bill.date < payday))
-    .map(bill => {
-      const item = resolveBudget(document.budget, at).items.find(entry => entry.id === bill.itemId)
-      return { ...billRow(bill), ...item?.frequency === 'annually' ? { monthlyPence: item.amountPence } : {} }
-    }))
+  const { payday, bills } = billsBeforePayday(document, potId, today)
+  const due: DueRow[] = bills.map(bill => {
+    const item = resolveBudget(document.budget, monthOf(bill.date)).items.find(entry => entry.id === bill.itemId)
+    return { ...billRow(bill), ...item?.frequency === 'annually' ? { monthlyPence: item.amountPence } : {} }
+  })
   const moved = monthTransactions(tracker, gone).flatMap(transaction => {
     const pence = sum((tracker.moves ?? []).flatMap(move => move.transactions).filter(entry => entry.transactionId === transaction.id)
       .flatMap(entry => entry.lines).filter(line => here(line.destination)).map(line => ({ pence: line.amountPence })))

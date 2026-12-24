@@ -40,6 +40,8 @@ it('payday from both sides: each confirms and sends theirs in Do my transfers, B
     return heading
   }
   const seeded = decodeBudgetDocument(JSON.parse(readFileSync(resolve(process.cwd(), 'docs/fixtures/plan-transfers-baseline.json'), 'utf8')))!
+  // Enough pay for the plan to fit, so "Make January fit" doesn't come before the joint moves.
+  for (const source of seeded.budget.incomeSources) source.baseAmountPence = source.baseAmountPence * 13 / 10
   localStorage.setItem(budgetStorageKey, JSON.stringify({ ...seeded, payDates: { '2027-01': { ada: '2026-12-23', ben: '2026-12-24' } } }))
   const wednesday = new Date(2026, 11, 23, 10), thursday = new Date(2026, 11, 24, 10)
 
