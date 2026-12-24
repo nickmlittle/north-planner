@@ -124,7 +124,7 @@ function play(seed: number, hasHands: boolean) {
 
 /**
  * More can be played with RUNS and FROM. About one in 800 with hands goes further than this allows: a refund moved back by
- * hand, listed and asked about, that nobody says on Home was one, so a later refund is offered with it still in.
+ * hand, listed and asked about, that nobody says on Home went to its pot, so a later refund is offered with it still in.
  */
 const RUNS = Number(process.env.RUNS ?? 20), FROM = Number(process.env.FROM ?? 1)
 it.each([

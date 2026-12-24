@@ -45,6 +45,13 @@ describe('what was moved by hand', () => {
     at.answer(providerId, { kind: 'planned', statementKey: 'amex:2026-11-24' }); expect(at.byHand()).not.toContain('4321 from amex-pot')
   })
 
+  it('has North move all that’s due once someone says on Home which pot a refund went back to by hand', () => {
+    const at = amexScene(); at.on(1); at.buy(3500); at.north(3500); at.on(3); at.buy(-2500); const { providerId } = at.push('amex-pot', -2500); at.push('groceries', 2500)
+    at.on(4); at.buy(9000); expect(at.left()).toEqual(['pot:groceries 6500']); expect(at.byHand()).toContain('2500 from amex-pot')
+    at.answer(providerId, { kind: 'between-pots', otherPotId: 'groceries' }); expect(at.left()).toEqual(['pot:groceries 9000'])
+    at.north(9000); at.on(5); at.buy(-3000); expect(at.left()).toEqual(['pot:groceries 3000'])
+  })
+
   it('leaves out what someone has explained on Home', () => {
     const at = amexScene(); at.on(1); at.buy(3000); const { providerId } = at.push('groceries', -1000)
     at.answer(providerId, { kind: 'spent' }); expect(at.byHand()).toEqual(['quiet', '2026-12-01'])
