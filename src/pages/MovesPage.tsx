@@ -143,9 +143,13 @@ export function MovesPage({ document, setDocument, onDone, onOpenMonth, onSettin
 
   const tick = (move: MoveRow, text: string) => {
     if (!move.tickId && again.tail(move.key)) return
-    // The last one leaves nothing to ask about.
-    const isLast = list.button?.kind === 'answer' && list.moves.every(row => row.key === move.key || row.is === 'yours' || row.is === 'plain')
-    setDocument(current => { const next = move.tickId ? untickMove(current, move.tickId) : tickMove(current, move.key, by, now(), today, move); return isLast ? seeByHand(next, 'amex', byHand.moves) : next })
+    if (move.tickId) setDocument(current => untickMove(current, move.tickId!))
+    else {
+      // With nothing left to ask about, that was the answer.
+      const ticked = (current: BudgetDocument) => tickMove(current, move.key, by, now(), today, move), after = ticked(document)
+      const isAnswer = byHand.isNew && (!cardByHand(after, theBank!.data, movesModel(after, today), bankRows?.transfers?.list ?? []).isNew || list.moves.every(row => row.key === move.key || row.is === 'yours' || row.is === 'plain'))
+      setDocument(current => isAnswer ? seeByHand(ticked(current), 'amex', byHand.moves) : ticked(current))
+    }
     if (move.tickId) again.undone()
     else again.sent(move.key)
     setSaid(move.tickId ? `${text}: back to do. No money was moved.` : `${text}: done`)
