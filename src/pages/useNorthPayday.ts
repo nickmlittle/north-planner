@@ -1,10 +1,12 @@
+import { isStaleStep } from '../domain/bankMakes'
 import { seeByHand } from '../domain/byHandSeen'
 import type { BudgetDocument } from '../domain/budgetDocument'
 import type { BudgetDestination } from '../domain/monthlyBudget'
 import { paydayByHand, type MovedByHand } from '../domain/movedByHand'
 import { movedByNorth, type AskedMove, type ListedMove, type Transfer } from '../domain/northMoves'
-import { isPaydayOpen, paydayFrom } from '../domain/paydayMoves'
-import { leaveSteps, tickLinked } from '../domain/transfersRun'
+import { copyPenceOf, toMake } from '../domain/paydayFlow'
+import { isPaydayOpen, isTicked, paydayFrom } from '../domain/paydayMoves'
+import type { PaydayStepLine } from '../domain/sectionsModel'
 import { useBank } from '../state/bank'
 import { moveEnds, placeAt } from '../state/bankRows'
 import { useSharedEditing } from '../state/sharedEditing'
@@ -22,6 +24,14 @@ export type NorthPayday = {
   list: MoveListControls
   /** What has come of one, or what it can do. Nothing for one that can't be asked for now. */
   of: (key: string) => ListedMove | undefined
+  /** It waits for its money, or for the bank to be read. */
+  isEarly: (key: string) => boolean
+  /** A person ticked it, and can untick it here. */
+  hasTick: (key: string) => boolean
+  /** On a list with North's, it stays with the person: over a limit, or the rest of one they ticked. */
+  isTheirs: (key: string) => boolean
+  /** How many North can move now, with nothing in the way of any. */
+  canMove: number
   placeOf: (move: Pick<ListedMove, 'key' | 'transfer'>) => PaydayPlace | undefined
   /** What was moved by hand, to show over the list. */
   byHand?: MovedByHand
@@ -42,11 +52,16 @@ export function useMovesMoney(): boolean {
   const rows = useBank()?.rows, scope = useSharedEditing()?.scope
   return !!scope && !rows?.stopped && !!rows?.transfers?.onAdultIds.includes(scope.adultId)
 }
-/** How "Leave it at" is saved: so that North doesn't offer the rest, once either adult has moving money turned on. */
-export function useLeave(): typeof leaveSteps {
+/** Whether "Leave it at" is saved so that North doesn't offer the rest: once either adult has moving money turned on. */
+export function useMarksTicks(): boolean {
   const rows = useBank()?.rows
-  return !rows?.stopped && rows?.transfers?.onAdultIds.length ? tickLinked : leaveSteps
+  return !rows?.stopped && !!rows?.transfers?.onAdultIds.length
 }
+/** A step into a linked pot, as `useNorthPayday` takes it. `isWaiting`: for money that hasn't arrived. */
+export const paydayMove = (document: BudgetDocument, step: PaydayStepLine, check: BankCheck, isWaiting: boolean): PaydayMove => ({
+  key: step.id, pence: toMake(step) ? copyPenceOf(step) : 0, accountId: step.from, potId: step.to,
+  is: isTicked(step.ticked) ? 'ticked' : !toMake(step) ? 'made' : isWaiting || isStaleStep(document, step, check.stale) ? 'early' : 'todo',
+})
 
 /**
  * The payday moves North can make on one screen (`useMoveList`). `person` is whose they are, or the household. One is asked
@@ -78,8 +93,10 @@ export function useNorthPayday(document: BudgetDocument, month: string, today: s
   const byHand = on && isOpen && from && bank && moves.length ? paydayByHand(document, bank.data, from, moves) : undefined
   const list = useMoveList('payday', asked, today, { made: isOpen && moves.some(move => move.is === 'made' || move.is === 'ticked'), asks: !!byHand?.isNew, ticked: moves.filter(move => move.is === 'ticked').length, ours })
   const canReach = on && isOpen && moves.some(move => { const { way } = endsOf(move); return way === 'open' || way === 'approve-again' }), active = canReach || list.shown || !!list.unread && moves.length > 0
+  const of = (key: string) => active ? list.moves.find(move => move.key === key) : undefined, has = (is: PaydayMove['is'], least = 0) => (key: string) => active && moves.some(move => move.key === key && move.is === is && move.pence >= least)
+  const all = [...list.moves, ...list.extra], inTheWay = !!list.notice || all.some(move => !['todo', 'plain', 'yours'].includes(move.is)), ticked = (least?: number) => (key: string) => on && has('ticked', least)(key)
   return {
-    active, list, of: key => active ? list.moves.find(move => move.key === key) : undefined,
+    active, list, of, hasTick: ticked(), isEarly: key => has('early')(key) && !of(key), isTheirs: key => of(key)?.is === 'yours' || ticked(1)(key), canMove: inTheWay ? 0 : all.filter(move => move.is === 'todo').length,
     placeOf: move => moves.find(row => row.key === move.key) ?? (move.transfer && placeIn(move.transfer)),
     ...active && byHand?.moves.length ? { byHand } : {}, isAsking: list.button?.kind === 'answer',
     answer: current => byHand ? seeByHand(current, 'payday', byHand.moves) : current,

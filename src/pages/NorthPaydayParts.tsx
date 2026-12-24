@@ -1,12 +1,19 @@
-import type { ReactNode } from 'react'
-import { bankName } from '../domain/bankMakes'
+import type { ComponentProps, ReactNode } from 'react'
+import { MoveStep } from '../components/ui'
+import { bankMakesStep, bankName, isStaleStep, movedApart } from '../domain/bankMakes'
+import { isFromBank } from '../domain/bankRecords'
 import type { BudgetDocument } from '../domain/budgetDocument'
 import type { ListedMove, Transfer } from '../domain/northMoves'
+import { alreadyCovered, copyPenceOf, stepOpen, toMake } from '../domain/paydayFlow'
+import type { PaydayStepLine } from '../domain/sectionsModel'
+import { timeWhen } from '../formatting/time'
 import { useBank } from '../state/bank'
 import { useSharedEditing } from '../state/sharedEditing'
-import { MovedByHand, MoveListPress, MoveWhy, NorthMoveRow } from './MoveListParts'
+import type { BankCheck } from '../state/useBankCheck'
+import { movedText, partMovedText } from './bankText'
+import { DoneTick, MovedByHand, MoveListPress, MoveWhy, NorthMoveRow } from './MoveListParts'
 import { isNorths, type NorthIs } from './moveListWords'
-import { paydayNames } from './paydayText'
+import { paydayNames, potMoveText, tickedText } from './paydayText'
 import { pounds } from './spendingFormat'
 import type { NorthPayday } from './useNorthPayday'
 
@@ -28,6 +35,40 @@ export function PaydayWhy({ document, north, move }: Given & { move: ListedMove 
 export const PaydayNorthRow = ({ document, north, move, text, note, onDone, settled, children }: Given & { move: ListedMove & { is: NorthIs }; text: string; note?: string; onDone: () => void; settled: () => boolean; children?: ReactNode }) =>
   <NorthMoveRow id={`move-${move.key.replace(/[^\w-]/g, '-')}`} move={move} text={text} list={north.list} settled={settled} onDone={onDone}
     why={<>{move.is === 'todo' && note && <span className="step__note supporting">{note}</span>}<PaydayWhy {...{ document, north, move }}/></>}>{children}</NorthMoveRow>
+
+type RowProps = Given & {
+  step: PaydayStepLine; month: string; today: string; viewer: string; check: BankCheck; settled: () => boolean; note?: string
+  /** Its money hasn't arrived. */
+  early?: boolean
+  onDone: () => void; onSent: () => void; onUndo: () => void; onLeave: () => void
+} & Pick<ComponentProps<typeof MoveStep>, 'copied' | 'onCopy' | 'stepId'>
+/** "Moved 09:41", "Already done", or who made it when that wasn't the viewer. */
+function stateText({ document, north, step, month, today, viewer, check }: RowProps): string | undefined {
+  const { ticked } = step, apart = movedApart(document, step, check.moved(month)), nameOf = (id: string | undefined) => document.household.adults.find(adult => adult.id === id)?.name
+  if (!ticked) return undefined
+  if (apart || isFromBank(ticked)) {
+    const at = apart?.at ?? ticked.at, by = nameOf(north.movedBy({ accountId: step.from, potId: step.to }, at))
+    return movedText(`${by ? `by ${by} ` : ''}${timeWhen(at, today)}`, step, apart)
+  }
+  const other = ticked.by === viewer ? undefined : nameOf(ticked.by), when = timeWhen(ticked.at, today)
+  return ticked.confirmedLater ? `Confirmed later · ${other ? `${other} · ` : ''}${when}` : other ? `Made by ${other}` : north.hasTick(step.id) ? 'Already done' : `Sent ${when}`
+}
+/** One pot move: North's to make, or the person's, as it is with moving money off. */
+export function PaydayPotRow(props: RowProps) {
+  const { document, north, step, month, check, settled, note, early = false, onDone, onSent, onUndo, onLeave, ...copy } = props, { id } = step
+  const move = north.of(id), byBank = bankMakesStep(document, step), covered = alreadyCovered(step), part = byBank && toMake(step) && step.changedFrom !== undefined, hasTick = north.hasTick(id), isRest = hasTick && toMake(step), isBusy = north.list.button?.kind === 'moving'
+  const had = pounds(step.changedFrom ?? 0), leave = part ? `Leave it at ${had}` : undefined, press = (run: () => void) => () => { if (!north.active || settled()) run() }
+  if (isNorths(move)) return <PaydayNorthRow {...{ document, north, move, settled }} text={potMoveText(document, step, check, month, move.pence)} onDone={press(onDone)} note={part ? partMovedText(step) : undefined}>
+    {leave && <button type="button" className="button button--quiet" disabled={isBusy} onClick={press(onLeave)}>{leave}</button>}
+  </PaydayNorthRow>
+  const text = potMoveText(document, step, check, month), isEarly = north.isEarly(id)
+  return <MoveStep {...copy} text={text} copyPence={copyPenceOf(step)} done={!stepOpen(step)} state={stateText(props)} early={!covered && (isEarly || early)} covered={covered}
+    notes={[note, covered ? `${pounds(copyPenceOf(step))} less is needed now` : isRest ? undefined : part ? partMovedText(step) : step.changedFrom !== undefined ? `Changed, ${had} already moved` : undefined]}
+    why={isRest ? <span className="step__why">{tickedText(step)}</span> : move?.is === 'yours' ? <PaydayWhy {...{ document, north, move }}/> : north.active && !byBank && stepOpen(step) ? <span className="step__why">This pot isn’t linked, so North can’t move money into it.</span> : undefined}
+    tick={hasTick && !stepOpen(step) ? <DoneTick text={text} done disabled={isBusy} onChange={press(onUndo)}/> : undefined}
+    planOnly={stepOpen(step) && isStaleStep(document, step, check.stale) || byBank && !!north.list.unread || isEarly && !part} onSent={byBank && !covered ? undefined : press(onSent)}
+    onUndo={step.ticked && isFromBank(step.ticked) || hasTick && !isRest ? undefined : press(onUndo)} undo={isRest ? `Undo ${had}` : undefined} leave={leave} onLeave={press(onLeave)}/>
+}
 
 /** Those under way that the page no longer asks for. */
 export const PaydayExtraRows = ({ document, north, settled }: Given & { settled: () => boolean }) =>

@@ -1,35 +1,32 @@
 import { useLayoutEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react'
-import { bankMakesStep, isStaleStep, movedApart } from '../domain/bankMakes'
-import { isFromBank } from '../domain/bankRecords'
+import { bankMakesStep, isStaleStep } from '../domain/bankMakes'
 import type { BudgetDocument } from '../domain/budgetDocument'
 import { jointWaitingOn, whosePay } from '../domain/jointGate'
 import { payState } from '../domain/payConfirmation'
 import { alreadyCovered, copyPenceOf, stepGroups, stepOpen, stepState, toMake, type StepGroup } from '../domain/paydayFlow'
-import { canBeNorths, isTicked, waitsForSends } from '../domain/paydayMoves'
+import { canBeNorths, waitsForSends } from '../domain/paydayMoves'
 import { HOUSEHOLD } from '../domain/personTransfers'
 import type { PaydayPerson, PaydayStepLine } from '../domain/sectionsModel'
-import { endingOf, tickLinked, tickShown, transfersEnd, undoSteps } from '../domain/transfersRun'
+import { endingOf, leaveSteps, tickLinked, tickShown, transfersEnd, undoSteps } from '../domain/transfersRun'
 import { setStepTick, type StepTick } from '../domain/transferTicks'
-import { MoveStep, useStepCopy } from '../components/ui'
+import { useStepCopy } from '../components/ui'
 import { useToast } from '../components/ui/useToast'
 import { list } from '../formatting/list'
-import { timeWhen } from '../formatting/time'
 import { useBankCheck } from '../state/useBankCheck'
 import { useSharedEditing } from '../state/sharedEditing'
-import { movedText, partMovedText, stepsLine } from './bankText'
+import { stepsLine } from './bankText'
 import { shortAccountLabels } from './budgetLabels'
 import { copyText } from './copyHint'
 import { MonthEnd } from './MonthEnd'
-import { DoneTick } from './MoveListParts'
-import { isNorths, spokenText, TICK_DONE, useListFocus, useListSettled } from './moveListWords'
-import { PaydayByHand, PaydayExtraRows, PaydayNorthRow, PaydayPress, PaydayWhy } from './NorthPaydayParts'
+import { spokenText, TICK_DONE, useListFocus, useListSettled } from './moveListWords'
+import { PaydayByHand, PaydayExtraRows, PaydayPotRow, PaydayPress } from './NorthPaydayParts'
 import { focusStep, startAtTop, useHeldHeading, useOnePress, useParkedFocus, useScreenChange } from './onePress'
-import { endFrame, movePence, potMoveText, readyText, sendsText, tickedText, yoursTitle } from './paydayText'
+import { endFrame, movePence, potMoveText, readyText, sendsText, yoursTitle } from './paydayText'
 import { CHANGED_SINCE } from './placing'
 import { plural, pounds, sentAllLabel } from './spendingFormat'
 import { TransfersFrame } from './TransfersFrame'
 import { useHeldMonth } from './useHeldMoves'
-import { useLeave, useMovesMoney, useNorthPayday, type PaydayMove } from './useNorthPayday'
+import { paydayMove, useMarksTicks, useMovesMoney, useNorthPayday } from './useNorthPayday'
 
 /** One press: its stamp, the moves it recorded, and what each replaced. */
 type Recorded = { at: string; ticked: string[]; before: Record<string, StepTick> }
@@ -77,12 +74,12 @@ export function JointMoves({ document, setDocument, month, today, viewer, onClos
   onSettings?: () => void
 }) {
   const signedIn = useSharedEditing()?.adultId
-  const check = useBankCheck(document, today, { asks: true }), moved = check.moved(month)
+  const check = useBankCheck(document, today, { asks: true })
   const { copy } = useStepCopy()
   const { show: showToast, hide: hideToast, toast } = useToast()
   // The day it opened decides what's in the list; words use `today`.
   const [opened] = useState(today)
-  const on = useMovesMoney(), leaveTick = useLeave(), { state, hold } = useHeldMonth(document, month, opened, step => on && canBeNorths(document, step))
+  const on = useMovesMoney(), marks = useMarksTicks(), { state, hold } = useHeldMonth(document, month, opened, step => on && canBeNorths(document, step))
   const { people, joint: { steps } } = state
   hold(steps.map(step => step.id))
   // Beside its Copy until another, and only while that's still the amount to send.
@@ -105,9 +102,8 @@ export function JointMoves({ document, setDocument, month, today, viewer, onClos
   const isPlanOnly = (step: PaydayStepLine) => stepOpen(step) && isStaleStep(document, step, check.stale)
   // North's: every share has to be in, by the same rule that opens these.
   const norths = steps.filter(step => canBeNorths(document, step)), unpaid = jointWaitingOn(document, month, opened), waits = norths.filter(toMake).flatMap(step => waitsForSends(state, step))
-  const north = useNorthPayday(document, month, today, check, HOUSEHOLD, norths.map((step): PaydayMove => ({ key: step.id, pence: copyPenceOf(step), accountId: step.from, potId: step.to,
-    is: isTicked(step.ticked) ? 'ticked' : !toMake(step) ? 'made' : unpaid.length || waits.length || isPlanOnly(step) ? 'early' : 'todo' })))
-  const pressSettled = useListSettled(north.list, north.byHand?.moves ?? []), listRef = useRef<HTMLDivElement>(null), isBusy = north.list.button?.kind === 'moving'
+  const north = useNorthPayday(document, month, today, check, HOUSEHOLD, norths.map(step => paydayMove(document, step, check, unpaid.length + waits.length > 0)))
+  const pressSettled = useListSettled(north.list, north.byHand?.moves ?? []), listRef = useRef<HTMLDivElement>(null)
   useListFocus(listRef)
   // A lone one of yours to tick, among the bank's, has its own Sent it.
   const byHand = steps.filter(step => toMake(step) && !byBank(step)), toSend = linked && byHand.length < 2 ? [] : byHand
@@ -147,13 +143,12 @@ export function JointMoves({ document, setDocument, month, today, viewer, onClos
   }
   /** Leaves a move at what the bank shows: the step is done at the plan's amount, and no money is recorded. */
   const leave = (step: PaydayStepLine) => {
-    const { press, row } = send([step], leaveTick)
+    const { press, row } = send([step], marks ? tickLinked : leaveSteps)
     focusStep(row)
     if (press.ticked.length) offerUndo(press, `Left at ${pounds(step.changedFrom!)}`)
   }
   /** Says one of North's is already done. The last one leaves nothing to ask about. */
   const tickDone = (step: PaydayStepLine) => {
-    if (!pressSettled()) return
     const isLast = north.isLastAsked(step.id), { press } = send([step], tickLinked)
     if (press.ticked.length && isLast) setDocument(north.answer)
     if (press.ticked.length) say(`${textOf(step)}: already done`)
@@ -196,48 +191,19 @@ export function JointMoves({ document, setDocument, month, today, viewer, onClos
     say(worked ? `${pounds(pence)} copied` : `Couldn’t copy ${pounds(pence)}. Type ${copyText(pence)} in your banking app.`)
   }
 
-  /** One of North's that someone says is done, with a box to untick. */
-  const hasTick = (step: PaydayStepLine) => north.active && north.list.on && canBeNorths(document, step) && isTicked(step.ticked)
-  const isEarly = (step: PaydayStepLine) => north.active && toMake(step) && canBeNorths(document, step) && !north.of(step.id) && !isTicked(step.ticked) && (unpaid.length > 0 || waits.length > 0)
-  /** "Sent 09:41", or who made it when that wasn't you. */
-  const stateText = (step: PaydayStepLine) => {
-    const { ticked } = step, apart = movedApart(document, step, moved)
-    if (!ticked) return undefined
-    if (apart || isFromBank(ticked)) {
-      const at = apart?.at ?? ticked.at, by = document.household.adults.find(adult => adult.id === north.movedBy({ accountId: step.from, potId: step.to }, at))?.name
-      return movedText(`${by ? `by ${by} ` : ''}${timeWhen(at, today)}`, step, apart)
-    }
-    const other = ticked.by === viewer ? undefined : document.household.adults.find(adult => adult.id === ticked.by)?.name
-    const when = timeWhen(ticked.at, today)
-    return ticked.confirmedLater ? `Confirmed later · ${other ? `${other} · ` : ''}${when}` : other ? `Made by ${other}` : hasTick(step) ? 'Already done' : `Sent ${when}`
-  }
-  const row = (step: PaydayStepLine) => {
-    const covered = alreadyCovered(step), pence = copyPenceOf(step), part = byBank(step) && toMake(step) && step.changedFrom !== undefined
-    const listed = north.of(step.id), isRest = hasTick(step) && toMake(step), leaveText = `Leave it at ${pounds(step.changedFrom ?? 0)}`
-    if (isNorths(listed)) return <PaydayNorthRow key={step.id} {...{ document, north }} move={listed} text={textOf(step, listed.pence)} settled={pressSettled} onDone={() => tickDone(step)} note={part ? partMovedText(step) : undefined}>
-      {part && <button type="button" className="button button--quiet" disabled={isBusy} onClick={() => { if (pressSettled()) leave(step) }}>{leaveText}</button>}
-    </PaydayNorthRow>
-    return <MoveStep key={step.id} stepId={step.id} text={textOf(step)}
-      notes={[isYours(step) && groups.length > 1 ? `From ${label(step.from)}` : undefined, covered ? `${pounds(pence)} less is needed now` : isRest ? undefined : part ? partMovedText(step) : step.changedFrom !== undefined ? `Changed, ${pounds(step.changedFrom)} already moved` : undefined]}
-      why={isRest ? <span className="step__why">{tickedText(step)}</span> : listed?.is === 'yours' ? <PaydayWhy {...{ document, north }} move={listed}/> : isYours(step) && !byBank(step) && stepOpen(step) ? <span className="step__why">This pot isn’t linked, so North can’t move money into it.</span> : undefined}
-      tick={hasTick(step) && !stepOpen(step) ? <DoneTick text={textOf(step)} done disabled={isBusy} onChange={() => { if (pressSettled()) undo(step) }}/> : undefined}
-      copyPence={pence} done={!stepOpen(step)} state={stateText(step)} early={!covered && (isEarly(step) || !!step.waitingOn?.length)} covered={covered}
-      copied={copied?.id === step.id && copied.pence === pence && (copied.worked || 'failed')} onCopy={() => void copyAmount(step)}
-      planOnly={isPlanOnly(step) || byBank(step) && !!north.list.unread || isEarly(step) && !part} onSent={byBank(step) && !covered ? undefined : () => sendOne(step)}
-      onUndo={step.ticked && isFromBank(step.ticked) || hasTick(step) && !toMake(step) ? undefined : () => undo(step)} undo={isRest ? `Undo ${pounds(step.changedFrom!)}` : undefined}
-      leave={part ? leaveText : undefined} onLeave={() => leave(step)}/>
-  }
+  const row = (step: PaydayStepLine) => <PaydayPotRow key={step.id} stepId={step.id} {...{ document, north, step, month, today, viewer, check }} settled={pressSettled} early={!!step.waitingOn?.length}
+    note={isYours(step) && groups.length > 1 ? `From ${label(step.from)}` : undefined} copied={copied?.id === step.id && copied.pence === copyPenceOf(step) && (copied.worked || 'failed')} onCopy={() => void copyAmount(step)}
+    onDone={() => tickDone(step)} onSent={() => sendOne(step)} onUndo={() => undo(step)} onLeave={() => leave(step)}/>
 
   // The heading says how it ended, and has the focus, so the status line doesn't.
   if (ending && last) return <TransfersFrame {...last} ended onClose={onClose} guard={guard} said="" toast={toast}>
     <MonthEnd document={document} month={month} today={today} viewer={viewer} ending={ending} end={end} onHome={() => { if (settled()) onClose() }}/>
   </TransfersFrame>
   // With North's in one list, those that stay with the person have a part of their own.
-  const isYours = (step: PaydayStepLine) => north.active && (!byBank(step) || north.of(step.id)?.is === 'yours' || hasTick(step) && toMake(step)), yours = steps.filter(isYours)
+  const isYours = (step: PaydayStepLine) => north.active && (!byBank(step) || north.isTheirs(step.id)), yours = steps.filter(isYours)
   const inList = groups.map(group => ({ ...group, steps: group.steps.filter(step => !isYours(step)) })).filter(group => group.steps.length), shownGroups = inList.length ? inList : groups
-  const all = [...north.list.moves, ...north.list.extra], isStuck = all.some(move => !['todo', 'plain', 'yours'].includes(move.is)), canMove = !isStuck && !north.list.notice && all.some(move => move.is === 'todo')
-  const lede = north.isAsking ? TICK_DONE : steps.some(isEarly) ? waits.length ? readyText(document, waits, viewer) : `Ready once ${whosePay(document, unpaid, viewer)} is confirmed.`
-    : !north.active || canMove ? lineText(document, month, today, viewer, shownGroups, people, label, canMove) : `Out of ${shownGroups.length > 1 ? 'your joint accounts' : label(shownGroups[0]?.accountId ?? '')}, into each pot.`
+  const lede = north.isAsking ? TICK_DONE : unpaid.length + waits.length && steps.some(step => north.isEarly(step.id)) ? waits.length ? readyText(document, waits, viewer) : `Ready once ${whosePay(document, unpaid, viewer)} is confirmed.`
+    : !north.active || north.canMove ? lineText(document, month, today, viewer, shownGroups, people, label, north.canMove > 0) : `Out of ${shownGroups.length > 1 ? 'your joint accounts' : label(shownGroups[0]?.accountId ?? '')}, into each pot.`
   // What North makes needs nobody to tick it. The bank out of reach, or a closed pot, is still said.
   const ticks = stepsLine(document, north.active ? steps.filter(isPlanOnly) : steps, check)
   const line = lede && ticks ? `${lede}${lede.endsWith('.') ? '' : '.'} ${ticks}` : lede ?? ticks
