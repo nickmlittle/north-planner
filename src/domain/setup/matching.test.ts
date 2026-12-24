@@ -35,6 +35,32 @@ describe('matching pots', () => {
     expect(onlyPotsNote(shown)).toBe('Only pots are linked. No pot in North uses either account’s main balance.')
   })
 
+  it.each([['Holidays 🐷 ', 'Holidays'], ['✈️Holidays', 'Holidays'], ['holidays 👨‍👩‍👧', 'Holidays'], ['Holidays 🇫🇷', 'Holidays 🏖️']])('matches %s with %s, whatever the emoji', (bank, north) => {
+    const document = setupHousehold()
+    document.budget.pots.find(pot => pot.id === 'holidays')!.name = north
+    const shown = checked({ document, found: bankRows({ names: { holidays: bank } }) })
+    expect(shown.matching.questions).toEqual([])
+    expect(matched(shown, 'holidays')).toMatchObject({ how: 'same-name', sourceId: 'source-holidays' })
+  })
+
+  it('tells pots apart by their emoji when that’s all there is', () => {
+    const named = (bills: string, rent: string): Setting => {
+      const document = setupHousehold()
+      Object.assign(document.budget.pots.find(pot => pot.id === 'bills')!, { name: 'Home 🏠' })
+      Object.assign(document.budget.pots.find(pot => pot.id === 'rent')!, { name: 'Home 🚗' })
+      return { document, found: bankRows({ names: { bills, rent } }) }
+    }
+    const same = checked(named('Home 🏠', 'Home 🚗'))
+    expect(same.matching.questions).toEqual([])
+    expect([matched(same, 'bills').sourceId, matched(same, 'rent').sourceId]).toEqual(['source-bills', 'source-rent'])
+    // Without them there's no telling, so it asks.
+    expect(checked(named('Home', 'Garden')).blocks.match).toEqual(['match:bills', 'match:rent'])
+    // Names that are nothing else are names all the same.
+    const only = setupHousehold()
+    only.budget.pots.find(pot => pot.id === 'bills')!.name = '🏠'
+    expect(checked({ document: only, found: bankRows({ names: { bills: '🚗' } }) }).blocks.match).toEqual(['match:bills'])
+  })
+
   it('asks which of two with one name', () => {
     const setting: Setting = { ...plain(), found: bankRows({ extra: [['holidays-2', 'Holidays', false, 450]] }) }, shown = checked(setting), row = question(shown, 'two-names')
     expect(row).toMatchObject({ must: true, title: 'Holidays', say: `Two ${BANK} pots have this name.` })

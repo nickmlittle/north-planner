@@ -47,13 +47,26 @@ export const TYPED = 'typed'
 export const LEAVE = 'leave', ADD = 'add'
 const money = (pence: number | undefined) => formatGBP((pence ?? 0) / 100)
 const nameKey = (name: string | undefined) => (name ?? '').trim().replace(/\s+/g, ' ').toLocaleLowerCase()
+const EMOJI = /\p{Extended_Pictographic}|\p{Regional_Indicator}|\p{Emoji_Modifier}|\u{FE0F}|\u{200D}|\u{20E3}/gu
+/** Without its emoji, unless it's nothing else. */
+const plainKey = (name: string | undefined) => nameKey((name ?? '').replace(EMOJI, ' ')) || nameKey(name)
+type Named = readonly { name?: string }[]
+/** The key two pots with one name share. Emoji don't matter, except where they're all that tells two of North's or two of the bank's apart. */
+function nameKeys(...sides: Named[]): (name: string | undefined) => string {
+  const alike = new Set(sides.flatMap(rows => {
+    const exact = new Map<string, Set<string>>()
+    for (const { name } of rows) exact.set(plainKey(name), (exact.get(plainKey(name)) ?? new Set()).add(nameKey(name)))
+    return [...exact].filter(([, names]) => names.size > 1).map(([key]) => key)
+  }))
+  return name => alike.has(plainKey(name)) ? nameKey(name) : plainKey(name)
+}
 const COUNTS = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six']
 const PLACES = ['first', 'second', 'third', 'fourth', 'fifth', 'sixth']
 
 /** Each of the connection's accounts with the North account it is: the same bank, the same people, and the most pots with the same names. A tie is left alone. */
 function pairAccounts(document: BudgetDocument, setup: SetupData): Array<{ source: SourceAccount; account: BudgetAccount }> {
   const { accounts, pots } = document.budget, taken = new Set(setup.accounts.flatMap(row => row.northAccountId ?? []))
-  const named = (rows: readonly { name?: string }[]) => new Set(rows.map(row => nameKey(row.name)))
+  const named = (rows: Named) => new Set(rows.map(row => plainKey(row.name)))
   const pairs: Array<{ source: SourceAccount; account: BudgetAccount }> = []
   for (const source of setup.accounts.filter(row => !row.closed && row.currency === 'GBP' && row.kind === 'current')) {
     const linked = accounts.find(account => account.id === source.northAccountId || setup.pots.some(pot => pot.accountId === source.id && pot.northPotId && pots.some(row => row.id === pot.northPotId && row.accountId === account.id)))
@@ -89,6 +102,7 @@ export function matchPots(document: BudgetDocument, setup: SetupData, draft: Set
     const bank = providerFor(source.provider).name
     const pots = document.budget.pots.filter(pot => pot.accountId === account.id && !linkOf(setup.existing, pot.id))
     const open = setup.pots.filter(pot => pot.accountId === source.id && !pot.closed && !pot.northPotId && penceOf(pot.id) !== undefined)
+    const keyOf = nameKeys(pots.filter(pot => !pot.main), open)
     // What someone chose comes first. A bank pot can be only one of North's.
     const chosen = new Map<string, string | null>(), used = new Set<string>()
     for (const pot of pots) {
@@ -96,10 +110,10 @@ export function matchPots(document: BudgetDocument, setup: SetupData, draft: Set
       if (pick === null) chosen.set(pot.id, null)
       else if (pick && !used.has(pick) && (pot.main ? pick === source.id && !source.northAccountId : open.some(row => row.id === pick))) { chosen.set(pot.id, pick); used.add(pick) }
     }
-    const sameName = (pot: BudgetPot) => open.filter(row => nameKey(row.name) === nameKey(pot.name) && !used.has(row.id))
+    const sameName = (pot: BudgetPot) => open.filter(row => keyOf(row.name) === keyOf(pot.name) && !used.has(row.id))
     const plain = pots.filter(pot => !pot.main && !chosen.has(pot.id))
     // Two pots in North with one name can't be told apart either.
-    const byName = new Map(plain.flatMap(pot => { const same = sameName(pot); return same.length === 1 && plain.filter(row => nameKey(row.name) === nameKey(pot.name)).length === 1 ? [[pot.id, same[0]!.id] as const] : [] }))
+    const byName = new Map(plain.flatMap(pot => { const same = sameName(pot); return same.length === 1 && plain.filter(row => keyOf(row.name) === keyOf(pot.name)).length === 1 ? [[pot.id, same[0]!.id] as const] : [] }))
     for (const sourceId of byName.values()) used.add(sourceId)
     const claimed = new Set(plain.filter(pot => !byName.has(pot.id)).flatMap(pot => sameName(pot).map(row => row.id)))
     const left = () => open.filter(row => !used.has(row.id))
@@ -113,7 +127,7 @@ export function matchPots(document: BudgetDocument, setup: SetupData, draft: Set
         matches.push({ ...base, how: isTyped ? 'typed' : 'main', ...isTyped ? {} : { sourceId: source.id, pence: penceOf(source.id)! }, choices: [{ id: source.id, label: `${labels.get(account.id)}’s main balance`, detail: `${money(penceOf(source.id))} outside its pots`, suggested: true }, { ...typed, label: `Not ${bank}’s main balance` }] })
         continue
       }
-      const pick = chosen.has(pot.id) ? chosen.get(pot.id) : byName.get(pot.id), same = open.filter(row => nameKey(row.name) === nameKey(pot.name))
+      const pick = chosen.has(pot.id) ? chosen.get(pot.id) : byName.get(pot.id), same = open.filter(row => keyOf(row.name) === keyOf(pot.name))
       const mine = open.find(row => row.id === pick)
       const choice = (row: SourcePot): Option => {
         const isSame = same.includes(row)
@@ -143,7 +157,7 @@ export function matchPots(document: BudgetDocument, setup: SetupData, draft: Set
     }
     for (const { potId, sourceId, main } of matches) if (sourceId && pots.some(pot => pot.id === potId)) links.push({ potId, sourceId, kind: main ? 'account' : 'pot', provider: source.provider, northId: main ? account.id : potId })
     // One that shares its name with a North pot is that pot's question, not a new pot.
-    for (const pot of left()) if (!offered.has(pot.id) && !pots.some(row => !row.main && nameKey(row.name) === nameKey(pot.name))) extras.push({ pot, account: source, accountId: account.id })
+    for (const pot of left()) if (!offered.has(pot.id) && !pots.some(row => !row.main && keyOf(row.name) === keyOf(pot.name))) extras.push({ pot, account: source, accountId: account.id })
   }
   const paid = paidSetAside(document, setup, links, extras)
   for (const { pot, account, accountId } of extras) {
