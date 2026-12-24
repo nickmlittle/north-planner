@@ -119,11 +119,11 @@ describe('the draft', () => {
     for (const bad of [undefined, null, 'x', [], { matches: 3, extras: { a: 4 }, answers: { a: null }, reached: 'done' }]) expect(readDraft(bad)).toEqual(EMPTY_DRAFT)
   })
   it.each([
-    ['35 days', '2026-12-17', undefined, '2026-11-12T00:00:00.000Z'], ['the oldest purchase still to move', '2026-12-17', '2026-10-20', '2026-10-19T23:00:00.000Z'],
-    ['no more than 89 days', '2026-12-17', '2026-07-01', '2026-09-18T23:00:00.000Z'], ['35 days across the clocks going back', '2026-11-10', undefined, '2026-10-05T23:00:00.000Z'],
-  ])('looks back %s', (_, today, date, from) => {
+    ['35 days', '2026-12-17', undefined, '2026-11-12'], ['the oldest purchase still to move', '2026-12-17', '2026-10-20', '2026-10-20'],
+    ['no more than 89 days', '2026-12-17', '2026-07-01', '2026-09-19'], ['35 days across the clocks going back', '2026-11-10', undefined, '2026-10-06'],
+  ])('looks back %s, from midnight where they are', (_, today, date, from) => {
     const document = setupHousehold({ purchases: date ? [bought('old', date, 100, inPot('groceries'), 'amex:2026-11-24')] : [] })
-    expect(lookBackFrom(document, today)).toBe(from)
+    expect(lookBackFrom(document, today)).toBe(new Date(`${from}T00:00:00`).toISOString())
   })
   it('opens where it was left, unless a question is open again', () => {
     const quiet = checked(plain()), asks = checked({ document: setupHousehold({ balances: { tax: 255000 } }), found: bankRows({ moves: paydayMoves(['bills', 'holidays', 'ada-holidays']) }) })
