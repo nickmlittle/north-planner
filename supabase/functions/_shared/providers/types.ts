@@ -52,6 +52,13 @@ export interface ProviderAdapter {
   /** What arrived before a refusal is returned with `next`, so asking again gives the refusal and the place. */
   transactions(listProviderId: string, since: string, before: string): Promise<TransactionBatch | { refused: Refusal }>
   renew(tokens: Tokens): Promise<Tokens | { refused: 'approve-again' | 'failed' }>
+  /** The addresses an account's messages go to, whoever registered them. Left out by a provider that sends none. All three throw `ProviderRefused`. */
+  webhooks?: {
+    list(accountProviderId: string): Promise<{ id: string; address: string }[]>
+    add(accountProviderId: string, address: string): Promise<void>
+    /** One that has already gone counts as removed. */
+    remove(id: string): Promise<void>
+  }
 }
 
 /** What North needs of a provider around its adapter: signing in, and ending access. */

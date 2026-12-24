@@ -81,7 +81,7 @@ export function TransferMove({ document, month, today, step, people, last, check
   const covered = alreadyCovered(step)
   const byBank = open && !covered && bankMakesStep(document, step), planOnly = open && isStaleStep(document, step, check.stale)
   const part = byBank && step.changedFrom !== undefined, apart = movedApart(document, step, check.moved(month)), fromBank = !!step.ticked && isFromBank(step.ticked)
-  const pence = apart?.pence ?? movePence(step)
+  const pence = planOnly ? step.amount : apart?.pence ?? movePence(step)
   const made = step.kind === 'send' ? 'sent' : 'moved'
   const lead = !open ? apart || fromBank ? movedText(timeWhen(apart?.at ?? step.ticked!.at, today), step, apart) : madeText(step, today) : planOnly ? 'Planned' : covered ? `Already ${made}` : step.kind === 'send' ? 'Send' : 'Move'
   const facts = [
@@ -95,7 +95,7 @@ export function TransferMove({ document, month, today, step, people, last, check
     <div className="funnel-card card">
       <h1 tabIndex={-1}><span className="supporting">{lead}</span>{' '}<span className="funnel-amount">{pounds(pence)}</span>{' '}<span className="funnel-to">to {moveTo(document, step)}</span></h1>
       <dl className="funnel-route">{facts.map(([term, value]) => <Fragment key={term}><dt>{term}</dt><dd>{value}</dd></Fragment>)}</dl>
-      {planOnly && <p className="supporting">{planOnlyText(check, 1)}</p>}
+      {planOnly && <p className="supporting">{planOnlyText({ line: check.lineFor(step.to) ?? check.line }, 1)}</p>}
       {open && !covered && !planOnly && <>
         <button type="button" className="button button--outline" onClick={() => void copy(pence, false).then(done => setCopied(done ? `${pounds(pence)} copied` : 'Couldn’t copy'))}>Copy {pounds(pence)}</button>
         <p className="supporting" aria-live="polite">{copied}</p>

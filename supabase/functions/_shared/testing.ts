@@ -1,6 +1,7 @@
 import type { Connection, FedAccount, Holder, Member, Rows, SourceRows, Store } from './store.ts'
 import type { Deps } from './deps.ts'
 import type { Provider } from './providers/types.ts'
+import { finishSignIn, holdReturn, type ConnectResult } from './connect.ts'
 
 /** The store's rules in memory, for tests. The database's own are proved in supabase/tests/account_connections.test.sql. */
 export const ada: Member = { userId: 'user-ada', householdId: 'household', membershipId: 'membership-ada' }
@@ -8,7 +9,7 @@ export const ben: Member = { userId: 'user-ben', householdId: 'household', membe
 
 type Made = {
   id: string; membershipId: string; provider: string; state: Connection['state']; approvalEndsOn?: string; reachesBackTo?: string; lastGoodUpdateAt?: string
-  stateHash?: string; stateExpiresAt?: string; providerUserId?: string; tokens?: Connection['tokens']; version: number; webhookKey: string
+  stateHash?: string; stateExpiresAt?: string; held?: { code: string; ticketHash: string; expiresAt: string }; providerUserId?: string; tokens?: Connection['tokens']; version: number; webhookKey: string; webhooksDue: boolean
 }
 type Pot = { id: string; accountId: string; providerId: string; listId?: string; name: string; closed: boolean; spentFromDirectly: boolean; opening?: number; unexplained: number }
 type Account = { id: string; connectionId: string; providerId: string; kind: FedAccount['kind']; joint: boolean; closed: boolean; missing?: { from: string; to: string }; readUpTo?: string }
@@ -24,6 +25,10 @@ export class MemoryStore implements Store {
   readings: (Rows['readings'][number] & { confirmedAt: string })[] = []
   updates: { id: string; connectionId: string; startedAt: string; outcome?: string; finishedAt?: string; reaches?: string; reread?: boolean; place?: unknown }[] = []
   locks = new Map<string, { until: number; holder?: string; wanted: boolean }>()
+  /** One wait at a time for each connection, and when its messages last started a refresh. */
+  waits = new Map<string, { holder?: string; until: number; started: number[] }>()
+  /** Connections the daily run is about to end. */
+  idle: string[] = []
   /** Runs before each write of rows, so a test can break one. */
   beforeRows?: () => void
   private made = 0
@@ -47,25 +52,35 @@ export class MemoryStore implements Store {
     let made = [...this.connections.values()].find(row => row.membershipId === member.membershipId && row.provider === provider && row.state !== 'ended')
     if (made && made.state !== 'awaiting-approval') return { refused: 'already-connected' as const }
     if (!made) {
-      made = { id: this.id('connection'), membershipId: member.membershipId, provider, state: 'awaiting-approval', version: 0, webhookKey: this.id('webhook') }
+      made = { id: this.id('connection'), membershipId: member.membershipId, provider, state: 'awaiting-approval', version: 0, webhookKey: this.id('').slice(1).padStart(64, 'a'), webhooksDue: true }
       this.connections.set(made.id, made)
     }
-    Object.assign(made, { stateHash, stateExpiresAt })
+    Object.assign(made, { stateHash, stateExpiresAt, held: undefined })
     return { connectionId: made.id }
   }
   async beginApprovalAgain(member: Member, connectionId: string, stateHash: string, stateExpiresAt: string) {
     if (!this.owns(member, connectionId)) return { refused: 'unavailable' as const }
     if (!this.mayRun(connectionId)) return { refused: 'stopped' as const }
     const made = this.connections.get(connectionId)!
-    Object.assign(made, { stateHash, stateExpiresAt })
+    Object.assign(made, { stateHash, stateExpiresAt, held: undefined })
     return { connectionId, provider: made.provider }
   }
-  async claimState(stateHash: string) {
+  async holdCode(stateHash: string, code: string | undefined, ticketHash: string, expiresAt: string) {
     const made = [...this.connections.values()].find(row => row.stateHash === stateHash)
-    if (!made) return undefined
+    if (!made) return false
     const live = Date.parse(made.stateExpiresAt!) > this.now().getTime() && this.mayRun(made.id)
     delete made.stateHash
-    return live ? { connectionId: made.id, provider: made.provider } : undefined
+    if (!live || !code) return false
+    made.held = { code, ticketHash, expiresAt }
+    return true
+  }
+  async claimCode(member: Member, ticketHash: string) {
+    const made = [...this.connections.values()].find(row => row.held?.ticketHash === ticketHash)
+    if (!made) return undefined
+    const { code, expiresAt } = made.held!
+    delete made.held
+    const live = Date.parse(expiresAt) > this.now().getTime() && this.mayRun(made.id) && this.owns(member, made.id)
+    return live ? { connectionId: made.id, provider: made.provider, code } : undefined
   }
   async saveTokens(connectionId: string, providerUserId: string, tokens: Parameters<Store['saveTokens']>[2]) {
     const made = this.connections.get(connectionId)
@@ -204,6 +219,7 @@ export class MemoryStore implements Store {
     const made = this.connections.get(connectionId)!
     const ended = { provider: made.provider, access: made.tokens?.access }
     delete made.tokens
+    delete made.held
     made.version += 1
     made.state = 'ended'
     return ended
@@ -216,8 +232,41 @@ export class MemoryStore implements Store {
     this.accounts = this.accounts.filter(row => !gone.has(row.id))
     return true
   }
-  async endIdle() { return 0 }
+  async waitForMessages({ connectionId, holder }: Holder, atLeastMs: number) {
+    const now = this.now().getTime()
+    const wait = this.waits.get(connectionId) ?? { until: 0, started: [] }
+    if (wait.until > now || !this.mayRun(connectionId)) return undefined
+    const started = wait.started.filter(at => at > now - 3_600_000)
+    const startsAt = Math.max(now + atLeastMs, (started.at(-1) ?? 0) + (started.length < 30 ? 5_000 : 60_000))
+    this.waits.set(connectionId, { holder, until: startsAt + 30_000, started })
+    return startsAt - now
+  }
+  async endMessageWait({ connectionId, holder }: Holder) {
+    const wait = this.waits.get(connectionId)
+    if (!wait || wait.holder !== holder) return false
+    this.waits.set(connectionId, { until: 0, started: [...wait.started, this.now().getTime()] })
+    return true
+  }
+  async readWebhooks(connectionId: string) {
+    const made = this.connections.get(connectionId)
+    return made && { key: made.webhookKey, due: made.webhooksDue }
+  }
+  async setWebhooksDue(connectionId: string, due: boolean) { this.connections.get(connectionId)!.webhooksDue = due }
+  async idleConnections() { return this.idle }
+  async endIdle() {
+    for (const id of this.idle) { const made = this.connections.get(id)!; delete made.tokens; made.state = 'ended' }
+    return this.idle.splice(0).length
+  }
 }
+
+/** Comes back from the provider and finishes, as the browser does for whoever is signed in to North. */
+export async function comeBack(deps: Deps, member: Member, asked: ConnectResult, code = 'code-ada') {
+  const ticket = await holdReturn(deps, { state: 'address' in asked ? new URL(asked.address).searchParams.get('state')! : undefined, code })
+  return ticket ? finishSignIn(deps, member, ticket) : { refused: 'unavailable' as const }
+}
+
+/** Where the functions answer in tests. */
+export const WEBHOOKS = 'https://functions.example/accounts-open/webhook/'
 
 export type TestClock = { at: number; now: () => Date }
 export const testClock = (start: string): TestClock => { const clock: TestClock = { at: Date.parse(start), now: () => new Date(clock.at) }; return clock }
@@ -231,6 +280,7 @@ export function testDeps(provider: Provider, clock: TestClock, name = 'made-up')
   const deps: Deps = {
     store, now: clock.now, provider: asked => asked === name ? provider : undefined,
     random: () => { made += 1; return `random-${made}` },
+    webhookAddress: key => `${WEBHOOKS}${key}`,
     sleep: async ms => { clock.at += ms },
     log: (event, outcome) => { logged.push(`${event} ${outcome}`) },
     startNext: async step => { chained.push(step) },

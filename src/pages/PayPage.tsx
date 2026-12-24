@@ -14,6 +14,7 @@ import { lentToPaidBills } from '../domain/cardLoop'
 import { cardTracker, parseStatementKey } from '../domain/cardTracker'
 import { billOutstanding, floatParts, paidRecord, type FloatPart } from '../domain/payFloat'
 import { recordPayTopUp, undoPayTopUp } from '../domain/payTopUp'
+import { MAY_NEED_MOVING, movesAreStale } from '../domain/moves'
 import { payCover } from '../domain/sectionsModel'
 import { potPhrase } from '../domain/setAside'
 import type { TopUpStep } from '../domain/topUp'
@@ -211,7 +212,7 @@ export function PayPage({ document, setDocument, statementKey, today, now = () =
     ]
   }
   const answers = [
-    cover.toMovePence > 0 && !lost && <p key="move">{pounds(cover.toMovePence)} to move first{action('Move', onMove)}</p>,
+    cover.toMovePence > 0 && !lost && <p key="move">{movesAreStale(document, today, check.stale) ? MAY_NEED_MOVING : `${pounds(cover.toMovePence)} to move first`}{action('Move', onMove)}</p>,
     ...waitsOn(key, floatParts(document, key)),
     ...lentToPaidBills(document, card, today).flatMap(row => waitsOn(row.statementKey, row.parts)),
     wholeBillMissing(document, key) && <p key="upload">Upload again to see the whole bill{action('Upload', () => setUploading(true))}</p>,
@@ -230,7 +231,7 @@ export function PayPage({ document, setDocument, statementKey, today, now = () =
         <p className="supporting">from {phrase} · {payFrom}</p>
         {!linked ? <button type="button" className="button button--primary" onClick={() => paidIt()}>Paid it</button>
           : late && !lost && <><p>{bankIs} doesn’t show this payment.</p><button type="button" className="button button--outline" onClick={() => paidIt(signedIn ?? (person === 'both' ? adultIds[0] : person))}>Paid another way</button></>}
-        {(!late || lost) && linked ? <p className="supporting">{lost ? `${check.line}${check.checking ? '' : '.'} Check the bill isn’t already paid.` : `North marks this Paid when ${bankIs} shows it.`}</p>
+        {(!late || lost) && linked ? <p className="supporting">{lost ? `${check.lineFor(pot.id)}${check.checking ? '' : '.'} Check the bill isn’t already paid.` : `North marks this Paid when ${bankIs} shows it.`}</p>
           : !linked && <p className="supporting">{payment ? `${card.name} shows a payment of ${pounds(-payment.amountPence)} on ${longDay(payment.date)}.` : 'The next Amex upload marks this Paid by itself.'}</p>}
       </div>
 

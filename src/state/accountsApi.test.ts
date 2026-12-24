@@ -1,5 +1,5 @@
 import { beforeEach, expect, it, vi } from 'vitest'
-import { approveAgain, checkConnection, connect, disconnect, endLinks, finishSetup, isHouseholdAdmin, readAccountRows, readSetup, refresh, resumeEverything, saveSetupDraft, stopEverything, undoSetup } from './accountsApi'
+import { approveAgain, checkConnection, connect, disconnect, endLinks, finishSetup, finishSignIn, isHouseholdAdmin, readAccountRows, readSetup, refresh, resumeEverything, saveSetupDraft, stopEverything, undoSetup } from './accountsApi'
 
 const backend = vi.hoisted(() => ({ rpc: vi.fn(), from: vi.fn(), functions: { invoke: vi.fn() } }))
 vi.mock('./supabase', () => ({ supabase: backend }))
@@ -40,6 +40,26 @@ it('reads the household’s rows with the membership it expects, leaving out wha
   expect(backend.rpc).toHaveBeenCalledWith('read_account_rows', access)
 })
 
+it('says when a connection was made, when it ends by itself, which setup can be undone, and which ticks not to go by', async () => {
+  backend.rpc.mockResolvedValue(ok({ ...rows,
+    connections: [{ ...rows.connections[0], connected_at: '2027-03-01T09:00:00+00:00', ends_at: null, finished_setup: { id: 'setup-1', finished_at: '2027-03-02T09:00:00+00:00', can_undo: true }, setup_undone: true }],
+    pots: [{ ...rows.pots[0], uncounted_ticks: [{ month: '2027-03', step_key: 'household:move:meals' }] }] }))
+  const answer = await readAccountRows(scope)
+  if (answer.kind !== 'loaded') throw new Error(answer.kind)
+  expect(answer.connections[0]).toMatchObject({ connectedAt: '2027-03-01T09:00:00+00:00', finishedSetup: { id: 'setup-1', finishedAt: '2027-03-02T09:00:00+00:00', canUndo: true }, setupUndone: true })
+  expect(answer.connections[0]).not.toHaveProperty('endsAt')
+  expect(answer.pots[0]!.uncountedTicks).toEqual([{ month: '2027-03', stepKey: 'household:move:meals' }])
+})
+
+it('says when a connection keeps failing, and nothing of one that isn’t', async () => {
+  const read = async (failing?: unknown) => {
+    backend.rpc.mockResolvedValue(ok({ ...rows, connections: [{ ...rows.connections[0], failing }] }))
+    const answer = await readAccountRows(scope)
+    return answer.kind === 'loaded' ? answer.connections[0]!.failing : answer.kind
+  }
+  expect([await read(true), await read(false), await read(), await read('yes')]).toEqual([true, undefined, undefined, 'failed'])
+})
+
 it('says who stopped updates', async () => {
   backend.rpc.mockResolvedValue(ok({ ...rows, stopped: { at: '2027-03-10T09:00:00+00:00', by_adult_id: 'ben' } }))
   await expect(readAccountRows(scope)).resolves.toMatchObject({ stopped: { at: '2027-03-10T09:00:00+00:00', byAdultId: 'ben' } })
@@ -70,6 +90,8 @@ it('asks the function for each operation, as this household and membership', asy
   invoke.mockResolvedValue(ok({ address: 'https://bank.example/approve?state=x' }))
   await expect(connect(scope, 'made-up')).resolves.toEqual({ kind: 'go', address: 'https://bank.example/approve?state=x' })
   await expect(approveAgain(scope, 'connection-1')).resolves.toEqual({ kind: 'go', address: 'https://bank.example/approve?state=x' })
+  invoke.mockResolvedValue(ok({ signed_in: true }))
+  await expect(finishSignIn(scope, 'ticket-1')).resolves.toEqual({ kind: 'done' })
   invoke.mockResolvedValue(ok({ state: 'catching-up' }))
   await expect(checkConnection(scope, 'connection-1')).resolves.toEqual({ kind: 'loaded', state: 'catching-up' })
   invoke.mockResolvedValue(ok({ outcomes: [{ connection_id: 'connection-1', outcome: 'good' }] }))
@@ -81,7 +103,7 @@ it('asks the function for each operation, as this household and membership', asy
   invoke.mockResolvedValue(ok({ stopped: false }))
   await expect(resumeEverything(scope)).resolves.toEqual({ kind: 'done' })
   expect(invoke.mock.calls).toEqual([
-    { action: 'connect', provider: 'made-up' }, { action: 'approve-again', connection_id: 'connection-1' }, { action: 'check', connection_id: 'connection-1' }, { action: 'refresh' },
+    { action: 'connect', provider: 'made-up' }, { action: 'approve-again', connection_id: 'connection-1' }, { action: 'finish-sign-in', ticket: 'ticket-1' }, { action: 'check', connection_id: 'connection-1' }, { action: 'refresh' },
     { action: 'disconnect', connection_id: 'connection-1', delete_data: true }, { action: 'stop' }, { action: 'resume' },
   ].map(body => ['accounts', { body: { ...body, ...sent } }]))
 })
@@ -90,6 +112,8 @@ it('tells a refusal from a failure', async () => {
   const invoke = backend.functions.invoke
   invoke.mockResolvedValue(ok({ refused: 'already-connected' }))
   await expect(connect(scope, 'made-up')).resolves.toEqual({ kind: 'refused', reason: 'already-connected' })
+  invoke.mockResolvedValue(ok({ refused: 'other-sign-in' }))
+  await expect(finishSignIn(scope, 'ticket-1')).resolves.toEqual({ kind: 'refused', reason: 'other-sign-in' })
   invoke.mockResolvedValue({ data: null, error: { name: 'FunctionsHttpError' } })
   await expect(connect(scope, 'made-up')).resolves.toEqual({ kind: 'failed' })
   await expect(stopEverything(scope)).resolves.toEqual({ kind: 'failed' })
@@ -107,7 +131,7 @@ it('reads a setup, and changes it, as this membership', async () => {
   backend.rpc.mockResolvedValue({ data: null, error: null, status: 204 })
   const links = [{ kind: 'pot' as const, sourceId: 'pot-1', northId: 'meals' }]
   await expect(saveSetupDraft(scope, 'setup-1', { links: {} })).resolves.toEqual({ kind: 'done' })
-  await expect(finishSetup(scope, 'setup-1', { lookedBackAt: 'then', links, acceptedMoves: [{ accountId: 'account-1', providerId: 'move-1' }], movedBefore: [{ kind: 'pot', sourceId: 'pot-1', pence: 100 }], heldAtStart: [{ sourceId: 'pot-1', pence: 50 }] })).resolves.toEqual({ kind: 'done' })
+  await expect(finishSetup(scope, 'setup-1', { lookedBackAt: 'then', links, acceptedMoves: [{ accountId: 'account-1', providerId: 'move-1' }], movedBefore: [{ kind: 'pot', sourceId: 'pot-1', pence: 100 }], heldAtStart: [{ sourceId: 'pot-1', pence: 50 }], uncountedTicks: [{ sourceId: 'pot-1', month: '2027-03', stepKey: 'household:move:meals' }] })).resolves.toEqual({ kind: 'done' })
   await expect(undoSetup(scope, 'setup-1')).resolves.toEqual({ kind: 'done' })
   await expect(endLinks(scope, [{ kind: 'pot', sourceId: 'pot-1' }])).resolves.toEqual({ kind: 'done' })
   const membership = { expected_membership_id: scope.membershipId }
@@ -115,7 +139,7 @@ it('reads a setup, and changes it, as this membership', async () => {
     ['read_setup', { connection_id: 'connection-1', ...membership, since: '2027-03-01T00:00:00Z' }],
     ['save_setup_draft', { setup_id: 'setup-1', ...membership, draft: { links: {} } }],
     ['finish_setup', { setup_id: 'setup-1', ...membership, expected_looked_back_at: 'then', links: [{ source_kind: 'pot', source_id: 'pot-1', north_id: 'meals' }],
-      accepted_payday_moves: [{ source_account_id: 'account-1', provider_id: 'move-1' }], moved_before: [{ source_kind: 'pot', source_id: 'pot-1', pence: 100 }], held_at_start: [{ source_id: 'pot-1', pence: 50 }] }],
+      accepted_payday_moves: [{ source_account_id: 'account-1', provider_id: 'move-1' }], moved_before: [{ source_kind: 'pot', source_id: 'pot-1', pence: 100 }], held_at_start: [{ source_id: 'pot-1', pence: 50 }], uncounted_ticks: [{ source_id: 'pot-1', month: '2027-03', step_key: 'household:move:meals' }] }],
     ['undo_setup', { setup_id: 'setup-1', ...membership }],
     ['end_links', { ...access, links: [{ source_kind: 'pot', source_id: 'pot-1' }] }],
   ])

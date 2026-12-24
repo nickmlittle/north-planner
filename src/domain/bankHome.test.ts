@@ -68,6 +68,13 @@ describe('the card on Home with its pot linked', () => {
     expect(taskOf(document, MID, 'pay-bill', { ...OLD, checkingBank: true })).toMatchObject({ note: 'Checking Made-up bank…' })
   })
 
+  it('gives no amount to move first while only a pot it comes from can’t be checked', () => {
+    const meta = taskOf(document, MID, 'pay-bill', { stalePots: new Set(['groceries']) })?.meta
+    expect(meta).toBe('Money may still need moving first · due 19 December')
+    // One that nothing is to move from changes nothing.
+    expect(taskOf(document, MID, 'pay-bill', { stalePots: new Set(['holidays']) })?.meta).toContain('to move first')
+  })
+
   it('has no Move task or gap to put right while the bank can’t be reached', () => {
     const sorted = baselineDocument()
     sorted.card!.transactions = sorted.card!.transactions.filter(row => row.sort)

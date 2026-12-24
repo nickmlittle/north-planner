@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useReducer, useRef, useState, type Dispatch, type SetStateAction } from 'react'
 import { flushSync } from 'react-dom'
 import { longDayDate } from '../formatting/date'
-import { PageLayout, Sheet } from '../components/ui'
+import { PageLayout, Sheet, usePhoneLayout } from '../components/ui'
 import { useMobilePresentation } from '../components/ui/useMobilePresentation'
 import { useToast } from '../components/ui/useToast'
 import { answerKey } from '../domain/bankMoveAnswers'
@@ -16,6 +16,9 @@ import { plannedPay } from '../domain/monthStages'
 import { potSide, taskSide, type Side } from '../domain/ownership'
 import { isPinned, setPinned } from '../domain/pins'
 import { transactionsWaiting, waitingKey } from '../domain/cardSorting'
+import { approveTask, freshnessLine, latestText, typedStaleText, updateNudge } from '../domain/freshness'
+import { providerFor } from '../domain/providers'
+import { finishSetupTask } from '../domain/setup/words'
 import { startGoThrough, type GoThrough } from '../domain/goThrough'
 import { liveOn } from '../domain/liveOn'
 import { householdState, type HomeTarget, type HouseholdTask } from '../domain/householdState'
@@ -35,12 +38,15 @@ import { RenewalSheet } from './RenewalSheet'
 import { CHANGED_SINCE, madeUndo } from './placing'
 import { paceLine, pounds, spendingBasis } from './spendingFormat'
 import { useMovesToExplain } from '../state/explain'
+import { useBank } from '../state/bank'
+import { waitingSetup } from '../state/bankRows'
 import { useBankCheck } from '../state/useBankCheck'
+import { useFreshness } from '../state/useFreshness'
 import { useViewerPerson } from '../state/transferPerson'
 import { HomeNext } from './HomeNext'
 import { PayDateSheet } from './PayDateSheet'
 import { HomeSection } from './HomeSection'
-import { SectionTasks, TodoList } from './HomeTasks'
+import { LinkRow, SectionTasks, TodoList } from './HomeTasks'
 import { ComingUp } from './ComingUp'
 import { potDetail } from '../domain/potDetail'
 import { PotSheet } from './PotSheet'
@@ -52,6 +58,9 @@ import type { CheckDrafts } from './CheckPots'
 import { useFormEdit, useSharedEditing } from '../state/sharedEditing'
 import type { EditBase } from '../state/useSharedHouseholdBudget'
 
+const loadAccounts = () => import('./AccountsSheet')
+const AccountsSheet = lazy(() => loadAccounts().then(module => ({ default: module.AccountsSheet })))
+const BalanceSheet = lazy(() => loadAccounts().then(module => ({ default: module.BalanceSheet })))
 const CheckPots = lazy(() => import('./CheckPots').then(module => ({ default: module.CheckPots })))
 
 /** On phones this many to-dos show, then Show N more. */
@@ -73,8 +82,8 @@ type Props = {
   /** The pot opened over Home, when the app keeps it in the link. Without it Home keeps it itself. */
   potId?: string | null
   onPotChange?: (potId: string | null) => void
-  /** Back from Do my transfers, whose page took the focus with it. */
-  fromTransfers?: boolean
+  /** Back from Do my transfers or Update, whose page took the focus with it. */
+  fromFlow?: boolean
 }
 
 const monthName = (month: string) => formatMonth(month).split(' ')[0]!
@@ -83,7 +92,7 @@ const monthName = (month: string) => formatMonth(month).split(' ')[0]!
  * Home: one thing to do on the card, then the household's pots and yours with their to-dos, then what's coming up, all
  * from `householdState`, `homeFocus` and `homeSections`. Phones gather the to-dos into one list under the card.
  */
-export function Home({ document, setDocument, onOpen: onOpenElsewhere, today = localDate(), potId: linkedPot, onPotChange, fromTransfers = false }: Props) {
+export function Home({ document, setDocument, onOpen: onOpenElsewhere, today = localDate(), potId: linkedPot, onPotChange, fromFlow = false }: Props) {
   const [ownPot, setOwnPot] = useState<string | null>(null)
   const openPotId = onPotChange ? linkedPot ?? null : ownPot
   const setPot = onPotChange ?? setOwnPot
@@ -101,6 +110,9 @@ export function Home({ document, setDocument, onOpen: onOpenElsewhere, today = l
   const [uploading, setUploading] = useState(false)
   const [checking, setChecking] = useState<{ person?: string; pot?: string }>()
   const [finding, setFinding] = useState(false)
+  // How fresh the accounts are, and one of them being typed, over Home.
+  const [listing, setListing] = useState(false)
+  const [typing, setTyping] = useState<string>()
   // Your pay date, changed for one month from Coming up.
   const [editingPay, setEditingPay] = useState<{ month: string; personId: string; date: string; usual: UsualPayDay; range?: { min: string; max: string }; base: EditBase | null }>()
   const payEdit = useFormEdit(setDocument)
@@ -117,7 +129,7 @@ export function Home({ document, setDocument, onOpen: onOpenElsewhere, today = l
   /** Takes focus to the card's heading when what had it has gone, and never from anything else. */
   const refocus = () => { if (globalThis.document.activeElement === globalThis.document.body) (card.current?.querySelector<HTMLElement>('h2[tabindex="-1"]') ?? card.current)?.focus({ preventScroll: true }) }
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(() => { if (fromTransfers) refocus() }, [])
+  useEffect(() => { if (fromFlow) refocus() }, [])
   const onOpen = (target: HomeTarget, task?: HouseholdTask) => {
     if (target.view === 'renewal') setRenewal({ itemId: target.itemId, date: target.date })
     else if (target.view === 'price-rise') setPriceRise({ itemId: target.itemId, rise: target.rise })
@@ -181,7 +193,9 @@ export function Home({ document, setDocument, onOpen: onOpenElsewhere, today = l
   // The now month: the next month once its payday is all ticked, so "December" shows on 30 Nov once funded.
   const name = monthName(state.month)
   const nameOf = (personId: string) => document.household.adults.find(adult => adult.id === personId)?.name ?? 'Someone'
-  const current = homeFocus(state, document, today, person)
+  const freshness = useFreshness(document), bank = useBank(), membershipId = useSharedEditing()?.scope?.membershipId, onPhone = usePhoneLayout()
+  const line = freshness && freshnessLine(freshness.rows, freshness.viewer, freshness.today)
+  const current = homeFocus(state, document, today, person, { noUpload: !!line && onPhone })
   // Only while those moves are still there and the pot is still here and paid up.
   const landed = !!found && found.ids.every(id => cardTracker(document).potMoves?.some(move => move.id === id))
   const foundState = found && potDetail(document, found.potId, today, state.month)?.state
@@ -221,7 +235,10 @@ export function Home({ document, setDocument, onOpen: onOpenElsewhere, today = l
   const isDone = !!done
   useEffect(() => { if (isDone) card.current?.focus({ preventScroll: true }) }, [isDone])
   const fresh = state.spending?.fresh
-  const basis = fresh ? spendingBasis(fresh.through) : undefined
+  const latest = line && fresh && latestText(fresh.through)
+  const basis = latest ? latest.text : fresh ? spendingBasis(fresh.through) : undefined
+  const basisLink = line && { label: onPhone ? line.short : line.text, short: line.alone ? '' : latest?.short, onClick: () => { void loadAccounts(); setListing(true) } }
+  const lineButton = () => window.document.querySelector<HTMLElement>('.page-basis-link')
   // The rise plays once, the first time Home opens.
   const [rise] = useState(() => !opened)
   useEffect(() => { opened = true }, [])
@@ -288,15 +305,26 @@ export function Home({ document, setDocument, onOpen: onOpenElsewhere, today = l
   const waitingRows = sections.flatMap(section => section.waiting.map(task => ({ task, label: section.title, household: section.side === 'household' })))
   // Phones show one section at a time. Today's card is the first thing in To do, so a day with a card has that section.
   // A linked pot opens on its own section.
-  const todoTab = mobile && !!(todoRows.length || waitingRows.length || focus.lead.kind !== 'quiet' || covered)
+  const toApprove = freshness && approveTask(freshness.rows, freshness.viewer)
+  const approveRow = toApprove && <LinkRow title={toApprove.title} meta={toApprove.meta} onClick={() => onOpenElsewhere({ flow: 'setup', approve: toApprove.connectionId })}/>
+  // Setting up asks for nothing to be moved, so it comes after everything that does.
+  const unfinished = bank?.rows && membershipId ? waitingSetup(bank.rows, membershipId) : undefined, toFinish = unfinished && finishSetupTask(providerFor(unfinished.provider).name)
+  const setupRow = toFinish && <LinkRow title={toFinish.title} meta={toFinish.meta} onClick={() => onOpenElsewhere({ flow: 'setup' })}/>
+  const nudge = freshness && updateNudge(freshness.rows, freshness.viewer, freshness.today, { uploadAsked: state.tasks.some(task => task.kind === 'upload') })
+  const nudgeRow = nudge && <LinkRow title={nudge.title} meta={nudge.meta} onClick={() => onOpenElsewhere({ flow: 'update' })}/>
+  const householdSide = sections.some(section => section.side === 'household') ? 'household' : sections[0]?.side
+  const typed = freshness?.rows.find(row => row.accountId === typing)
+  const old = (potId: string) => freshness && typedStaleText(freshness.rows, potId, document, freshness.today)
+  const todoTab = mobile && !!(todoRows.length || waitingRows.length || approveRow || setupRow || focus.lead.kind !== 'quiet' || covered)
   const linkedSide = openPotId ? sections.find(section => section.pots.some(pot => pot.potId === openPotId))?.side : undefined
   const homeTabs = { label: 'Home sections', initial: linkedSide, tabs: [
     ...todoTab ? [{ id: 'todo', label: 'To do' }] : [],
     ...sections.map(section => ({ id: section.side, label: section.title, ...statusTab(section.status) })),
     ...comingRows.length ? [{ id: 'coming', label: 'Coming up' }] : [],
   ] }
+  const openOld = openPotId ? old(openPotId) : undefined, openPotAccount = document.budget.pots.find(pot => pot.id === openPotId)?.accountId
   return <PageLayout className={'home-page north-foundation' + (rise ? ' home-page--rise' : '')} bodyClassName="home-split" onClickCapture={() => { acted.current = true }}
-    header={{ titleText: 'Home', titlePrefix: 'Home, ', title: name, titleInDate: true, date: longDayDate(today), basis, note: checkingBank ? undefined : bankLine }}
+    header={{ titleText: 'Home', titlePrefix: 'Home, ', title: name, titleInDate: true, date: longDayDate(today), basis, basisLink, note: line || checkingBank ? undefined : bankLine }}
     sections={homeTabs} cardSection="todo"
     card={<HomeNext {...words} done={covered} doneNote={clears || isCleared ? `${paidName} is covered` : undefined} lead={focus.lead} side={headingFor(leadSide(focus.lead))} household={(solo ?? leadSide(focus.lead)) === 'household'} focusRef={card} next={cardName ? upcoming?.replace(/ bill by /, ` ${cardName} bill by `) : upcoming} onPlan={openPlan} onFind={pot => { setFinding(true); setPot(pot) }}
         onNext={state.status.next && state.upcoming[0] ? () => onOpen(state.upcoming[0]!.target, state.upcoming[0]) : undefined}
@@ -309,8 +337,15 @@ export function Home({ document, setDocument, onOpen: onOpenElsewhere, today = l
     {shownPot && openPotId && <PotSheet key={openPotId} placement="sheet" document={document} setDocument={setDocument} potId={openPotId} month={state.month} today={today}
       staleThrough={state.spending?.fresh.stale ? state.spending.fresh.through : undefined} onClose={() => { setFinding(false); setPot(null) }} find={finding}
       onTransactions={() => onOpen({ view: 'month', month: state.month, potId: openPotId })} onCheck={() => { setPot(null); setChecking({ pot: openPotId }) }}
+      old={openOld ? { text: openOld, onCheck: () => { setPot(null); setTyping(openPotAccount) } } : undefined}
       onPlan={() => onOpen({ view: 'plan', month: state.month, ...planItem(openPotId) })} note={paceNote(openPotId)} ahead={spendingPot(openPotId)?.tone === 'ahead'} pin={pinFor(openPotId)}
       onToast={(text, undo) => showToast(text, undo && { label: 'Undo', onClick: undo })} onFound={(ids, from) => setFound({ potId: openPotId, ids, from })}/>}
+    {freshness && (listing || typed) && <Suspense fallback={null}>
+      {listing && <AccountsSheet document={document} freshness={freshness} onPhone={onPhone} checking={bank?.refresh === 'running'} returnFocusTo={lineButton} onClose={() => setListing(false)} onApprove={connectionId => { setListing(false); onOpenElsewhere({ flow: 'setup', approve: connectionId }) }}
+        onCheckNow={() => { void bank?.update() }} onUpdate={() => { setListing(false); onOpenElsewhere({ flow: 'update' }) }}
+        onOpen={row => { setListing(false); if (row.way === 'typed') setTyping(row.accountId); else onOpenElsewhere({ flow: 'update', account: row.accountId }) }}/>}
+      {typed && <BalanceSheet row={typed} document={document} setDocument={setDocument} today={today} returnFocusTo={lineButton} onClose={() => setTyping(undefined)} onSaved={text => { setTyping(undefined); showToast(text) }}/>}
+    </Suspense>}
     {uploading && <UploadSheet document={document} setDocument={setDocument} onClose={() => setUploading(false)} onSort={() => { setUploading(false); onOpenElsewhere({ view: 'review', step: 'placed' }) }}/>}
     {checking && <Sheet title="Check pots" placement="sheet" size="lg" className="north-foundation home-check" onClose={() => setChecking(undefined)}>
       <Suspense fallback={null}><CheckPots embedded drafts={drafts} document={document} setDocument={setDocument} person={checking.person} potId={checking.pot ?? null} today={today}
@@ -325,10 +360,10 @@ export function Home({ document, setDocument, onOpen: onOpenElsewhere, today = l
       onAnswered={(text, undo) => { setRenewal(undefined); answered(text, undo) }}
       onEditItem={(itemId, itemMonth) => { setRenewal(undefined); onOpenElsewhere({ view: 'plan', editItemId: itemId, month: itemMonth ?? state.month }) }}/>}
     </>}>{({ panel, phone }) => <>
-      {mobile && <TodoList {...words} limit={busy ? 0 : SHOWN_TASKS} rows={todoRows} waiting={waitingRows} onOpen={onOpen} onQuickAnswer={samePrice} panel={panel('todo')} keep={phone && todoTab}/>}
+      {mobile && <TodoList {...words} first={approveRow} last={setupRow} limit={busy ? 0 : SHOWN_TASKS} rows={todoRows} waiting={waitingRows} onOpen={onOpen} onQuickAnswer={samePrice} panel={panel('todo')} keep={phone && todoTab}/>}
       <div className="home-owners">{sections.map(section => <HomeSection key={section.side} section={section} document={document} person={person} month={state.month} today={today} stale={!!fresh?.stale}
-        onOpenPot={setPot} onSetOwner={() => onOpen({ view: 'settings', section: 'accounts' })} onPlan={openPlan} onMoves={() => onOpenElsewhere({ view: 'move' })} nameAccount={naming.nameAccount} panel={panel(section.side)}>
-        {!mobile && <SectionTasks {...words} tasks={section.tasks} waiting={section.waiting} title={section.title} household={section.side === 'household'} onOpen={onOpen} onQuickAnswer={samePrice}/>}
+        onOpenPot={setPot} onSetOwner={() => onOpen({ view: 'settings', section: 'accounts' })} onPlan={openPlan} onMoves={() => onOpenElsewhere({ view: 'move' })} nameAccount={naming.nameAccount} staleText={old} panel={panel(section.side)}>
+        {!mobile && <SectionTasks {...words} first={section.side === householdSide && approveRow} last={section.side === householdSide && (setupRow || nudgeRow) && <>{setupRow}{nudgeRow}</>} tasks={section.tasks} waiting={section.waiting} title={section.title} household={section.side === 'household'} onOpen={onOpen} onQuickAnswer={samePrice}/>}
       </HomeSection>)}</div>
       <ComingUp rows={comingRows} today={today} sideName={headingFor} panel={panel('coming')} calendar={monthCalendar(document, today, person)}
         onPayIn={row => { if (row.month && row.personId) payIn({ month: row.month, personId: row.personId }) }} onEditPay={row => {

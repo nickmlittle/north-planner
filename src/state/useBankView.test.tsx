@@ -16,6 +16,9 @@ import { useSurpriseView } from './useSurpriseView'
 
 const api = vi.hoisted(() => ({ readAccountRows: vi.fn(), refresh: vi.fn() }))
 vi.mock('./accountsApi', () => api)
+/** The line the server tells this screen on. `ring` is a message, or the line coming back. */
+const line = vi.hoisted(() => ({ watchBank: vi.fn(), ring: (): void => undefined, stopped: 0 }))
+vi.mock('./bankSignal', () => ({ watchBank: line.watchBank }))
 const surprisesApi = vi.hoisted(() => ({ readSurprises: vi.fn() }))
 vi.mock('./surprisesApi', () => surprisesApi)
 
@@ -77,6 +80,8 @@ beforeEach(() => {
   api.readAccountRows.mockReset().mockResolvedValue(loaded(bank(41000)))
   api.refresh.mockReset().mockResolvedValue(outcome('good'))
   surprisesApi.readSurprises.mockReset().mockResolvedValue({ kind: 'loaded', marks: [] })
+  line.stopped = 0
+  line.watchBank.mockReset().mockImplementation((_: HouseholdBudgetScope, changed: () => void) => { line.ring = changed; return () => { line.stopped += 1 } })
 })
 afterEach(() => { cleanup(); vi.useRealTimers(); vi.unstubAllEnvs(); localStorage.clear() })
 
@@ -361,6 +366,140 @@ it('doesn’t call it a failure when a connection that feeds nothing linked can�
   expect(current().bank!.refresh).toBe('idle')
 })
 
+const ring = async () => { act(() => line.ring()); await settle() }
+
+it('shows what the bank has when it’s told of a change, with no return to North, and never asks the bank', async () => {
+  const { editor, current } = await open()
+  expect(line.watchBank).toHaveBeenCalledExactlyOnceWith(ben, expect.any(Function))
+  api.readAccountRows.mockResolvedValue(loaded(bank(39000)))
+  await ring()
+  expect(check(current().state.document)).toMatchObject({ pence: 39000 })
+  expect(current().bank!.refresh).toBe('idle')
+  expect(api.refresh).toHaveBeenCalledTimes(1)
+  expect(editor.setDocument).not.toHaveBeenCalled()
+})
+
+it('leaves an open form as it was when it’s told of a change, and the form still saves', async () => {
+  const { real, editor, current } = await open()
+  const base = current().state.captureEditBase()!
+  api.readAccountRows.mockResolvedValue(loaded(bank(39000)))
+  await ring()
+  expect(check(current().bank!.appliedBase(base))).toMatchObject({ pence: 41000 })
+  expect(current().state.applyFromBase(base, document => renamed(document, 'Edited'))).toEqual({ kind: 'applied' })
+  const [given, update] = editor.applyFromBase.mock.calls[0]!
+  expect(given).toBe(base)
+  expect(JSON.stringify((update as (document: BudgetDocument) => BudgetDocument)(real))).toBe(JSON.stringify(renamed(real, 'Edited')))
+})
+
+it('reads once for the first of a burst and once for the rest, and the same news again changes nothing', async () => {
+  const { current } = await open()
+  const reads = api.readAccountRows.mock.calls.length, before = current().state.document
+  const slow = later<unknown>()
+  api.readAccountRows.mockReturnValue(slow.promise)
+  act(() => { for (let times = 0; times < 10; times += 1) line.ring() })
+  expect(api.readAccountRows).toHaveBeenCalledTimes(reads + 1)
+  api.readAccountRows.mockResolvedValue(loaded(bank(41000)))
+  await act(async () => slow.answer(loaded(bank(41000))))
+  act(() => { for (let times = 0; times < 10; times += 1) line.ring() })
+  await pass(10_000)
+  expect(api.readAccountRows).toHaveBeenCalledTimes(reads + 2)
+  expect(current().state.document).toEqual(before)
+  await ring()
+  expect(api.readAccountRows).toHaveBeenCalledTimes(reads + 3)
+})
+
+const minutes = (count: number) => count * 60_000
+/** Read in full at the clock's own time, as a refresh now would leave it. */
+const readNow = () => loaded(bank(41000, clock.toISOString()))
+const seen = (state: 'visible' | 'hidden') => vi.spyOn(window.document, 'visibilityState', 'get').mockReturnValue(state)
+/** Opened with everything read just now. */
+const openFresh = async () => {
+  api.readAccountRows.mockImplementation(async () => readNow())
+  const opened = await open()
+  const last = clock.toISOString()
+  api.readAccountRows.mockImplementation(async () => loaded(bank(41000, last)))
+  return { ...opened, reads: api.readAccountRows.mock.calls.length, last }
+}
+
+it('reads again shortly before what it has is an hour old, and doesn’t ask the bank when it was read meanwhile', async () => {
+  const { current, reads } = await openFresh()
+  await pass(minutes(57))
+  expect(api.readAccountRows).toHaveBeenCalledTimes(reads)
+  // A refresh 20 minutes ago found nothing new, so no message came.
+  const quiet = new Date(clock.getTime() - minutes(20)).toISOString()
+  api.readAccountRows.mockResolvedValue(loaded(bank(41000, quiet)))
+  await pass(minutes(1))
+  expect(api.readAccountRows).toHaveBeenCalledTimes(reads + 1)
+  expect(api.refresh).toHaveBeenCalledTimes(1)
+  expect(current().bank!.lastGoodAt()).toBe(quiet)
+  // And again as that nears an hour.
+  await pass(minutes(36))
+  expect(api.readAccountRows).toHaveBeenCalledTimes(reads + 1)
+  await pass(minutes(2))
+  expect(api.refresh).toHaveBeenCalledTimes(2)
+})
+
+it('asks the bank before the hour when nothing else has, so what it shows never gets there', async () => {
+  const { current } = await openFresh()
+  api.refresh.mockImplementation(async () => { api.readAccountRows.mockResolvedValue(readNow()); return outcome('good') })
+  for (let hour = 0; hour < 5; hour += 1) {
+    for (let minute = 0; minute < 58; minute += 1) {
+      await pass(minutes(1))
+      expect(clock.getTime() - Date.parse(current().bank!.lastGoodAt()!)).toBeLessThan(minutes(60))
+    }
+    expect(api.refresh).toHaveBeenCalledTimes(2 + hour)
+  }
+})
+
+it('asks once when the bank doesn’t answer, and not over and over', async () => {
+  const { current, last } = await openFresh()
+  api.refresh.mockResolvedValue(outcome('failed'))
+  await pass(minutes(58))
+  expect(api.refresh).toHaveBeenCalledTimes(2)
+  expect(current().bank!).toMatchObject({ refresh: 'failed' })
+  expect(current().bank!.lastGoodAt()).toBe(last)
+  for (let minute = 0; minute < 50; minute += 1) await pass(minutes(1))
+  expect(api.refresh).toHaveBeenCalledTimes(2)
+})
+
+it('doesn’t go round and round when the server’s clock is an hour behind this one', async () => {
+  let behind = 0
+  api.readAccountRows.mockImplementation(async () => loaded(bank(41000, new Date(clock.getTime() - minutes(59) + (behind += 1)).toISOString())))
+  await open()
+  const asked = api.refresh.mock.calls.length
+  for (let minute = 0; minute < 30; minute += 1) await pass(minutes(1))
+  expect(api.refresh.mock.calls.length - asked).toBeLessThanOrEqual(1)
+})
+
+it('leaves a hidden page alone, and asks when it’s looked at again', async () => {
+  const { reads } = await openFresh()
+  seen('hidden')
+  await pass(minutes(180))
+  expect(api.readAccountRows).toHaveBeenCalledTimes(reads)
+  expect(api.refresh).toHaveBeenCalledTimes(1)
+  seen('visible')
+  await comeBack()
+  expect(api.refresh).toHaveBeenCalledTimes(2)
+})
+
+it('stops listening when access ends and when the screen goes, and reads nothing more', async () => {
+  const { editor, redraw, view } = await open()
+  editor.access = 'unavailable'
+  editor.document = null
+  await redraw()
+  expect(line.stopped).toBe(1)
+  editor.access = 'ready'
+  editor.document = baselineDocument()
+  await redraw()
+  expect(line.watchBank).toHaveBeenCalledTimes(2)
+  act(() => { line.ring(); line.ring() })
+  const reads = api.readAccountRows.mock.calls.length
+  view.unmount()
+  expect(line.stopped).toBe(2)
+  await pass(10_000)
+  expect(api.readAccountRows).toHaveBeenCalledTimes(reads)
+})
+
 it('leaves the budget exactly as it is with nothing connected, and never asks a bank', async () => {
   api.readAccountRows.mockResolvedValue(loaded(nothing))
   const { real, editor, current } = await open()
@@ -387,6 +526,7 @@ it('reads nothing, keeps nothing and changes nothing in a build that offers no b
   await comeBack()
   expect(api.readAccountRows).not.toHaveBeenCalled()
   expect(api.refresh).not.toHaveBeenCalled()
+  expect(line.watchBank).not.toHaveBeenCalled()
 })
 
 it('keeps a surprise hidden with the bank applied, and saves the real purchase and the saved check', async () => {

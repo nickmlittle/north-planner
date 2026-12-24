@@ -8,6 +8,7 @@ import type { BudgetDestination } from '../domain/monthlyBudget'
 import { holdsEnough, topUpPlan, topUpSources, usualFirst, type TopUpSource, type TopUpStep } from '../domain/topUp'
 import type { StepTick } from '../domain/transferTicks'
 import { timeWhen } from '../formatting/time'
+import { useBankCheck } from '../state/useBankCheck'
 import { SourceOption } from './SourceOption'
 import { pounds } from './spendingFormat'
 
@@ -43,6 +44,7 @@ type Props = {
  */
 export function TopUpPicker({ document, target, shortPence, today, now = () => new Date(), onStart, onSteps, onTick, nowOnly, usual, picked, onPick }: Props) {
   const list = useRef<HTMLOListElement>(null)
+  const { stale } = useBankCheck(document, today)
   const id = useId()
   const [chosen, setChosen] = useState<TopUpStep[]>([])
   const [ticks, setTicks] = useState<Record<string, StepTick & { id: string }>>({})
@@ -54,7 +56,7 @@ export function TopUpPicker({ document, target, shortPence, today, now = () => n
   // With nothing saved per tick, the document still counts money sent before a Start again as in its source.
   const stillThere = (row: TopUpSource): TopUpSource => onTick || row.northHasPence === undefined ? row
     : { ...row, northHasPence: row.northHasPence - sent.reduce((sum, step) => sum + (sameDestination(step.source, row.source) ? step.pence : 0), 0) }
-  const sources = usualFirst(topUpSources(document, target, today), usual).filter(row => !plan.steps.some(step => sameDestination(step.source, row.source))).map(stillThere)
+  const sources = usualFirst(topUpSources(document, target, today, stale), usual).filter(row => !plan.steps.some(step => sameDestination(step.source, row.source))).map(stillThere)
   const [pick, setPick] = useState<string | null>(() => picked ?? (usual ? destinationKey(usual) : null))
   const [amount, setAmount] = useState<string | null>(null)
   const name = destinationNames(document.budget, document.household.adults)

@@ -1,6 +1,7 @@
 import { destinationNames } from './accountNames'
 import type { BudgetDocument } from './budgetDocument'
 import { destinationSide, type Side } from './ownership'
+import { isClosed, NO_POTS } from './bankMakes'
 import { accountBalance, bufferBalance } from './buffer'
 import { loopCard } from './cardLoop'
 import { bufferSource, cardTracker, sameDestination, type CardAccount, type PotMove } from './cardTracker'
@@ -44,20 +45,22 @@ export const usualFirst = (sources: readonly TopUpSource[], usual: BudgetDestina
 /**
  * Every place a top-up can come from, the target's side first, each with what North has in it where North knows: a pot's
  * balance, the buffer's worked-out balance, or another main balance's own last check. The card is the loop's (`loopCard`).
- * Pots only pay above a set amount uses are left out.
+ * Pots only pay above a set amount uses are left out. A pot in `stale`, whose bank can't be asked now, is offered without
+ * what it holds. One closed at the bank isn't offered.
  */
-export function topUpSources(document: Labelled, target: BudgetDestination, today: string): TopUpSource[] {
+export function topUpSources(document: Labelled, target: BudgetDestination, today: string, stale: ReadonlySet<string> = NO_POTS): TopUpSource[] {
   const tracker = cardTracker(document)
   const card = loopCard(tracker)
   const first = card && potFirst(document.budget, mainBalance(card))
   const name = destinationNames(document.budget, document.household.adults)
   const buffer = bufferBalance(document, today), hidden = onlyExtraPots(document)
-  const northHas = (source: BudgetDestination) => source.kind === 'pot' ? potBalance(document, source.potId, today).balancePence
+  const northHas = (source: BudgetDestination) => source.kind === 'pot' ? stale.has(source.potId) ? undefined : potBalance(document, source.potId, today).balancePence
     : sameDestination(buffer?.destination, source) ? buffer!.balancePence : accountBalance(document, source.accountId)
   // An account with a main pot is that pot: one source, not two.
+  const isGone = (potId: string | undefined) => !!potId && isClosed(document, potId)
   const all = document.budget.accounts.flatMap((account): BudgetDestination[] => [...mainPotOf(document.budget, account.id) ? [] : [{ kind: 'account' as const, accountId: account.id }],
-    ...document.budget.pots.filter(pot => pot.accountId === account.id && !hidden.has(pot.id)).map(pot => ({ kind: 'pot' as const, potId: pot.id }))])
-  const ordered = first ? [first, ...all.filter(source => !sameDestination(source, first))] : all
+    ...document.budget.pots.filter(pot => pot.accountId === account.id && !hidden.has(pot.id) && !isGone(pot.id)).map(pot => ({ kind: 'pot' as const, potId: pot.id }))])
+  const ordered = first && !(first.kind === 'pot' && isGone(first.potId)) ? [first, ...all.filter(source => !sameDestination(source, first))] : all
   const own = destinationSide(document, target)
   const rows = ordered.filter(source => !sameDestination(source, potFirst(document.budget, target))).map((source): TopUpSource => {
     const pence = northHas(source)

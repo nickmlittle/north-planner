@@ -8,6 +8,7 @@ import { planHeading, preloadScreens, savedTransferDocument } from './App.testki
 import { openAdd } from './pages/PlanScreen.testkit'
 import { readFileSync } from 'node:fs'
 import { decodeBudgetDocument, type BudgetDocument } from './domain/budgetDocument'
+import { accountRows, at as onTheDay, household } from './test/oneUpdate'
 import { scopedHistory, historyScope, clearSignedInNavigation } from './state/signedInNavigation'
 
 type Session = { user: { id: string; email: string } } | null
@@ -402,6 +403,89 @@ it('shows no budget while the bank’s rows have never been read here, and opens
   accounts.readAccountRows.mockResolvedValue(noBank)
   fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
   expect(await householdName()).toHaveValue('Shared home')
+})
+
+/** The drawings' household on 17 December, with Ada's bank connected, signed in as Ada. */
+async function openLinked(address: string) {
+  // A computer: without this jsdom is a phone, which never offers the upload.
+  vi.stubGlobal('matchMedia', (media: string) => ({ media, matches: false, addEventListener() {}, removeEventListener() {} }))
+  vi.useFakeTimers({ toFake: ['Date'], now: onTheDay('09:14') })
+  vi.stubEnv('VITE_ACCOUNT_PROVIDERS', 'made-up')
+  api.getHouseholdBudgetRoute.mockImplementation(async (userId: string) => ({ ...sharedRoute(userId), scope: { ...sharedRoute(userId).scope, adultId: 'ada' }, activeAdultIds: ['ada'], protectedAdultIds: ['ada'] }))
+  api.readHouseholdBudget.mockResolvedValue({ kind: 'loaded', current: { revision: 1, document: household() }, previous: null })
+  api.submitHouseholdBudget.mockResolvedValue({ kind: 'transport-error' })
+  accounts.readAccountRows.mockResolvedValue({ kind: 'loaded', ...accountRows() })
+  window.history.replaceState(null, '', address)
+  await open()
+}
+
+it('opens Update over the whole page from Home, and goes back there with what was done', async () => {
+  try {
+    await openLinked('/?view=home')
+    fireEvent.click(await screen.findByRole('button', { name: /^Update 2 accounts/ }))
+    expect(await screen.findByRole('heading', { level: 1, name: 'Amex' })).toHaveFocus()
+    expect(window.location.search).toBe('?view=flow&flow=update')
+    expect(screen.queryByRole('navigation')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }))
+    expect(await screen.findByRole('button', { name: /^Update 2 accounts/ })).toBeInTheDocument()
+    expect(window.location.search).toBe('?view=home')
+
+    // One account's own step, from the list.
+    fireEvent.click(document.querySelector('.page-basis-link')!)
+    fireEvent.click(within(await screen.findByRole('dialog', { name: 'Accounts' })).getByRole('button', { name: /^Amex/ }))
+    const nothingNew = await screen.findByRole('button', { name: /nothing new/ })
+    // A press this soon after the page changed could be the tail of a double tap.
+    await waitFor(() => { fireEvent.click(nothingNew); expect(nothingNew).not.toBeInTheDocument() })
+    expect(await screen.findByText('Nothing new. Amex is up to date.')).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: /^Update Chase Ada/ })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
+    expect(await screen.findByRole('button', { name: /^Update 2 accounts/ })).toBeInTheDocument()
+  } finally { vi.useRealTimers(); vi.unstubAllGlobals() }
+})
+
+it('opens Update from its address, and Home when there’s nothing connected to update', async () => {
+  try {
+    await openLinked('/?view=flow&flow=update')
+    expect(await screen.findByRole('heading', { level: 1, name: 'Amex' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }))
+    await waitFor(() => expect(window.location.search).toBe('?view=home'))
+    cleanup()
+    accounts.readAccountRows.mockResolvedValue(noBank)
+    window.history.replaceState(null, '', '/?view=flow&flow=update')
+    await open()
+    await waitFor(() => expect(window.location.search).toBe('?view=home'))
+  } finally { vi.useRealTimers(); vi.unstubAllGlobals() }
+})
+
+it('opens setting up a bank over the whole page from Home, and goes back there', async () => {
+  try {
+    await openLinked('/?view=home')
+    accounts.readAccountRows.mockResolvedValue({ kind: 'loaded', ...accountRows({ state: 'needs-approval' }) })
+    cleanup()
+    window.history.replaceState(null, '', '/?view=home')
+    await open()
+    fireEvent.click(await screen.findByRole('button', { name: /^Approve Made-up bank again.*until you do/ }))
+    expect(await screen.findByRole('heading', { level: 1, name: 'Approve Made-up bank again' })).toHaveFocus()
+    expect(window.location.search).toBe('?view=flow&flow=setup')
+    expect(document.title).toBe('Connect a bank · North')
+    expect(screen.queryByRole('navigation')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }))
+    await waitFor(() => expect(window.location.search).toBe('?view=home'))
+  } finally { vi.useRealTimers(); vi.unstubAllGlobals() }
+})
+
+it('has nothing at setup’s address, on Home or in Settings in a build that offers no bank', async () => {
+  window.history.replaceState(null, '', '/?view=flow&flow=setup')
+  await open()
+  await waitFor(() => expect(window.location.search).toBe('?view=settings&section=accounts'))
+  expect(await screen.findByRole('list', { name: 'Accounts and pots' })).toBeInTheDocument()
+  expect(screen.queryByRole('heading', { name: 'Connections' })).toBeNull()
+  cleanup()
+  window.history.replaceState(null, '', '/?view=home')
+  await open()
+  expect(await screen.findByRole('heading', { level: 1, name: /^Home/ })).toBeInTheDocument()
+  expect(screen.queryByText(/setting up|Approve .* again/)).toBeNull()
+  expect(accounts.readAccountRows).not.toHaveBeenCalled()
 })
 
 it('clears the bank’s rows from the device at sign-out, and when the household is no longer theirs', async () => {

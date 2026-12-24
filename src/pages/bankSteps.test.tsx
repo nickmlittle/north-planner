@@ -129,6 +129,12 @@ describe('Payday', () => {
     expect(navigator.clipboard.writeText).toHaveBeenCalledExactlyOnceWith('1489.23')
   })
 
+  it('gives the plan’s amount, not what was left to move, while the bank can’t be reached', () => {
+    open(saidFor(GROCERIES, ['groceries'], sentAllBut(JOINT_OPEN)), read([move('groceries', 31547)]), { refresh: 'failed', lastGoodAt: () => at(8, 12) })
+    expect(row('£325.47 to Groceries')).toHaveTextContent('£315.47 moved, £10.00 less than planned')
+    expect(screen.queryByText('£10.00 to Groceries')).not.toBeInTheDocument()
+  })
+
   it('asks the bank as it opens', () => {
     const update = vi.fn(async () => 'good' as const)
     open(sentAllBut(JOINT_OPEN), read(), { update })
@@ -169,6 +175,15 @@ describe('Do my transfers', () => {
     open(mine(), linkedOwn(), { bank: { refresh: 'failed', lastGoodAt: () => at(8, 12) } })
     expect(screen.getByText('Can’t reach Made-up bank, last checked 08:12. This is the plan’s amount.')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /^Copy/ })).not.toBeInTheDocument()
+  })
+
+  it('gives the plan’s amount, not what was left to move, while the bank can’t be reached', () => {
+    const lost = { refresh: 'failed' as const, lastGoodAt: () => at(8, 12) }
+    open(saidFor(OWN, ['own'], mine()), linkedOwn([bankMove('own', 'ada-spend', 112542, at(9, 38))]), { bank: lost })
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Planned £1,135.42 to your Spending')
+    cleanup()
+    open(saidFor(GROCERIES, ['groceries'], sentAllBut(JOINT_OPEN)), read([move('groceries', 31547)]), { joint: true, bank: lost })
+    expect(row('£325.47 to Groceries')).toBeInTheDocument()
   })
 
   it('lists the joint moves with nothing to tick but the unlinked one', () => {

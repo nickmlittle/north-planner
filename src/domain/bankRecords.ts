@@ -1,4 +1,4 @@
-import { linkOf, readingOf, type AccountData, type BankMove } from './accountData'
+import { linkOf, readingOf, withoutUncounted, type AccountData, type BankMove } from './accountData'
 import { allocateSetAside } from './bankAllocation'
 import { settleBills } from './bankBills'
 import { goneBefore, towardsExtra } from './bankExtra'
@@ -30,6 +30,9 @@ export const isFromBank = (record: { id?: string; by?: string }): boolean => !!r
 
 /** The `id` a record has once it's a person's own (`keepBankRecords`), so the same move doesn't make it again. */
 const KEPT = 'kept:'
+/** What had already reached the card's pot when it was linked. It's dated from then, because when it moved isn't kept. */
+export const BEFORE_LINK = 'before:', HELD_AT_LINK = 'held:'
+export const isFromBeforeLink = ({ id }: { id: string }): boolean => id.startsWith(BANK_MARK) && [BEFORE_LINK, HELD_AT_LINK].some(key => id.slice(id.indexOf(':', BANK_MARK.length) + 1).startsWith(key))
 const recordId = (provider: string, key: string) => `${BANK_MARK}${provider}:${key}`
 const keptId = (id: string) => `${KEPT}${id.slice(BANK_MARK.length)}`
 /** The `id` a kept record had, and has again while the bank still shows its move. Nothing for any other. */
@@ -169,12 +172,13 @@ function explained(document: BudgetDocument, potId: string, named: readonly Name
  * pots, one of them no longer linked, makes nothing: it was kept when that link ended. One with the Amex pot goes on
  * counting, since that pot still shows all of it.
  */
-export function applyBank(document: BudgetDocument, data: AccountData, today: string, named: readonly NamedMove[] = nameMoves(document, data)): BudgetDocument {
-  const usable = new Set(document.budget.pots.map(pot => pot.id).filter(potId => {
+export function applyBank(saved: BudgetDocument, data: AccountData, today: string, named: readonly NamedMove[] = nameMoves(saved, data)): BudgetDocument {
+  const usable = new Set(saved.budget.pots.map(pot => pot.id).filter(potId => {
     const reading = readingOf(data, potId)
     return !!reading && today >= localDate(new Date(reading.confirmedAt))
   }))
-  if (!usable.size) return document
+  if (!usable.size) return saved
+  const document = withoutUncounted(saved, data, usable)
   const hub = cardTracker(document).cards.find(card => card.setAside)?.setAside?.potId
   const moves = named.filter(({ potId, otherPotId, answer, at }) => {
     if (![potId, otherPotId].every(id => id === undefined || usable.has(id))) return false
@@ -187,8 +191,10 @@ export function applyBank(document: BudgetDocument, data: AccountData, today: st
   // From the saved moves alone, so what this makes never feeds itself.
   const setAside = allocateSetAside(ticked, data, moves, today, usable, recordId)
   let next = withPotMoves(ticked, data, moves)
-  const isUnexplained = !!hub && named.some(move => move.potId === hub && move.pence < 0 && !move.name && (move.answer || !move.moves.some(row => row.accepted)))
-  const hasQuestions = named.some(move => isPotUnexplained(move, hub))
+  // Nothing is asked of a pot closed at the bank.
+  const asksOfHub = !!hub && !linkOf(data, hub)?.closedAt
+  const isUnexplained = asksOfHub && named.some(move => move.potId === hub && move.pence < 0 && !move.name && (move.answer || !move.moves.some(row => row.accepted)))
+  const hasQuestions = asksOfHub && named.some(move => isPotUnexplained(move, hub))
   if (isUnexplained || hasQuestions) setAside.movedAhead = { cardId: cardTracker(document).cards.find(card => card.setAside)!.id, from: [], people: [], ...setAside.movedAhead, ...isUnexplained ? { isUnexplained } : {}, ...hasQuestions ? { hasQuestions } : {} }
   if (setAside.moves.length || setAside.movedAhead) {
     const tracker = cardTracker(next)
@@ -209,7 +215,7 @@ export function applyBank(document: BudgetDocument, data: AccountData, today: st
     const own = card.pots[pot.id]?.checkedBalance
     if (pot.main && own) recorded.push(own.at)
     const at = recorded.reduce((latest, time) => time > latest ? time : latest, confirmedAt)
-    card = withCheck(card, pot, { pence: reading.pence, at, by: `${BANK_MARK}${linkOf(data, pot.id)!.provider}`, confirmedAt, ...explained(next, pot.id, moves, payday, today) })
+    card = withCheck(card, pot, { pence: reading.pence, at, by: `${BANK_MARK}${linkOf(data, pot.id)!.provider}`, confirmedAt, ...linkOf(data, pot.id)!.closedAt ? { closed: true } : {}, ...explained(next, pot.id, moves, payday, today) })
   }
   return { ...next, card }
 }
@@ -219,6 +225,18 @@ type Ticks = Record<string, StepTick>
 const ownTicks = (ticks: Ticks, saved: Ticks | undefined): Ticks => Object.values(ticks).some(isFromBank)
   ? Object.fromEntries(Object.entries(ticks).flatMap(([key, tick]) => isFromBank(tick) ? saved?.[key] ? [[key, saved[key]]] : [] : [[key, tick]])) : ticks
 const isEmpty = (value: object | undefined) => !!value && !Object.keys(value).length
+
+/** An edited budget with the saved ticks setup was told not to go by back where they were, unless there's one in their place. */
+function withUncounted(saved: BudgetDocument, edited: BudgetDocument): BudgetDocument {
+  if (!edited.uncountedTicks) return edited
+  const { uncountedTicks, ...next } = edited, ticks = { ...next.ticks }
+  for (const month of new Set(uncountedTicks.map(row => row.month))) {
+    const own = ticks[month] ?? {}, before = saved.ticks?.[month] ?? {}, isOff = (key: string) => uncountedTicks.some(row => row.month === month && row.stepKey === key)
+    // In the order they were saved.
+    ticks[month] = { ...Object.fromEntries(Object.keys(before).flatMap(key => own[key] ? [[key, own[key]]] : isOff(key) ? [[key, before[key]!]] : [])), ...own }
+  }
+  return { ...next, ticks }
+}
 
 /** An edited budget's payday ticks without the bank's. What that empties goes, unless it was saved empty. */
 function savedTicks(saved: BudgetDocument, edited: BudgetDocument): BudgetDocument {
@@ -283,7 +301,7 @@ function savedEntries<T extends Entries>(edited: T, saved: Entries | undefined):
  * the checks they stood in for. The same object comes back when nothing is marked.
  */
 export function withoutBank(saved: BudgetDocument, edited: BudgetDocument): BudgetDocument {
-  const ticked = savedTicks(saved, edited), { card } = ticked
+  const ticked = savedTicks(saved, withUncounted(saved, edited)), { card } = ticked
   if (!card) return ticked
   let next = savedStatements(ownRows(ownRows(ownRows(ownRows(card, 'moves', saved.card), 'potMoves', saved.card), 'gapMoves', saved.card), 'billPayments', saved.card), saved.card)
   if ('movedAhead' in next) { next = { ...next }; delete next.movedAhead }
@@ -360,15 +378,18 @@ export function keepBankRecords(document: BudgetDocument, data: AccountData, lef
     const next = { ...entry }, { movedOut, checkedBalance } = still?.[id] ?? {}
     if (entry.movedOut) next.movedOut = entry.movedOut.map(moved => { const own = { ...moved }; if (goes(moved, movedOut?.find(other => other.id === moved.id))) delete own.id; return own })
     // A pot that stays linked goes on being checked by the bank, whatever else has changed.
-    if (entry.checkedBalance && isFromBank(entry.checkedBalance) && !(checkedBalance && isFromBank(checkedBalance))) { next.checkedBalance = { ...entry.checkedBalance, by }; delete next.checkedBalance.confirmedAt }
+    if (entry.checkedBalance && isFromBank(entry.checkedBalance) && !(checkedBalance && isFromBank(checkedBalance))) { next.checkedBalance = { ...entry.checkedBalance, by }; delete next.checkedBalance.confirmedAt; delete next.checkedBalance.closed }
     return [id, next]
   })) as T
   const moves = byId(later.moves), potMoves = byId(later.potMoves), added = new Map<string, SetAsideMove>()
   const own = (card.moves ?? []).map(move => goes(move, moves.get(move.id)) ? { ...row(move, moves), by } : move)
   for (const move of own) if (bankIdOf(move) && !card.moves!.includes(move)) added.set(move.id, move)
   const saved = byId(document.card?.moves)
+  // A tick setup was told not to go by is gone for good once its pot's link has ended.
+  const uncountedTicks = applied.uncountedTicks?.filter(row => after.uncountedTicks?.some(other => other.month === row.month && other.stepKey === row.stepKey))
   const kept: BudgetDocument = withoutBank(document, {
     ...applied,
+    ...uncountedTicks ? { uncountedTicks } : {},
     ...applied.ticks ? { ticks: Object.fromEntries(Object.entries(applied.ticks).map(([month, steps]) => [month, ticks(steps, after.ticks?.[month])])) } : {},
     card: {
       ...card,

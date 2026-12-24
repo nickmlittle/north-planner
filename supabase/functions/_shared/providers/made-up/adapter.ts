@@ -86,9 +86,26 @@ export function madeUpBank(now: Date): MadeUpBank {
 const listOf = (potId: string) => `${potId}-list`
 const sum = (rows: MadeUpRow[], of: (row: MadeUpRow) => number) => rows.reduce((total, row) => total + (row.declined ? 0 : of(row)), 0)
 
-export function madeUpAdapter(bank: () => MadeUpBank, now: () => Date, approvedAt: () => string | undefined): ProviderAdapter {
-  const ask = (what: Question): Refusal | undefined => {
-    const held = bank()
+/** The bank as it is now, or on its way from where it's kept. */
+type Look = () => MadeUpBank | Promise<MadeUpBank>
+
+/**
+ * A bank kept at an address as JSON, so a rehearsal can change what it holds while the app is open. It is read again for
+ * every question, and what it says to `refuse` it goes on refusing. With no answer there, the bank can't be reached.
+ */
+export function keptBank(ask: (address: string) => Promise<Response>, address: string): () => Promise<MadeUpBank> {
+  return async () => {
+    try {
+      const response = await ask(address)
+      if (!response.ok) throw new Error('No bank there')
+      const kept = await response.json() as Pick<MadeUpBank, 'accounts' | 'pots' | 'rows'> & Partial<Pick<MadeUpBank, 'unlisted' | 'refuse'>>
+      return { unlisted: {}, refuse: [], ...kept, hidden: new Map(), asked: [], since: [], issued: 0 }
+    } catch { throw new ProviderRefused('failed') }
+  }
+}
+
+export function madeUpAdapter(bank: Look, now: () => Date, approvedAt: () => string | undefined): ProviderAdapter {
+  const ask = (held: MadeUpBank, what: Question): Refusal | undefined => {
     held.asked.push(what)
     const index = held.refuse.findIndex(row => row.what === what)
     if (index >= 0) return held.refuse.splice(index, 1)[0]!.reason
@@ -96,43 +113,44 @@ export function madeUpAdapter(bank: () => MadeUpBank, now: () => Date, approvedA
     const approved = approvedAt()
     return approved && Date.parse(approved) <= now().getTime() ? undefined : 'not-approved'
   }
-  const must = (what: Question) => { const reason = ask(what); if (reason) throw new ProviderRefused(reason) }
-  const past = () => bank().rows.filter(row => Date.parse(row.at) <= now().getTime())
+  const must = async (what: Question) => { const held = await bank(), reason = ask(held, what); if (reason) throw new ProviderRefused(reason); return held }
+  const past = (held: MadeUpBank) => held.rows.filter(row => Date.parse(row.at) <= now().getTime())
 
   return {
     async accounts() {
-      must('accounts')
-      return bank().accounts.map(row => ({ providerId: row.id, kind: row.kind, currency: 'GBP', joint: row.joint, closed: row.closed, ownerProviderIds: row.owners }))
+      return (await must('accounts')).accounts.map(row => ({ providerId: row.id, kind: row.kind, currency: 'GBP', joint: row.joint, closed: row.closed, ownerProviderIds: row.owners }))
     },
     async pots(account) {
-      return bank().pots.filter(row => row.accountId === account.providerId).map(row => ({ providerId: row.id, accountProviderId: row.accountId, name: row.name, closed: row.closed, spentFromDirectly: row.card }))
+      return (await bank()).pots.filter(row => row.accountId === account.providerId).map(row => ({ providerId: row.id, accountProviderId: row.accountId, name: row.name, closed: row.closed, spentFromDirectly: row.card }))
     },
     async balances(account, pots) {
-      must('balances')
+      const held = await must('balances')
       const trueAt = now().toISOString()
       const reading = (kind: 'account' | 'pot', providerId: string, pence: number): Reading => ({ of: { kind, providerId }, pence, currency: 'GBP', trueAt })
       // A valuation: what the account is worth, which changes each month and has no transactions behind it.
       if (account.kind === 'investment') return [reading('account', account.providerId, 1_204_000 + 3_100 * (now().getUTCFullYear() * 12 + now().getUTCMonth() - 24_300))]
-      const rows = past().filter(row => row.accountId === account.providerId)
+      const rows = past(held).filter(row => row.accountId === account.providerId)
       return [
         reading('account', account.providerId, sum(rows, row => row.spentFrom ? 0 : row.move ? -row.pence : row.pence)),
-        ...pots.filter(pot => !pot.closed).map(pot => reading('pot', pot.providerId, (bank().unlisted[pot.providerId] ?? 0)
+        ...pots.filter(pot => !pot.closed).map(pot => reading('pot', pot.providerId, (held.unlisted[pot.providerId] ?? 0)
           + sum(rows, row => row.move?.potId === pot.providerId || row.spentFrom === pot.providerId ? row.pence : 0))),
       ]
     },
     async transactions(listId, since, before) {
-      const refused = ask('transactions')
-      bank().since.push(since)
+      let held: MadeUpBank
+      try { held = await bank() } catch { return { refused: 'failed' } }
+      const refused = ask(held, 'transactions')
+      held.since.push(since)
       if (refused) return { refused }
-      const own = bank().pots.find(pot => listOf(pot.id) === listId)
+      const own = held.pots.find(pot => listOf(pot.id) === listId)
       const fresh = now().getTime() - Date.parse(approvedAt()!) < 5 * 60_000
       if (Date.parse(since) < Date.parse(addDaysTo(now().toISOString(), -RECENT_DAYS - 1)) && (!fresh || own)) return { refused: 'approve-again' }
-      const listed = past().filter(row => own ? row.move?.potId === own.id || row.spentFrom === own.id : row.accountId === listId && !row.spentFrom)
+      const listed = past(held).filter(row => own ? row.move?.potId === own.id || row.spentFrom === own.id : row.accountId === listId && !row.spentFrom)
         .filter(row => Date.parse(row.at) >= Date.parse(since) && Date.parse(row.at) < Date.parse(before))
         .sort((a, b) => Date.parse(a.at) - Date.parse(b.at))
       const given = listed.slice(0, MOST_ROWS).filter(row => {
-        const times = bank().hidden.get(row.id) ?? 0
-        if (times) bank().hidden.set(row.id, times - 1)
+        const times = held.hidden.get(row.id) ?? 0
+        if (times) held.hidden.set(row.id, times - 1)
         return !times
       })
       const transaction = (row: MadeUpRow): BankTransaction => ({
@@ -151,7 +169,8 @@ export function madeUpAdapter(bank: () => MadeUpBank, now: () => Date, approvedA
       }
     },
     async renew(tokens) {
-      const held = bank()
+      let held: MadeUpBank
+      try { held = await bank() } catch { return { refused: 'failed' } }
       held.asked.push('renew')
       const index = held.refuse.findIndex(row => row.what === 'renew')
       if (index >= 0) return { refused: held.refuse.splice(index, 1)[0]!.reason === 'approve-again' ? 'approve-again' : 'failed' }
@@ -173,15 +192,18 @@ function issue(bank: MadeUpBank, at: Date) {
 /** Approval in the app takes the person a few seconds. */
 const APPROVE_AFTER_MS = 5_000
 
+/** Who signs in, by the code in the address. Change it to `made-up-ben` to come back as someone else. */
+const PEOPLE: Record<string, string> = { 'made-up': MADE_UP_ADA, [MADE_UP_BEN]: MADE_UP_BEN }
+
 /** What the functions use: sign-in comes straight back, and the access says when that was. */
-export function madeUpProvider({ returnAddress, now, bank = () => madeUpBank(now()) }: { returnAddress: string; now: () => Date; bank?: () => MadeUpBank }): Provider {
+export function madeUpProvider({ returnAddress, now, bank = () => madeUpBank(now()) }: { returnAddress: string; now: () => Date; bank?: Look }): Provider {
   const approvedAt = (access: string) => new Date(Date.parse(access.slice('made-up '.length)) + APPROVE_AFTER_MS).toISOString()
   return {
     approvalLastsDays: 90,
     approvalAddress: state => `${returnAddress}?${new URLSearchParams({ code: 'made-up', state }).toString()}`,
-    exchange: async code => code === 'made-up'
-      ? { tokens: { access: `made-up ${now().toISOString()}`, ...issue(bank(), now()) }, providerUserId: MADE_UP_ADA } : { refused: 'failed' },
+    exchange: async code => Object.hasOwn(PEOPLE, code)
+      ? { tokens: { access: `made-up ${now().toISOString()}`, ...issue(await bank(), now()) }, providerUserId: PEOPLE[code]! } : { refused: 'failed' },
     adapter: access => madeUpAdapter(bank, now, () => approvedAt(access)),
-    endAccess: async () => { bank().asked.push('end'); return true },
+    endAccess: async () => { try { (await bank()).asked.push('end'); return true } catch { return false } },
   }
 }

@@ -10,6 +10,7 @@ import { HouseholdFields } from './HouseholdSetup'
 import { RulesPanel } from './RulesPanel'
 import { plural } from './spendingFormat'
 import { AccountsAndPots } from './settings/AccountsAndPots'
+import type { OpenSetup } from './settings/Connections'
 import { SignInAndDevice } from './settings/SignInAndDevice'
 import { savedWords, signedInLine, whoIsHere } from './settings/signedIn'
 import { cardholderLabels, ordinal } from './cardLabels'
@@ -24,6 +25,8 @@ type Props = {
   section?: SettingsSection | null
   /** Pushes `section` (null: back to the list on phones). */
   onSelectSection?: (section: SettingsSection | null) => void
+  /** Opens setting up a bank: this provider, or this connection to approve again. */
+  onSetup?: OpenSetup
   /** Until the household is set up, Settings shows only Household. */
   setupComplete: boolean
   today?: string
@@ -53,7 +56,7 @@ function sectionHref(section: SettingsSection) {
  * Settings: everything that sets the budget up, in one place. Desktop: a section nav on the left and one section
  * on the right. Phones: a list of sections, each its own page with a breadcrumb back. Editors open in a Sheet.
  */
-export function SettingsPage({ document, setDocument, section = null, onSelectSection = () => {}, setupComplete, today = localDate(), status, warning, email, onSignOut }: Props) {
+export function SettingsPage({ document, setDocument, section = null, onSelectSection = () => {}, onSetup, setupComplete, today = localDate(), status, warning, email, onSignOut }: Props) {
   const mobile = useMobilePresentation()
   const { show, toast } = useToast()
   const tracker = cardTracker(document)
@@ -93,7 +96,7 @@ export function SettingsPage({ document, setDocument, section = null, onSelectSe
 
   const body = (key: SettingsSection): ReactNode => {
     if (key === 'household') return <HouseholdFields document={document} setDocument={setDocument} notify={show}/>
-    if (key === 'accounts') return <AccountsAndPots document={document} setDocument={setDocument} notify={show}/>
+    if (key === 'accounts') return <AccountsAndPots document={document} setDocument={setDocument} notify={show} onSetup={onSetup}/>
     if (key === 'cards') return <CardSettings document={document} setDocument={setDocument} notify={show}/>
     if (key === 'rules') return <RulesPanel document={document} setDocument={setDocument} notify={show}/>
     return <SignInAndDevice document={document} status={status} warning={warning} email={email} onSignOut={onSignOut}/>

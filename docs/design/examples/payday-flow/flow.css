@@ -75,6 +75,11 @@ a.owes:hover .owes__text strong { text-decoration: underline; }
 .step--early.step--todo .step__marker { color: var(--control-border); }
 .step--early.step--todo .step__text { font-weight: 400; }
 .funnel-seal { width: 56px; height: 56px; fill: none; stroke: var(--fern); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+/* The seal sits beside the heading it goes with. */
+.funnel-done-head { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; column-gap: var(--space-3); }
+.funnel-done-head > * { grid-column: 1 / -1; }
+.funnel-done-head .funnel-seal { grid-column: 1; width: var(--target); height: var(--target); }
+.funnel-done-head .funnel-seal + h1 { grid-column: 2; }
 @media (min-width: 768px) {
   .funnel-body { padding-block: var(--space-7); }
   .funnel-actions { flex-direction: row-reverse; }

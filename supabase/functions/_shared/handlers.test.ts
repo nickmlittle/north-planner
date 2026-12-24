@@ -64,45 +64,80 @@ it('logs only a fault’s code, never its words', async () => {
 })
 
 describe('coming back', () => {
-  it('goes to North’s Connections screen whatever happened, saying nothing of what Monzo said', async () => {
-    const { open, post, mine, settle, store } = setup()
-    const { address } = await (await post({ action: 'connect', provider: 'monzo', ...mine })).json() as { address: string }
-    const good = await open(`/return?state=${new URL(address).searchParams.get('state')}&code=code-ada`)
-    const bad = await open('/return?state=nope&code=code-ada&error=access_denied&error_description=Words')
-    for (const response of [good, bad]) {
-      expect(response.status).toBe(303)
-      expect(response.headers.get('location')).toBe(`${ORIGIN}/?view=settings&section=connections`)
-      expect(response.headers.get('referrer-policy')).toBe('no-referrer')
-      expect(await response.text()).toBe('')
-    }
-    await settle()
-    expect([...store.connections.values()][0]!.state).toBe('catching-up')
+  const HOME = `${ORIGIN}/?view=settings&section=connections`
+  /** Starts, and comes back from Monzo. `ticket` is what North's page is given. */
+  const back = async (made: ReturnType<typeof setup>, body: Record<string, unknown> = { action: 'connect', provider: 'monzo' }, code = 'code-ada') => {
+    const { address } = await (await made.post({ ...body, ...made.mine })).json() as { address: string }
+    const response = await made.open(`/return?state=${new URL(address).searchParams.get('state')}&code=${code}`)
+    return { response, ticket: new URLSearchParams(new URL(response.headers.get('location')!).hash.slice(1)).get('bank-return') }
+  }
+
+  it('goes back to North’s Connections screen, with a ticket no server is sent, and nothing connected yet', async () => {
+    const made = setup()
+    const { response, ticket } = await back(made)
+    expect(ticket).toBeTruthy()
+    expect(response.status).toBe(303)
+    expect(response.headers.get('location')).toBe(`${HOME}#bank-return=${ticket}`)
+    expect(response.headers.get('referrer-policy')).toBe('no-referrer')
+    expect(response.headers.get('cache-control')).toBe('no-store')
+    expect(await response.text()).toBe('')
+    await made.settle()
+    expect([made.bank.tokensIssued, [...made.store.connections.values()][0]!.tokens]).toEqual([0, undefined])
   })
 
-  it('says when it was someone else’s sign-in, and nothing more', async () => {
-    const { open, post, mine, settle, store } = setup()
-    const go = async (body: Record<string, unknown>, code: string) => {
-      const { address } = await (await post({ ...body, ...mine })).json() as { address: string }
-      const response = await open(`/return?state=${new URL(address).searchParams.get('state')}&code=${code}`)
-      await settle()
-      return response.headers.get('location')
+  it('goes to the same screen with nothing when it was refused, unknown or used', async () => {
+    const made = setup()
+    const { address } = await (await made.post({ action: 'connect', provider: 'monzo', ...made.mine })).json() as { address: string }
+    const state = new URL(address).searchParams.get('state')
+    for (const path of ['/return?state=nope&code=code-ada', `/return?state=${state}&error=access_denied&error_description=Words`, `/return?state=${state}&code=code-ada`, '/return']) {
+      expect((await made.open(path)).headers.get('location')).toBe(HOME)
     }
-    await go({ action: 'connect', provider: 'monzo' }, 'code-ada')
-    const [connection] = [...store.connections.values()]
-    expect(await go({ action: 'approve-again', connection_id: connection!.id }, 'code-ben')).toBe(`${ORIGIN}/?view=settings&section=connections&bank=other-sign-in`)
   })
 
-  it('never shows a token or the client secret in an answer, a redirect or a log line', async () => {
-    const { open, post, mine, settle, logged } = setup()
+  it('finishes for the person who started it, and starts reading', async () => {
+    const made = setup()
+    const { ticket } = await back(made)
+    const response = await made.post({ action: 'finish-sign-in', ticket, ...made.mine })
+    expect([response.status, await response.json()]).toEqual([200, { signed_in: true }])
+    await made.settle()
+    expect([...made.store.connections.values()][0]!.state).toBe('catching-up')
+    expect((await made.post({ action: 'finish-sign-in', ticket, ...made.mine })).status).toBe(403)
+  })
+
+  it('refuses the other adult, someone signed out and a missing ticket', async () => {
+    const made = setup()
+    const { ticket } = await back(made)
+    const finish = { action: 'finish-sign-in', ticket, ...made.mine }
+    expect((await made.post(finish, { origin: ORIGIN })).status).toBe(401)
+    expect((await made.post({ ...finish, ticket: undefined })).status).toBe(403)
+    const asBen = await handleAccounts(new Request('https://functions.example/accounts', { method: 'POST', headers: { authorization: 'Bearer jwt-ben', origin: ORIGIN }, body: JSON.stringify({ ...finish, household_id: ben.householdId, membership_id: ben.membershipId }) }), { ...made.deps, user: async () => ben.userId })
+    expect([asBen.status, await asBen.json()]).toEqual([403, { refused: 'unavailable' }])
+    await made.settle()
+    expect((await made.post(finish)).status).toBe(403)
+    expect(made.bank.calls).toEqual([])
+  })
+
+  it('says when it was someone else’s sign-in at the bank, and nothing more', async () => {
+    const made = setup()
+    await made.post({ action: 'finish-sign-in', ticket: (await back(made)).ticket, ...made.mine })
+    await made.settle()
+    const [connection] = [...made.store.connections.values()]
+    const { ticket } = await back(made, { action: 'approve-again', connection_id: connection!.id }, 'code-ben')
+    const response = await made.post({ action: 'finish-sign-in', ticket, ...made.mine })
+    expect([response.status, await response.json()]).toEqual([200, { refused: 'other-sign-in' }])
+  })
+
+  it('never shows a token, a code or the client secret in an answer, a redirect or a log line', async () => {
+    const made = setup()
     const seen: string[] = []
     const note = async (response: Response) => { seen.push(JSON.stringify([...response.headers]), await response.text()) }
-    const connected = await post({ action: 'connect', provider: 'monzo', ...mine })
-    const { address } = await connected.clone().json() as { address: string }
-    await note(connected)
-    await note(await open(`/return?state=${new URL(address).searchParams.get('state')}&code=code-ada`))
-    await settle()
-    await note(await open('/nothing-here'))
-    expect([...seen, ...logged].join('\n')).not.toMatch(/access-\d|refresh-\d|client-secret|shared-secret|code-ada/)
+    const { response, ticket } = await back(made)
+    await note(response)
+    await note(await made.post({ action: 'finish-sign-in', ticket, ...made.mine }))
+    await made.settle()
+    await note(await made.open('/nothing-here'))
+    expect([...seen, ...made.logged].join('\n')).not.toMatch(/access-\d|refresh-\d|client-secret|shared-secret|code-ada/)
+    expect(made.logged.join('\n')).not.toContain(ticket)
   })
 })
 
@@ -110,7 +145,8 @@ describe('refreshing and leaving', () => {
   const connectedUp = async () => {
     const made = setup()
     const { address } = await (await made.post({ action: 'connect', provider: 'monzo', ...made.mine })).json() as { address: string }
-    await made.open(`/return?state=${new URL(address).searchParams.get('state')}&code=code-ada`)
+    const { location } = Object.fromEntries((await made.open(`/return?state=${new URL(address).searchParams.get('state')}&code=code-ada`)).headers)
+    await made.post({ action: 'finish-sign-in', ticket: new URLSearchParams(new URL(location!).hash.slice(1)).get('bank-return'), ...made.mine })
     await made.settle()
     const secret = { 'x-accounts-secret': 'shared-secret-value' }
     while (made.chained.length) {
@@ -174,8 +210,8 @@ describe('refreshing and leaving', () => {
     await settle()
     await post({ action: 'disconnect', connection_id: connection.id, ...mine })
     await settle()
-    // Disconnecting is the one thing still said while stopped: it ends the access, and reads nothing.
-    expect(bank.calls.map(call => call.path)).toEqual(who === 'a removed member' ? [] : ['/oauth2/logout'])
+    // Disconnecting is the one thing still said while stopped: it removes North's webhooks, ends the access, and reads no money.
+    expect([...new Set(bank.calls.map(call => call.path.replace(/webhook_.*/, 'one')))]).toEqual(who === 'a removed member' ? [] : ['/webhooks', '/webhooks/one', '/oauth2/logout'])
   })
 
   it('starts again when either adult resumes', async () => {

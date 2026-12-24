@@ -84,3 +84,18 @@
   .check-input, .check-row--bank .check-input { display: block; grid-row: auto; grid-column: auto; }
   .check-result { grid-column: 4; }
 }
+
+/* One account's balances on their own (AccountBalance): Update's step is a little narrower than the page's cards. */
+.sheet-body .check-account--alone { padding: 0; border: 0; }
+.check-account--alone .check-account-foot { column-gap: var(--space-5); }
+.check-account--alone .check-account-foot .button--quiet { margin-block: 0; }
+.check-account--alone .check-account-foot .supporting { flex-basis: 100%; }
+@container (min-width: 560px) {
+  .check-account--alone :is(.check-table-head, .check-row) { display: grid; grid-template-columns: minmax(0, 1fr) 104px 112px minmax(176px, 1.4fr); gap: var(--space-3); }
+  .check-account--alone .check-table-head { padding-block: var(--space-2); color: var(--moss); font: var(--type-small); font-weight: var(--weight-medium); }
+  .check-account--alone .check-table-head + .check-row { border-top: var(--hairline) solid var(--divider); }
+  .check-account--alone :is(.check-table-head > span:nth-child(2), .check-north) { text-align: end; }
+  .check-account--alone .check-north { grid-column: auto; color: var(--ink); font: var(--type-body); font-variant-numeric: tabular-nums; }
+  .check-account--alone .check-input { grid-row: auto; grid-column: auto; }
+  .check-account--alone .check-result { grid-column: 4; }
+}

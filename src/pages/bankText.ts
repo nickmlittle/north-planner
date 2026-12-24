@@ -1,4 +1,4 @@
-import { bankMakesStep, bankName, isLinked, isStaleExtra, isStaleStep, type MovedStep } from '../domain/bankMakes'
+import { bankMakesStep, bankName, closedText, isClosed, isLinked, isStaleExtra, isStaleStep, type MovedStep } from '../domain/bankMakes'
 import type { BudgetDocument } from '../domain/budgetDocument'
 import type { ExtraStep } from '../domain/liveOn'
 import { stepOpen } from '../domain/paydayFlow'
@@ -36,10 +36,13 @@ function whoTicks(document: BudgetDocument, byBank: readonly string[], byHand: r
 
 /** One line for a run of steps: who ticks them, which to tick by hand, or that the bank can't be asked. Nothing with none linked, or none open. */
 export function stepsLine(document: BudgetDocument, steps: readonly PaydayStepLine[], check: BankCheck): string | undefined {
-  const open = awaited(document, steps), stale = open.filter(step => isStaleStep(document, step, check.stale))
-  if (stale.length) return planOnlyText(check, stale.length)
+  const awaiting = awaited(document, steps), closed = [...new Set(awaiting.map(step => step.to).filter(potId => isClosed(document, potId)))]
+  // A closed pot's moves are never made, so the rest are said as they'd be without them.
+  const open = awaiting.filter(step => !closed.includes(step.to)), stale = open.filter(step => isStaleStep(document, step, check.stale)), gone = closed.length ? `${closedText(document, closed)}.` : ''
+  if (stale.length) return [planOnlyText(check, stale.length), gone].filter(Boolean).join(' ')
   if (!steps.some(step => bankMakesStep(document, step))) return undefined
-  return whoTicks(document, open.map(step => step.to), steps.filter(step => step.kind === 'move' && stepOpen(step) && !isLinked(document, step.to)).map(step => step.to))
+  const ticks = whoTicks(document, open.map(step => step.to), steps.filter(step => step.kind === 'move' && stepOpen(step) && !isLinked(document, step.to)).map(step => step.to))
+  return [gone, ticks].filter(Boolean).join(' ') || undefined
 }
 
 /** The same for pay above or below a set amount. While the bank can't be checked those moves have no amount, so only that is said. */

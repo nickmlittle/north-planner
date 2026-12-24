@@ -1,5 +1,5 @@
 import { watchForApproval } from './connect.ts'
-import { LOCK_SECONDS, faultCode, type Deps, type Step } from './deps.ts'
+import { LOCK_SECONDS, faultCode, type Deps, type SignInStep } from './deps.ts'
 import { ProviderRefused, RECENT_DAYS, addDaysTo, type Provider, type Refusal } from './providers/types.ts'
 import { backingOff, earlier, readFrom, refreshConnection, tomorrow, updateOnce, type RefreshResult } from './refresh.ts'
 import { isDue, renewAccess } from './renew.ts'
@@ -18,7 +18,7 @@ type Place = { startedAt: string; reaches: string; accounts: { sourceAccountId: 
  * One request's share of what follows a sign-in: waiting for approval, then one batch at a time of what was missed. A
  * worker may not live long, so each request does a little and starts the next, all under one lock.
  */
-export async function carryOn(deps: Deps, step: Step): Promise<'busy' | 'done'> {
+export async function carryOn(deps: Deps, step: SignInStep): Promise<'busy' | 'done'> {
   const held = { connectionId: step.connectionId, holder: step.holder ?? deps.random() }
   // A lock that lapsed between two requests is taken again, unless someone else has it by now.
   if (!(step.holder && await deps.store.renewLock(held, LOCK_SECONDS)) && !await deps.store.takeLock(held, LOCK_SECONDS)) return 'busy'

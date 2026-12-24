@@ -128,7 +128,7 @@
   .m-grid.has-section-tabs > .section-tabs { order: 2; margin-block-end: calc(var(--space-4) - var(--space-6)); }
   .has-section-tabs .m-head1 { display: none; }
   .m-page > .phone-date { margin-block-start: var(--space-2); }
-  .has-section-tabs :is(.m-todo-all, .m-events) { margin-block-start: calc(-1 * var(--space-2)); }
+  .has-section-tabs .m-events { margin-block-start: calc(-1 * var(--space-2)); }
   .sheet { border-radius: 12px 12px 0 0; }
   .sheet__handle { display: block; flex: none; width: 36px; height: 4px; margin: var(--space-2) auto 0; border-radius: 999px; background: var(--border); }
   .sheet__head { padding-block-start: var(--space-1); }

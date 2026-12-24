@@ -36,6 +36,8 @@ export type FakeMonzo = {
   /** When the access lapses. */
   accessEndsAt?: number
   tokensIssued: number
+  /** Every address the bank sends messages to, whoever registered it. */
+  webhooks: { id: string; account_id: string; url: string }[]
 }
 
 let serial = 0
@@ -51,7 +53,7 @@ export const pot = (id: string, accountId: string, name: string, more: Json = {}
 
 export function fakeMonzo(): FakeMonzo {
   return {
-    now: NOW, approvedAt: daysAgo(20), calls: [], interrupt: [], hidden: new Map(), refreshToken: 'refresh-0', accessToken: 'access-0', tokensIssued: 0,
+    now: NOW, approvedAt: daysAgo(20), calls: [], interrupt: [], hidden: new Map(), refreshToken: 'refresh-0', accessToken: 'access-0', tokensIssued: 0, webhooks: [],
     accounts: [account(PERSONAL, 'uk_retail', [ADA]), account(JOINT, 'uk_retail_joint', [ADA, BEN])],
     pots: [
       pot('pot_holiday', PERSONAL, 'Holiday'), pot('pot_lunch', PERSONAL, 'Lunches', { has_virtual_cards: true }),
@@ -161,6 +163,7 @@ export function answer(bank: FakeMonzo, token: () => string = () => bank.accessT
     if (path === '/pots') return { status: 200, body: { pots: bank.pots.filter(row => row.current_account_id === query.current_account_id) } }
     if (path === '/balance') return { status: 200, body: { balance: bank.balances[query.account_id!], total_balance: 987_654_321, currency: 'GBP', spend_today: 0 } }
     if (path === '/transactions') return transactions(bank, query)
+    if (path.startsWith('/webhooks')) return webhooks(bank, method, path, query, form)
     return error(404, 'not_found')
   }
 }
@@ -173,6 +176,19 @@ function issue(bank: FakeMonzo, form: Record<string, string>) {
   bank.refreshToken = `refresh-${bank.tokensIssued}`
   bank.accessEndsAt = Date.parse(bank.now) + 107_999_000
   return { status: 200, body: { access_token: bank.accessToken, refresh_token: bank.refreshToken, expires_in: 107_999, token_type: 'Bearer', user_id: form.code === 'code-ben' ? BEN : ADA } }
+}
+
+function webhooks(bank: FakeMonzo, method: string, path: string, query: Record<string, string>, form: Record<string, string>) {
+  if (method === 'GET') return { status: 200, body: { webhooks: bank.webhooks.filter(row => row.account_id === query.account_id) } }
+  if (method === 'DELETE') {
+    const id = path.slice('/webhooks/'.length)
+    if (!bank.webhooks.some(row => row.id === id)) return error(404, 'not_found')
+    bank.webhooks = bank.webhooks.filter(row => row.id !== id)
+    return { status: 200, body: {} }
+  }
+  const webhook = { id: `webhook_${nextId()}`, account_id: form.account_id!, url: form.url! }
+  bank.webhooks.push(webhook)
+  return { status: 200, body: { webhook } }
 }
 
 function transactions(bank: FakeMonzo, query: Record<string, string>) {

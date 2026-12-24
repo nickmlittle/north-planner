@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { BANKS, connected } from './commonBanks.ts'
 import { carryOn, prompt } from './catchUp.ts'
-import { approveAgain, completeReturn } from './connect.ts'
+import { approveAgain } from './connect.ts'
 import { refreshConnection } from './refresh.ts'
-import { ada, ben } from './testing.ts'
+import { ada, ben, comeBack } from './testing.ts'
 
 const HOUR = 3_600_000
 const DAY = 24 * HOUR
@@ -252,9 +252,9 @@ describe.each(BANKS)('refreshing a connection to %s', (_, bankFor) => {
       if (!signedIn) {
         signedIn = true
         made.bank.approveAt(new Date(made.clock.at + 30_000).toISOString())
-        const address = await approveAgain(made.deps, ada, made.id) as { address: string }
-        const { connectionId } = await completeReturn(made.deps, { state: new URL(address.address).searchParams.get('state')!, code: made.bank.potId.startsWith('made-up') ? 'made-up' : 'code-ada' })
-        expect(await carryOn(made.deps, { connectionId: connectionId! })).toBe('busy')
+        const back = await comeBack(made.deps, ada, await approveAgain(made.deps, ada, made.id), made.bank.potId.startsWith('made-up') ? 'made-up' : 'code-ada')
+        expect(back).toEqual({ connectionId: made.id })
+        expect(await carryOn(made.deps, { connectionId: made.id })).toBe('busy')
       }
       return answer
     } } }

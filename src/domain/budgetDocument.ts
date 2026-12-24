@@ -1,3 +1,4 @@
+import type { UncountedTick } from './accountData'
 import { foldMainBalance } from './mainBalance'
 import { validTransferTicks, type TransferTicks } from './transferTicks'
 import { validPayConfirmations, validPayDates, type PayConfirmations, type PayDates } from './payConfirmation'
@@ -60,6 +61,8 @@ export interface BudgetDocument {
   priceReminders?: PriceReminders
   /** What someone said a bank move was, when North couldn't tell. Optional like `card`: the move may no longer be read. */
   bankMoveAnswers?: BankMoveAnswers
+  /** In memory only: the saved ticks `applyBank` took off, for `withoutBank` to put back. */
+  uncountedTicks?: UncountedTick[]
 }
 
 interface V2Line { id: string; category?: string; categoryId?: string; ownerName?: string; name: string; entryAmountPence: number; frequency: 'monthly' | 'annually'; amountPence: number; potId: string; funding: 'proportional' | 'equal' | 'custom' | 'single'; singleFunderId?: string; customShares?: Record<string, number> }
@@ -86,6 +89,7 @@ export function newBudgetDocument(): BudgetDocument {
 export function decodeBudgetDocument(raw: unknown): BudgetDocument | null {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null
   const value = raw as Partial<BudgetDocument>
+  if (value.uncountedTicks !== undefined) return null
   const household = value.household
   const version = (raw as { version?: unknown }).version
   if (version !== 3 && version !== 4 || !value.workflow || typeof value.workflow.setupComplete !== 'boolean' || !household || typeof household.name !== 'string' || !Array.isArray(household.adults)) return null

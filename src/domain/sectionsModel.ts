@@ -1,7 +1,7 @@
 import type { BudgetDocument } from './budgetDocument'
 import { onlyExtraPots } from './liveOn'
 import { budgetTransfers } from './budgetTransfers'
-import { bankMakesPlanStep } from './bankMakes'
+import { bankMakesPlanStep, isClosed } from './bankMakes'
 import { laterBills } from './billPayments'
 import { billSum, potBills, potCard, type BillSum } from './billSum'
 import { monthSpending } from './cardSpending'
@@ -195,7 +195,8 @@ export function payCover(document: BudgetDocument, statementKey: string, today: 
   const holds = setAsideCheck(document, card.id, today)?.holdsPence ?? shouldHold(document, card.id)
   const cover = coverWith({ ...bill, billPence: billPence ?? bill.billPence, inPotPence }, holds - inPotPence)
   // Money that left the pot and is still to explain may have paid this very bill, so nothing is asked for yet.
-  return cover.shortPence && cardTracker(document).movedAhead?.isUnexplained ? { ...cover, shortPence: 0 } : cover
+  // One closed at the bank is unlinked, not topped up.
+  return cover.shortPence && (cardTracker(document).movedAhead?.isUnexplained || isClosed(document, card.setAside!.potId)) ? { ...cover, shortPence: 0 } : cover
 }
 
 /**
@@ -498,6 +499,10 @@ export type SectionTarget =
   | { flow: 'payday'; month: string; person?: string }
   /** Do my transfers; `joint` opens the joint pot moves, and `person` how much of their pay came in and where it goes. */
   | { flow: 'transfers'; month: string; joint?: true; person?: string }
+  /** Update: what's due, or only this account's (or card's) step. */
+  | { flow: 'update'; account?: string }
+  /** Setting up a bank, wherever it was left; `approve` is a connection to approve again. */
+  | { flow: 'setup'; approve?: string }
   /** `editItemId`, `reviewPersonId`, `income`: what Plan opens with. */
   | { view: 'plan'; month: string; editItemId?: string; reviewPersonId?: string; income?: boolean }
   | { view: 'settings'; section: string }
@@ -530,6 +535,7 @@ export function sectionTarget(task: Pick<HouseholdTask, 'kind' | 'key' | 'title'
     case 'check-pots': return { flow: 'check', ...task.owner.kind === 'person' ? { person: task.owner.personId } : {} }
     case 'renewal': return target.view === 'renewal' ? target : { view: 'plan', month }
     case 'price-rise': return target.view === 'price-rise' ? target : { view: 'plan', month }
+    case 'unlink-pots':
     case 'review-accounts': return { view: 'settings', section: 'accounts' }
     case 'explain': return { view: 'explain' }
   }

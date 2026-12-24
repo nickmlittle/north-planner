@@ -1,3 +1,4 @@
+import { list } from '../formatting/list'
 import { linkOf, type AccountData } from './accountData'
 import type { NamedMove } from './bankMoveNames'
 import { BANK_MARK, isFromBank, plannedTotals } from './bankRecords'
@@ -5,7 +6,7 @@ import type { BudgetDocument } from './budgetDocument'
 import { SETTLE_PAY_KEY } from './cardStatements'
 import { cardTracker } from './cardTracker'
 import type { ExtraStep } from './liveOn'
-import { mainPotOf, potFirst, type BudgetDestination } from './monthlyBudget'
+import { mainPotOf, potFirst, type BudgetDestination, type BudgetPot } from './monthlyBudget'
 import { destinationSide } from './ownership'
 import { checkedOf } from './potBalances'
 import { providerFor } from './providers'
@@ -24,6 +25,15 @@ type Doc = Pick<BudgetDocument, 'budget' | 'card'>
 export function isLinked(document: Doc, potId: string): boolean {
   const checked = checkedOf(document, potId)
   return !!checked && isFromBank(checked)
+}
+/** The linked pot was closed at the bank. It holds nothing, and nothing is asked of it until it's unlinked. */
+export const isClosed = (document: Doc, potId: string): boolean => isLinked(document, potId) && !!checkedOf(document, potId)!.closed
+/** Every one of them. */
+export const closedPots = (document: Doc): BudgetPot[] => document.budget.pots.filter(pot => isClosed(document, pot.id))
+/** "Bills is closed at Monzo, so unlink it in Settings". */
+export function closedText(document: Doc, potIds: readonly string[]): string {
+  const names = document.budget.pots.filter(pot => potIds.includes(pot.id)).map(pot => pot.name), isOne = names.length === 1
+  return `${list(names)} ${isOne ? 'is' : 'are'} closed at ${bankName(document, potIds[0]!)}, so unlink ${isOne ? 'it' : 'them'} in Settings`
 }
 const hubOf = (document: Doc) => cardTracker(document).cards.find(card => card.setAside)?.setAside?.potId
 /** The card is paid from a linked pot, so the bank shows its payments. */
@@ -84,7 +94,7 @@ export const FRESH_MS = 60 * 60_000
 
 /**
  * The linked pots North can't ask for money about at `now`: last read in full an hour ago or more, or with a balance their
- * moves don't add up to. Another adult's own pots are left out, because `viewer` can't refresh them. `unsure` are those that
+ * moves don't add up to, or closed at the bank. Another adult's own pots are left out, because `viewer` can't refresh them, but for a closed one. `unsure` are those that
  * don't add up. `until` is when the first of the others goes out of date.
  */
 export function stalePots(document: Pick<BudgetDocument, 'budget' | 'card' | 'household'>, data: AccountData, lastGoodAt: (potId: string) => string | undefined, viewer: string, now: number): { stale: Set<string>; unsure: Set<string>; until?: number } {
@@ -92,6 +102,7 @@ export function stalePots(document: Pick<BudgetDocument, 'budget' | 'card' | 'ho
   let until: number | undefined
   for (const { potId, unexplainedPence, hasGap } of data.links) {
     if (!isLinked(document, potId)) continue
+    if (isClosed(document, potId)) { stale.add(potId); continue }
     const side = destinationSide(document, { kind: 'pot', potId })
     if (side !== 'household' && side !== viewer) continue
     const last = lastGoodAt(potId), ends = last ? Date.parse(last) + FRESH_MS : 0
@@ -105,8 +116,8 @@ export function stalePots(document: Pick<BudgetDocument, 'budget' | 'card' | 'ho
 /** Nothing is out of date: what the rules use when they're given no bank. */
 export const NO_POTS: ReadonlySet<string> = new Set()
 
-/** The bank would make this step, and can't be asked for it now. */
-export const isStaleStep = (document: Doc, step: Pick<PaydayStepLine, 'kind' | 'to'>, stale: ReadonlySet<string> = NO_POTS): boolean => stale.has(step.to) && bankMakesStep(document, step)
+/** The bank would make this step and can't be asked for it now, or what it goes to is closed. */
+export const isStaleStep = (document: Doc, step: Pick<PaydayStepLine, 'kind' | 'to'>, stale: ReadonlySet<string> = NO_POTS): boolean => stale.has(step.to) && bankMakesStep(document, step) || isClosed(document, step.kind === 'send' ? mainPotOf(document.budget, step.to)?.id ?? '' : step.to)
 /**
  * The same for pay above or below a set amount. A send is ticked by hand, but money sent back goes by what a linked pot held,
  * and a send split between accounts by what a goal has had, so those wait with the pots' moves.
@@ -118,9 +129,11 @@ export function isStaleExtra(document: Doc, steps: readonly ExtraStep[], step: E
   const moves = steps.filter(row => row.kind === 'move')
   return (step.back || new Set(moves.map(row => row.accountId)).size > 1) && moves.some(row => row.amountPence > 0 && isStale(row))
 }
-/** The same for money moved for purchases: what's left to move rests on both ends. */
+/** The same for money moved for purchases: what's left to move rests on both ends, and can't go to or from a closed one. */
 export function isStaleCardMove(document: Doc, source: BudgetDestination, stale: ReadonlySet<string>): boolean {
-  if (!stale.size || !bankMakesCardMove(document, source)) return false
-  const from = potFirst(document.budget, source)
-  return stale.has(hubOf(document)!) || from.kind === 'pot' && stale.has(from.potId)
+  if (!stale.size) return false
+  const from = potFirst(document.budget, source), hub = hubOf(document)
+  if ([hub, from.kind === 'pot' ? from.potId : undefined].some(potId => potId && isClosed(document, potId))) return true
+  if (!bankMakesCardMove(document, source)) return false
+  return stale.has(hub!) || from.kind === 'pot' && stale.has(from.potId)
 }

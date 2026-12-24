@@ -1,4 +1,4 @@
-import { bankMakesPlanStep, bankName, bankPays, isStaleExtra, isStaleStep, NO_POTS } from './bankMakes'
+import { bankMakesPlanStep, bankName, bankPays, closedPots, isClosed, isStaleExtra, isStaleStep, NO_POTS } from './bankMakes'
 import type { BudgetDocument } from './budgetDocument'
 import { billSum, homeBill, type BillSum } from './billSum'
 import { cardLoop, lentToPaidBills, type CardLoop, type LentBill } from './cardLoop'
@@ -16,10 +16,11 @@ import { extraSteps, liveOn, payInNeeds } from './liveOn'
 import { resolveBudget, type BudgetDestination } from './monthlyBudget'
 import { paydayArrivals, type Arrival } from './paydayCard'
 import { arrivalDate, payState } from './payConfirmation'
-import { movesAreStale } from './moves'
+import { MAY_NEED_MOVING, movesAreStale } from './moves'
 import { copyPenceOf, movesLeft, movesLeftText, nextStepOf, stepOpen, toMake, type MovesLeft } from './paydayFlow'
 import { HOUSEHOLD } from './personTransfers'
 import { potGroup } from './potKinds'
+import { potSide } from './ownership'
 import { withPotLeft, type PotLeft } from './potLeft'
 import { weeklyPace } from './potSum'
 import { priceRisesInView, type PriceRiseInView } from './priceReminders'
@@ -62,7 +63,7 @@ export type AppHomeTarget = Exclude<HomeTarget, { view: 'renewal' } | { view: 'p
 
 export type Owner = { kind: 'person'; personId: string } | { kind: 'either' }
 export type TaskKind = 'card-loop' | 'upload' | 'refunds' | 'questions' | 'discuss' | 'pay-bill' | 'send' | 'extra-moves' | 'joint-moves'
-  | 'set-pay-dates' | 'confirm-pay' | 'make-fit' | 'review-accounts' | 'check-pots' | 'amex-gap' | 'renewal' | 'price-rise' | 'explain'
+  | 'set-pay-dates' | 'confirm-pay' | 'make-fit' | 'review-accounts' | 'check-pots' | 'amex-gap' | 'renewal' | 'price-rise' | 'explain' | 'unlink-pots'
 
 export type HouseholdTask = {
   key: string
@@ -343,15 +344,22 @@ export function householdState(document: BudgetDocument, today: string = localDa
     const target: HomeTarget = { view: 'spending', section: 'statements', statementKey: key }
     const billName = `${monthName(bill.closeDate.slice(0, 7))} bill`
     const soon = daysBetween(today, bill.dueDate) <= TASK_DUE_DAYS
-    const fromPot = `${pounds(bill.billPence)} from ${amexPot}`
-    const first = hubStale ? bill.toSort ? `${plural(bill.toSort, 'transaction')} to sort first` : fromPot : bill.toMovePence > 0 ? `${pounds(bill.toMovePence)} to move first` : bill.shortPence > 0 ? shortBecause(document, bill, lent, person === 'both' ? name : id => id === person ? 'you' : name(id)) : bill.toSort ? `${plural(bill.toSort, 'transaction')} to sort first` : bill.fromPot ? fromPot : pounds(bill.billPence)
+    const isGone = !!hub && isClosed(document, hub), fromPot = `${pounds(bill.billPence)}${isGone ? '' : ` from ${amexPot}`}`
+    const first = hubStale ? bill.toSort ? `${plural(bill.toSort, 'transaction')} to sort first` : fromPot : bill.toMovePence > 0 ? staleMoves ? MAY_NEED_MOVING : `${pounds(bill.toMovePence)} to move first` : bill.shortPence > 0 ? shortBecause(document, bill, lent, person === 'both' ? name : id => id === person ? 'you' : name(id)) : bill.toSort ? `${plural(bill.toSort, 'transaction')} to sort first` : bill.fromPot ? fromPot : pounds(bill.billPence)
     const late = hubLinked && bill.dueDate < today, bank = hubLinked ? bankName(document, hub!) : ''
-    const note = hubStale ? options.checkingBank ? `Checking ${bank}…` : `Can’t check ${bank}. Check the bill isn’t already paid.` : late ? `${bank} doesn’t show this payment.` : undefined
+    const note = isGone ? `${capitalFirst(amexPot)} is closed at ${bank}. Check the bill isn’t already paid.` : hubStale ? options.checkingBank ? `Checking ${bank}…` : `Can’t check ${bank}. Check the bill isn’t already paid.` : late ? `${bank} doesn’t show this payment.` : undefined
     // Pay, for a bill ready to pay, is available 7 days before it's due and can be Next before that; a bill not ready
     // (still to sort or move) has a task only from 7 days before it's due.
     if (bill.ready || soon) add({ key: `pay:${key}`, kind: 'pay-bill', owner: EITHER, title: `Pay the ${billName}`, action: 'Open',
       meta: [first, late ? `was due ${longDay(bill.dueDate)}` : `due ${dueWhen(bill.dueDate, today)}${bill.dueDate === addDays(today, 1) ? `, ${dayDate(bill.dueDate)}` : ''}`].join(' · '),
       ...note ? { note } : {}, availableFrom: addDays(bill.dueDate, -TASK_DUE_DAYS), due: bill.dueDate, next: `pay the ${billName} by ${dayDate(bill.dueDate)}`, target })
+  }
+  // ——— Pots closed at the bank: whoever can unlink them ———
+  for (const side of new Set(closedPots(document).map(pot => potSide(document, pot.id)))) {
+    const pots = closedPots(document).filter(pot => potSide(document, pot.id) === side), isPerson = adults.some(adult => adult.id === side)
+    if (isPerson && person !== side && adults.some(adult => adult.id === person)) continue
+    add({ key: `unlink-pots:${side}`, kind: 'unlink-pots', owner: isPerson ? personOwner(side) : EITHER, title: `Unlink ${pots.length === 1 ? pots[0]!.name : `${pots.length} pots`}`, action: 'Open Settings',
+      meta: `Closed at ${bankName(document, pots[0]!.id)}`, target: { view: 'settings', section: 'accounts' } })
   }
   // Extra that a bill needs stays in the pot.
   const extra = card?.setAside && gap ? amexGap(document, card.id, gap.gapPence, today) : 0
@@ -471,7 +479,7 @@ function lazy<T>(make: () => T): PropertyDescriptor {
 // ——— Tasks ———
 
 /** The table's order: the last tie-break. */
-const TABLE: readonly TaskKind[] = ['card-loop', 'upload', 'refunds', 'questions', 'discuss', 'pay-bill', 'amex-gap', 'make-fit', 'set-pay-dates', 'confirm-pay', 'extra-moves', 'send', 'joint-moves', 'check-pots', 'renewal', 'price-rise', 'review-accounts', 'explain']
+const TABLE: readonly TaskKind[] = ['card-loop', 'upload', 'refunds', 'questions', 'discuss', 'pay-bill', 'amex-gap', 'make-fit', 'set-pay-dates', 'confirm-pay', 'extra-moves', 'send', 'joint-moves', 'check-pots', 'renewal', 'price-rise', 'review-accounts', 'explain', 'unlink-pots']
 
 const upcomingDate = (task: HouseholdTask) => task.availableFrom && (!task.due || task.availableFrom > task.due) ? task.availableFrom : task.due ?? task.availableFrom ?? '9999-12-31'
 

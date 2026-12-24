@@ -1,3 +1,5 @@
+import type { UncountedTick } from '../domain/accountData'
+import type { SetupAnswers } from '../domain/setup/setupData'
 import type { HouseholdBudgetScope } from './householdBudgetApi'
 import { supabase } from './supabase'
 
@@ -9,6 +11,15 @@ export type SourceKind = 'account' | 'pot'
 export type AccountConnection = {
   id: string; membershipId: string; adultId: string; provider: string; state: ConnectionState; signedIn: boolean
   approvalEndsOn?: string; reachesBackTo?: string; lastGoodUpdateAt?: string
+  /** Three updates have failed since the last good one. */
+  failing?: true
+  connectedAt?: string
+  /** When it ends by itself, while no setup is finished. */
+  endsAt?: string
+  /** The last finished setup. `canUndo`: until money next moves in or out of what it linked. */
+  finishedSetup?: { id: string; finishedAt: string; canUndo: boolean }
+  /** The last setup was undone, and none has been started since. */
+  setupUndone?: true
 }
 /** `northAccountId` and what follows it are there once the account is linked. */
 export type SourceAccountRow = {
@@ -19,6 +30,8 @@ export type SourceAccountRow = {
 export type SourcePotRow = {
   id: string; accountId: string; provider: string; ownerAdultId?: string; name?: string; closed: boolean; spentFromDirectly: boolean; unexplainedPence: number
   northPotId?: string; countsFrom?: string; movedBeforePence?: number; heldAtStartPence?: number
+  /** Payday steps ticked by hand that setup was told not to go by. */
+  uncountedTicks?: UncountedTick[]
 }
 export type ReadingRow = { kind: SourceKind; sourceId: string; pence: number; currency: string; trueAt: string; confirmedAt: string }
 export type MoveRow = {
@@ -38,15 +51,6 @@ export type SetupRows = {
   readings: ReadingRow[]; moves: MoveRow[]
 }
 export type SourceRef = { kind: SourceKind; sourceId: string }
-export type SetupAnswers = {
-  /** The look-back this was worked out from. The server refuses if there has been a newer one. */
-  lookedBackAt: string
-  links: (SourceRef & { northId: string })[]
-  acceptedMoves: { accountId: string; providerId: string; answer?: unknown }[]
-  movedBefore: (SourceRef & { pence: number })[]
-  heldAtStart: { sourceId: string; pence: number }[]
-}
-
 type Failed = { kind: 'failed' }
 /** `refused`: the household's rules turned it down, so trying again won't help. `failed`: it may not have arrived. */
 type Refused = { kind: 'refused'; reason?: string }
@@ -91,10 +95,13 @@ const rowsOf = <T>(value: unknown, read: (row: unknown) => T): T[] => {
 }
 
 const connectionRow = (value: unknown): AccountConnection => {
-  const row = fields(value)
+  const row = fields(value), finished = (value as Json).finished_setup ? fields((value as Json).finished_setup) : undefined
   return set({
     id: row.text('id'), membershipId: row.text('membership_id'), adultId: row.text('adult_id'), provider: row.text('provider'), state: row.oneOf('state', CONNECTION_STATES), signedIn: row.flag('signed_in'),
     approvalEndsOn: row.maybe.time('approval_ends_on'), reachesBackTo: row.maybe.time('reaches_back_to'), lastGoodUpdateAt: row.maybe.time('last_good_update_at'),
+    failing: row.maybe.flag('failing') || undefined, connectedAt: row.maybe.time('connected_at'), endsAt: row.maybe.time('ends_at'),
+    finishedSetup: finished && { id: finished.text('id'), finishedAt: finished.time('finished_at'), canUndo: finished.maybe.flag('can_undo') ?? false },
+    setupUndone: row.maybe.flag('setup_undone') || undefined,
   })
 }
 const accountRow = (value: unknown): SourceAccountRow => {
@@ -117,6 +124,7 @@ const potRow = (value: unknown): SourcePotRow => {
   return set({
     ...setupPotRow(value), provider: row.text('provider'), ownerAdultId: row.maybe.text('owner_adult_id'),
     countsFrom: row.maybe.time('counts_from'), movedBeforePence: row.maybe.pence('moved_before_pence'), heldAtStartPence: row.maybe.pence('held_at_start_pence'),
+    uncountedTicks: (value as Json).uncounted_ticks ? rowsOf((value as Json).uncounted_ticks, tick => ({ month: fields(tick).text('month'), stepKey: fields(tick).text('step_key') })) : undefined,
   })
 }
 const readingRow = (value: unknown): ReadingRow => {
@@ -187,6 +195,7 @@ export const finishSetup = (scope: HouseholdBudgetScope, setupId: string, answer
     accepted_payday_moves: answers.acceptedMoves.map(row => set({ source_account_id: row.accountId, provider_id: row.providerId, answer: row.answer })),
     moved_before: answers.movedBefore.map(row => ({ source_kind: row.kind, source_id: row.sourceId, pence: row.pence })),
     held_at_start: answers.heldAtStart.map(row => ({ source_id: row.sourceId, pence: row.pence })),
+    uncounted_ticks: answers.uncountedTicks.map(row => ({ source_id: row.sourceId, month: row.month, step_key: row.stepKey })),
   }, done)
 
 export const undoSetup = (scope: HouseholdBudgetScope, setupId: string): Promise<AccountChange> =>
@@ -214,6 +223,9 @@ function signIn({ address }: Json): ConnectAnswer | undefined {
 }
 export const connect = (scope: HouseholdBudgetScope, provider: string): Promise<ConnectAnswer> => operate(scope, { action: 'connect', provider }, signIn)
 export const approveAgain = (scope: HouseholdBudgetScope, connectionId: string): Promise<ConnectAnswer> => operate(scope, { action: 'approve-again', connection_id: connectionId }, signIn)
+
+/** `ticket` is what the bank's return gave this browser. Only the person who started the sign-in can finish it. */
+export const finishSignIn = (scope: HouseholdBudgetScope, ticket: string): Promise<AccountChange> => operate(scope, { action: 'finish-sign-in', ticket }, data => data.signed_in === true ? done() : undefined)
 
 /** Also starts the server's own wait again, if it stopped part-way. */
 export const checkConnection = (scope: HouseholdBudgetScope, connectionId: string) => operate(scope, { action: 'check', connection_id: connectionId }, ({ state }) => {

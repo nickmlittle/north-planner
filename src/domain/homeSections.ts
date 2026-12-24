@@ -1,3 +1,4 @@
+import { bankName, isClosed } from './bankMakes'
 import type { BudgetDocument } from './budgetDocument'
 import { daysBetween, daysInMonth, firstDayOf, monthOf } from './cardTracker'
 import { homePots, list, missingSpending, type HomeFocus } from './homeFocus'
@@ -20,7 +21,7 @@ import { sideTrend } from './spendingTrend'
 
 export type SectionStatus = 'attention' | 'stale' | 'unchecked' | 'on-track'
 /** `attention`: short, over or ahead. */
-export type SectionPot = { potId: string; name: string; attention: boolean; /** A person's id, `'joint'` or `'needs-owner'`. */ owner: string }
+export type SectionPot = { potId: string; name: string; attention: boolean; /** A person's id, `'joint'` or `'needs-owner'`. */ owner: string; /** The bank that closed it. */ closedAt?: string }
   & ({ kind: 'tracked'; pot: SpendingPot; pace?: string } | { kind: 'bills'; line: PotLine })
 /** A bills pot whose balance has never been checked. */
 export const neverChecked = (pot: SectionPot) => pot.kind === 'bills' && pot.line.answer.spare === undefined
@@ -98,6 +99,7 @@ export function homeSections(state: HouseholdState, document: BudgetDocument, fo
   // With nothing planned there's no spending state, but an upload can still be due.
   const uploadDue = state.spending ? stale : reviewFlow(document, today)?.bringIn.fresh === false
   const potName = (potId: string) => document.budget.pots.find(pot => pot.id === potId)?.name ?? 'A pot'
+  const closed = (potId: string) => isClosed(document, potId) ? { attention: true, closedAt: bankName(document, potId) } : {}
   const sideOf = (owner: string): Side => owner === 'joint' || owner === 'needs-owner' ? 'household' : owner
 
   const solo = soloAdult(state, document, person)
@@ -108,10 +110,10 @@ export function homeSections(state: HouseholdState, document: BudgetDocument, fo
     ...tracked.map(({ owner, pot }) => {
       const pace = stale ? undefined : paceWords(pot, state.month, today)
       return { owner, row: { kind: 'tracked' as const, potId: pot.potId, name: pot.name, owner,
-        attention: pot.tone === 'over' || pot.tone === 'ahead' || holdsLess(pot) === 'short', pot, ...pace ? { pace } : {} } }
+        attention: pot.tone === 'over' || pot.tone === 'ahead' || holdsLess(pot) === 'short', pot, ...pace ? { pace } : {}, ...closed(pot.potId) } }
     }),
     ...bills.map(({ owner, line }) => ({ owner, row: { kind: 'bills' as const, potId: line.potId, owner,
-      name: potName(line.potId), attention: (line.answer.spare ?? 0) < 0, line } })),
+      name: potName(line.potId), attention: (line.answer.spare ?? 0) < 0, line, ...closed(line.potId) } })),
   ]
   /** Short pots, then anything else to look at, then the rest. */
   const rank = (row: SectionPot) => row.attention && (row.kind === 'bills' || holdsLess(row.pot) === 'short') ? 0
@@ -127,11 +129,13 @@ export function homeSections(state: HouseholdState, document: BudgetDocument, fo
     const owed = side === 'household' ? undefined : owes(document, side, today, uploadDue, state.stalePots)
     if (!holdsMore({ pots: rows, tasks, waiting, planLink }) && !owed?.sendPence && !owed?.backPence) return []
 
-    const short = rows.flatMap(row => row.kind === 'bills' && row.attention ? [`${row.name} is ${pounds(-row.line.answer.spare!)} short.`]
+    // One closed at the bank holds nothing, so what it's short by isn't for anyone to find.
+    const open = rows.filter(row => !row.closedAt), gone = rows.flatMap(row => row.closedAt ? [`${row.name} is closed at ${row.closedAt}.`] : [])
+    const short = open.flatMap(row => row.kind === 'bills' && row.attention ? [`${row.name} is ${pounds(-row.line.answer.spare!)} short.`]
       : row.kind === 'tracked' && holdsLess(row.pot) === 'short' ? [`${row.name} is ${stale ? 'at least ' : ''}${pounds(row.pot.shortPence!)} short.`] : [])
     const over = rows.flatMap(row => row.kind === 'tracked' && row.pot.tone === 'over'
       ? [`${row.name} is ${stale ? 'at least ' : ''}${pounds(row.pot.figure.pence)} over plan.`] : [])
-    const ahead = rows.flatMap(row => row.kind === 'tracked' && row.pot.tone === 'ahead' && holdsLess(row.pot) !== 'short'
+    const ahead = open.flatMap(row => row.kind === 'tracked' && row.pot.tone === 'ahead' && holdsLess(row.pot) !== 'short'
       ? [row.pace && holdsLess(row.pot) !== 'empty' ? `${row.name} is ${row.pace}.` : `${row.name} is running ahead.`] : [])
     const plan = household && !state.plan.fits
       ? [`${formatMonth(state.plan.month).split(' ')[0]} is ${formatGBP(state.plan.over / 100)} more than your pay.`] : []
@@ -151,7 +155,7 @@ export function homeSections(state: HouseholdState, document: BudgetDocument, fo
     const missing = stale && rows.some(row => row.kind === 'tracked')
     const unchecked = rows.flatMap(row => neverChecked(row) ? [row.name] : [])
 
-    const attention = [...short, ...over, ...ahead, ...unplanned, ...due, ...plan]
+    const attention = [...gone, ...short, ...over, ...ahead, ...unplanned, ...due, ...plan]
     const reasons = [...attention,
       ...missing ? [missingSpending(state.spending!.fresh)] : [],
       ...unchecked.length ? [`${list(unchecked)} ${unchecked.length === 1 ? 'needs its' : 'need their'} balance checked.`] : []]

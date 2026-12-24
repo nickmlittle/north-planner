@@ -4,13 +4,17 @@ import { monzoCall } from './calls.ts'
 const client = { id: 'client-north', secret: 'made-up-client-secret' }
 const setup = (response: Response | Error = Response.json({ ok: true })) => {
   const fetch = vi.fn<typeof globalThis.fetch>(async () => { if (response instanceof Error) throw response; return response.clone() })
-  return { fetch, call: monzoCall({ fetch, client, access: 'made-up-access' }) }
+  return { fetch, call: monzoCall({ fetch, client, access: 'made-up-access', webhooks: WEBHOOKS }) }
 }
+const WEBHOOKS = 'https://functions.example/functions/v1/accounts-open/webhook/'
+const KEY = '0123456789abcdef'.repeat(4)
 const range = { account_id: 'acc_ada', since: '2027-01-01T00:00:00Z', before: '2027-02-01T00:00:00Z', limit: '100' }
 
 describe('the fixed list of Monzo calls', () => {
   it.each([
-    ['PUT', '/pots/pot_x/deposit'], ['PUT', '/pots/pot_x/withdraw'], ['POST', '/feed'], ['POST', '/webhooks'], ['DELETE', '/webhooks/w'],
+    ['PUT', '/pots/pot_x/deposit'], ['PUT', '/pots/pot_x/withdraw'], ['POST', '/pots/pot_x/deposit'], ['POST', '/feed'], ['PUT', '/webhooks'], ['PATCH', '/webhooks/webhook_1'],
+    ['DELETE', '/webhooks'], ['DELETE', '/webhooks/'], ['DELETE', '/webhooks/{id}'], ['DELETE', '/webhooks/../pots/pot_x'], ['DELETE', '/webhooks/webhook_1/x'], ['DELETE', '/webhooks/webhook_1?x=1'],
+    ['DELETE', '/webhooks/webhook%2F1'], ['DELETE', '/webhooks/webhook_1\n'], ['DELETE', '/pots/pot_x'], ['DELETE', '/transactions/tx_x'], ['GET', '/webhooks'], ['GET', '/webhooks/webhook_1'], ['POST', '/webhooks/webhook_1'],
     ['PATCH', '/transactions/tx_x'], ['GET', '/transactions/tx_x'], ['POST', '/accounts'], ['GET', 'https://elsewhere.example/accounts'],
     ['GET', '//elsewhere.example/accounts'], ['GET', '/accounts/../pots/pot_x/deposit'], ['GET', '/accounts?x=1'], ['get', '/accounts'], ['GET', '/constructor'],
   ])('refuses %s %s before anything is sent', async (method, path) => {
@@ -35,6 +39,40 @@ describe('the fixed list of Monzo calls', () => {
     await expect(call('POST', '/oauth2/token', {}, { grant_type: 'password', refresh_token: 'r' })).rejects.toThrow('not on the list')
     await expect(call('POST', '/oauth2/token', {}, { grant_type: 'refresh_token' })).rejects.toThrow('not on the list')
     expect(fetch).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['another site', `https://elsewhere.example/functions/v1/accounts-open/webhook/${KEY}`], ['a site that starts the same', `https://functions.example.evil.example/functions/v1/accounts-open/webhook/${KEY}`],
+    ['another path here', `https://functions.example/functions/v1/accounts-open/daily`], ['no key', WEBHOOKS], ['a short key', `${WEBHOOKS}abc`], ['more after the key', `${WEBHOOKS}${KEY}/x`],
+    ['a query', `${WEBHOOKS}${KEY}?x=1`], ['a line after the key', `${WEBHOOKS}${KEY}\n`], ['no secure line', `${WEBHOOKS}${KEY}`.replace('https', 'http')], ['nothing', ''],
+  ])('refuses to have messages sent to %s', async (_, url) => {
+    const { fetch, call } = setup()
+    await expect(call('POST', '/webhooks', {}, { account_id: 'acc_ada', url })).rejects.toThrow('not on the list')
+    expect(fetch).not.toHaveBeenCalled()
+  })
+
+  it('refuses a webhook with no account or anything more, and any at all when North has no address of its own', async () => {
+    const { fetch, call } = setup()
+    const url = `${WEBHOOKS}${KEY}`
+    await expect(call('POST', '/webhooks', {}, { url })).rejects.toThrow('not on the list')
+    await expect(call('POST', '/webhooks', {}, { account_id: 'acc_ada', url, extra: '1' })).rejects.toThrow('not on the list')
+    for (const webhooks of [undefined, '', 'http://127.0.0.1:55431/functions/v1/accounts-open/webhook/']) {
+      await expect(monzoCall({ fetch, client, access: 'made-up-access', webhooks })('POST', '/webhooks', {}, { account_id: 'acc_ada', url: `${webhooks ?? ''}${KEY}` })).rejects.toThrow('not on the list')
+    }
+    expect(fetch).not.toHaveBeenCalled()
+  })
+
+  it('lists, registers and removes a webhook with the access and never the client details', async () => {
+    const { fetch, call } = setup()
+    await call('GET', '/webhooks', { account_id: 'acc_ada' })
+    await call('POST', '/webhooks', {}, { account_id: 'acc_ada', url: `${WEBHOOKS}${KEY}` })
+    await call('DELETE', '/webhooks/webhook_00009xYz')
+    expect(fetch.mock.calls.map(([address, init]) => [init!.method, String(address)])).toEqual([
+      ['GET', 'https://api.monzo.com/webhooks?account_id=acc_ada'], ['POST', 'https://api.monzo.com/webhooks'], ['DELETE', 'https://api.monzo.com/webhooks/webhook_00009xYz'],
+    ])
+    expect(Object.fromEntries(new URLSearchParams(String(fetch.mock.calls[1]![1]!.body)))).toEqual({ account_id: 'acc_ada', url: `${WEBHOOKS}${KEY}` })
+    for (const [, init] of fetch.mock.calls) expect(init!.headers).toMatchObject({ authorization: 'Bearer made-up-access' })
+    expect(JSON.stringify(fetch.mock.calls)).not.toContain(client.secret)
   })
 
   it('sends a read to Monzo with the access in the header, following no redirect', async () => {

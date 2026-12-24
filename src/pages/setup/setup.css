@@ -1,0 +1,98 @@
+/* Guided setup, and approving again: a step with a list starts at the top of the full-screen page and scrolls. Tokens only (styles.tokens.test.ts). */
+.north-foundation {
+.funnel-body:has(> .setup-body) { justify-content: flex-start; padding-block-start: var(--space-5); }
+.funnel-body:has(> .setup-body--centred) { justify-content: center; padding-block-start: var(--space-6); }
+.setup-body { display: grid; gap: var(--space-5); min-width: 0; }
+.setup-body > p, .setup-body ul, .setup-body dl { margin: 0; }
+.setup-body ul { padding: 0; list-style: none; }
+.setup-head .funnel-lede { margin-block-start: var(--space-2); }
+.setup-body .section-title { white-space: normal; }
+.setup-body strong { font-weight: var(--weight-medium); }
+.setup-body table { width: 100%; font: inherit; border-collapse: collapse; }
+.setup-body :is(th, td) { padding: 0; border: 0; font: inherit; font-weight: var(--weight-regular); text-align: start; vertical-align: baseline; }
+.setup-body td { font-variant-numeric: tabular-nums lining-nums; }
+.setup-body :is(.setup-changes, .setup-same) :is(th, td):first-child { padding-inline-start: var(--card-padding-inline); }
+.setup-body :is(.setup-changes, .setup-same) :is(th, td):last-child { padding-inline-end: var(--card-padding-inline); }
+.setup-section { display: grid; gap: var(--space-3); min-width: 0; }
+.setup-group { display: grid; gap: var(--space-2); min-width: 0; }
+.setup-group > .pot-group { margin: 0; }
+.setup-stops { display: grid; gap: var(--space-2); }
+.setup-stops > p { margin: 0; }
+/* On the phone a quiet button on its own sits in the middle under the main one. On desktop it's beside it. */
+.setup-body .funnel-actions .row .button { width: auto; }
+.setup-body .button[aria-disabled="true"] { background: var(--linen); color: var(--moss); cursor: default; }
+
+/* What this does. */
+.setup-terms { overflow: hidden; }
+.setup-terms > div { padding: var(--card-padding-block) var(--card-padding-inline); }
+.setup-terms > div + div { border-top: var(--hairline) solid var(--divider); }
+.setup-terms dt { font-weight: var(--weight-medium); }
+.setup-terms dd { margin: var(--space-1) 0 0; }
+
+/* Waiting, and what went wrong. */
+:is(.setup-wait, .setup-notice, .setup-agree) { display: flex; gap: var(--space-2); }
+:is(.setup-wait, .setup-notice, .setup-agree) svg { flex: none; height: var(--body-line); }
+.setup-wait svg { color: var(--moss); }
+.setup-notice svg { color: var(--status-attention); }
+.setup-notice strong { display: block; }
+.setup-agree { font-weight: var(--weight-medium); }
+
+/* Rows in a card: matches, accounts, what's next. */
+.setup-rows li { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); min-height: var(--target); padding: var(--space-2) var(--card-padding-inline); }
+.setup-rows li + li { border-top: var(--hairline) solid var(--divider); }
+.setup-rows li > span { min-width: 0; overflow-wrap: anywhere; }
+.setup-rows li > span > :is(strong, .supporting) { display: block; }
+.setup-rows li .button { flex: none; }
+
+/* A question: the pot, what happened, both figures, then the answers that fit. */
+.setup-ask { display: grid; gap: var(--space-3); min-width: 0; margin: 0; padding: var(--space-4) var(--card-padding-inline); }
+.setup-ask p { margin: 0; }
+.setup-ask__pot { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-3); }
+.setup-body .setup-ask__say { margin-block-start: calc(-1 * var(--space-2)); text-wrap: pretty; }
+.setup-ask__rows th { font: var(--type-small); }
+.setup-ask__rows thead th { color: var(--moss); }
+.setup-ask__rows :is(thead th, tbody td) { width: 96px; text-align: end; white-space: nowrap; }
+.setup-answers { display: grid; gap: var(--space-2); }
+.setup-answer { font-weight: var(--weight-medium); }
+.setup-answer small { display: block; font: var(--type-small); color: var(--moss); }
+.setup-answer svg { flex: none; }
+.setup-answers.is-wrong .setup-answer { --edge: 2px; border-color: var(--status-attention); }
+.setup-body .setup-ask__split { justify-self: start; margin-block: calc(-1 * var(--space-2)); font: var(--type-small); font-weight: var(--weight-medium); }
+.setup-change { min-width: 0; margin: 0; padding: 0; border: 0; }
+.setup-change legend { margin-block-end: var(--space-3); padding: var(--space-3) 0 0; font-weight: var(--weight-regular); }
+&.setup-undo .confirm-dialog-body > p { margin: 0; }
+&.setup-undo .confirm-dialog-body { display: grid; gap: var(--space-3); }
+
+/* Before and after: Now and After head the card once, then each pot. */
+.setup-body .setup-changes :is(thead th, tbody td) { width: 96px; text-align: end; white-space: nowrap; }
+.setup-body .setup-changes :is(thead th, tbody td):last-child { width: 116px; }
+.setup-changes thead :is(th, td) { padding-block-start: var(--card-padding-block); font: var(--type-small); color: var(--moss); }
+.setup-changes tbody + tbody { border-top: var(--hairline) solid var(--divider); }
+.setup-changes [scope="rowgroup"] { padding-block: var(--card-padding-block) var(--space-2); }
+.setup-changes thead + tbody [scope="rowgroup"] { padding-block-start: 0; }
+.setup-changes [scope="row"] { font: var(--type-small); }
+.setup-changes tbody tr + tr > * { padding-block-end: var(--space-1); }
+.setup-changes tbody tr:last-child > * { padding-block-end: var(--card-padding-block); }
+.setup-changes td:last-child { font-weight: var(--weight-medium); }
+.setup-changes tbody .is-same > * { color: var(--moss); font-weight: var(--weight-regular); }
+.setup-changes__pot { display: block; font-weight: var(--weight-medium); overflow-wrap: anywhere; }
+/* The first pot's name shares the line Now and After are on. */
+.setup-changes thead + tbody .setup-changes__pot { width: calc(100% - 200px); margin-block-start: calc((var(--small-line) + var(--body-line)) / -2); }
+.setup-changes .note { display: block; }
+/* The way back to a pot's answer comes after its figures, and its 44px target overlaps nothing. */
+.setup-body .setup-changes tbody .setup-changes__answer > td { width: auto; padding-block: 0 var(--space-1); text-align: start; }
+.setup-changes__answer .button { margin-block: 0; font: var(--type-small); font-weight: var(--weight-medium); }
+.setup-body .setup-changes tbody tr:has(+ .setup-changes__answer) > * { padding-block-end: 0; }
+
+/* The pots that stay the same, closed: a line each. */
+.setup-same__fold { display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 48px; padding: 0 var(--card-padding-inline); border: 0; background: none; color: inherit; font: inherit; font-weight: var(--weight-medium); text-align: start; cursor: pointer; }
+.setup-same__fold[aria-expanded="true"] .chevron { transform: rotate(180deg); }
+.setup-same__fold:focus-visible { outline-offset: calc(-1 * var(--focus-width)); }
+.setup-same > div { border-top: var(--hairline) solid var(--divider); }
+.setup-same thead th { padding-block: var(--space-3) var(--space-1); font: var(--type-small); color: var(--moss); }
+.setup-same thead th:first-child { font-weight: var(--weight-medium); }
+.setup-same tbody > tr > * { padding-block: var(--space-1); }
+.setup-same tbody tr:last-child > * { padding-block-end: var(--card-padding-block); }
+.setup-body .setup-same :is(th, td):last-child { text-align: end; }
+}
+@media (max-width: 767px) { .north-foundation .setup-body .funnel-actions .row { justify-content: center; } }

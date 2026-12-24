@@ -31,6 +31,7 @@ function flow(now, body, { close = now > 2 ? 'settings-half' : 'settings-start',
     <main class="funnel-body setup-body${centred ? ' setup-body--centred' : ''}">${body}</main>`)
 }
 const actions = (main, back = '') => `<div class="funnel-actions">${main}${back ? `<span class="row">${back}</span>` : ''}</div>`
+const ended = (title, text) => `<div class="funnel-done-head">${SEAL}<h1>${title}</h1><p class="lede">${text}</p></div>`
 const lede = (title, text = '') => `<div><h1>${title}</h1>${text ? `<p class="lede">${text}</p>` : ''}</div>`
 const notice = (text) => `<p class="setup-notice" role="status">${ALERT}<span>${text}</span></p>`
 
@@ -65,7 +66,7 @@ function connecting() {
     late: () => `${lede('Not approved yet', 'North has stopped waiting. If you’ve approved it since, check again. If Monzo never asked you, start again.')}${actions(link('Check again', again ? 'again-reading' : 'reading'), link('Start again', again ? 'again' : 'about', 'quiet'))}`,
     refused: () => `${lede('Monzo wasn’t approved', kept)}${again ? '<p>North still can’t check Monzo, so it won’t say what to move.</p>' : ''}${retry('Try again')}`,
     other: () => `${lede('That was a different Monzo sign-in', 'Nothing was saved. Sign in to Monzo as the person who connected it, Ada.')}${retry('Try again')}`,
-    done: () => `${SEAL}${lede('Monzo is up to date', 'North has caught up since 16 December. Approve again by 17 March.')}
+    done: () => `${ended('Monzo is up to date', 'North has caught up since 16 December. Approve again by 17 March.')}
       <ul class="card setup-rows">${[JOINT, ADA].map((name) => `<li><strong>${name}</strong><span class="supporting">From Monzo · 09:14</span></li>`).join('')}</ul>${actions(link('Back to Home', 'home-fresh'))}`,
   }[kind]
   flow(step, body(), options)
@@ -174,7 +175,7 @@ function finishNew() {
 // ——— After Finish ———
 function done() {
   const moving = results().filter((item) => item.moveIn)
-  flow(0, `${SEAL}${lede('Monzo is connected', 'Your 10 pots now follow Monzo.')}
+  flow(0, `${ended('Monzo is connected', 'Your 10 pots now follow Monzo.')}
     ${moving.length ? `<section class="setup-section"><h2 class="section-title">Next</h2><ul class="card setup-rows">${moving.map((item) => `<li><span><strong>Move ${money(item.moveIn)} to ${item.pot}</strong><span class="supporting">North ticks this when Monzo shows it</span></span></li>`).join('')}</ul></section>` : ''}
     <p class="supporting">${UNDO}</p>
     ${actions(link('Back to Home', 'home-fresh'), '<button type="button" class="button button--quiet" data-undo>Undo setup</button>')}`, { centred: true, close: 'settings-done' })
@@ -234,11 +235,14 @@ function home() {
   const stop = (what, when, cls = '') => `<li class="${cls}"><span class="m-what"><strong>${what}</strong><span class="supporting">${when}</span></span></li>`
   const section = (key, title, list, extra, tasks) => `<section class="section owner sec-${key}" aria-labelledby="h-${key}"><div class="section-head owner-head"><h2 class="section-title" id="h-${key}">${title}</h2><button type="button" class="why-button status">${CHECK}On track</button></div>${extra}<ul class="trackers">${list.join('')}</ul>${tasks ? `<ul class="m-tasks">${tasks}</ul>` : ''}</section>`
   const owes = ended ? '' : `<a class="owes" href="#moves"><span class="owes__text">${CLOCK}<span><strong>£58.20 to send</strong> to Monzo Joint for your Amex spending</span></span>${CHEVRON}</a>`
+  // With nothing linked yet, Home says only how far spending is recorded.
+  const basis = half ? `<p class="supporting">Spending recorded to ${day}</p>` : `<p class="supporting basis-linked${renew ? ' basis-linked--long' : ''}"><span><span class="on-computer">Latest transaction ${day}</span><span class="on-phone">Latest ${day}</span></span><button type="button" class="button button--quiet basis-link" data-list>${line}${CHEVRON}</button></p>`
+  const card = `<div class="next"><div><h2>Pay the November Amex bill</h2><p>Household · £486.30 from the Amex pot · due 19 December${ended ? '<br>Can’t check Monzo. Check the bill isn’t already paid.' : ''}</p></div><button type="button" class="button">Pay it</button></div>`
   shell('Home', `<div class="page m-page phone-layout"><h1 class="visually-hidden">Home</h1><div class="page-head"><div><p class="m-month">December</p><p class="date">Thursday 17 December</p>
-      <p class="supporting basis-linked${renew ? ' basis-linked--long' : ''}"><span><span class="on-computer">Latest transaction ${day}</span><span class="on-phone">Latest ${day}</span></span><button type="button" class="button button--quiet basis-link" data-list>${line}${CHEVRON}</button></p></div>${ACCOUNT}</div>
-    <div class="m-grid" id="home"><div class="m-col1"><div class="section-head m-head1"><h2 class="section-title">Coming up</h2></div><div class="m-line"><div class="m-today"><div class="next"><div><h2>Pay the November Amex bill</h2><p>Household · £486.30 from the Amex pot · due 19 December${ended ? '<br>Can’t check Monzo. Check the bill isn’t already paid.' : ''}</p></div><button type="button" class="button">Pay it</button></div></div>
+      ${basis}</div>${ACCOUNT}</div>
+    <div class="m-grid" id="home"><div class="m-col1"><div class="section-head m-head1"><h2 class="section-title">Coming up</h2></div><div class="m-line"><div class="m-today on-computer">${card}</div>
       <ol class="m-events" aria-label="Coming up">${stop('Water £128', '21 December · Household')}${stop('Phone £32', '22 December · Household')}${stop('Your pay', `<button type="button" class="button button--quiet date-edit">Wednesday 23 December${PENCIL}</button>`)}${stop('Ben’s pay', 'Thursday 24 December', 'is-other')}</ol></div></div>
-      <section class="section m-todo-all" aria-labelledby="h-todo"><div class="section-head"><h2 class="section-title" id="h-todo">To do</h2></div><ul class="m-tasks" style="display:block;margin:0">${ended ? first + move : move + first}</ul></section>
+      <section class="section m-todo-all" aria-labelledby="h-todo"><div class="section-head"><h2 class="section-title" id="h-todo">To do</h2></div><div class="on-phone">${card}</div><ul class="m-tasks" style="display:block;margin:0">${ended ? first + move : move + first}</ul></section>
       ${section('household', 'Household', [tracker('Groceries', '£224.00 left', 'of £450 · about £14 a day', 50), tracker('Spending', '£253.00 left', 'of £400 · about £16 a day', 63), tracker('Bills', 'Covered', '£54.00 spare · £160.00 still due', 0, CHECK), tracker('Subscriptions', 'Covered', '£0.00 spare · £12.00 still due', 0, CHECK)], '', ended ? first + amex : move + first)}
       ${section('ada', 'Yours', [tracker('Spending', '£120.00 left', 'of £200 · about £8 a day', 60), tracker('Emergency', '£2,400.00', 'Chase Ada', 0)], owes, '')}</div></div>`)
   const tabs = () => { const root = document.getElementById('home'); sectionTabs({ root, label: 'Home sections', panels: () => [

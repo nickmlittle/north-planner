@@ -1,8 +1,8 @@
 import { useEffect, useEffectEvent, useMemo, useState } from 'react'
-import { bankName, movedByStep, NO_POTS, stalePots } from '../domain/bankMakes'
+import { bankName, closedText, isClosed, movedByStep, NO_POTS, stalePots } from '../domain/bankMakes'
 import { nameMoves } from '../domain/bankMoveNames'
 import type { BudgetDocument } from '../domain/budgetDocument'
-import { timeWhen } from '../formatting/time'
+import { cantText } from '../domain/freshness'
 import { useBank } from './bank'
 import { useViewerPerson } from './transferPerson'
 
@@ -11,8 +11,10 @@ export type BankCheck = {
   stale: ReadonlySet<string>
   /** It's being asked, so what's missing may be back in a moment. */
   checking: boolean
-  /** Why, when there are any: "Can’t reach Monzo, last checked 09:12". */
+  /** Why, when there are any: "Can’t reach Monzo, last checked 09:12", or "Bills is closed at Monzo, so unlink it in Settings". */
   line?: string
+  /** Every one of them is closed at the bank, so checking again won't bring anything back. */
+  allClosed?: true
   /** The same of one pot, when North can't ask for money about it. */
   lineFor: (potId: string) => string | undefined
   /** What the bank shows was moved for a month's payday steps, by step, whatever was ticked by hand. */
@@ -24,7 +26,8 @@ const isSeen = () => window.document.visibilityState !== 'hidden'
 
 /**
  * Whether the bank was read recently enough to ask for money (`FRESH_MS`). A page where money is moved `asks` as it opens;
- * any page asks once its amounts have gone out of date in front of someone. Coming back to the app asks by itself.
+ * any page asks once its amounts have gone out of date in front of someone. Coming back to the app asks by itself, and
+ * `useBankView` asks just before the hour, so on a page left open they only go when the bank didn't answer.
  */
 export function useBankCheck(document: BudgetDocument, today: string, { asks = false }: { asks?: boolean } = {}): BankCheck {
   const bank = useBank(), viewer = useViewerPerson(document.household.adults.map(adult => adult.id))
@@ -32,7 +35,8 @@ export function useBankCheck(document: BudgetDocument, today: string, { asks = f
   const [now, setNow] = useState(() => Date.now())
   const data = bank?.data, lastGoodAt = bank?.lastGoodAt, linked = !!data?.links.length
   const { stale, unsure, until } = useMemo(() => data && lastGoodAt && linked ? stalePots(document, data, lastGoodAt, viewer, now) : { stale: NO_POTS, unsure: NO_POTS, until: undefined }, [document, data, lastGoodAt, linked, viewer, now])
-  const isOld = [...stale].some(id => !unsure.has(id))
+  /** The bank could say more of it if it were asked. */
+  const isBehind = (id: string) => !unsure.has(id) && !isClosed(document, id), isOld = [...stale].some(isBehind)
   const ask = useEffectEvent(() => { if (isSeen()) void bank?.update() })
 
   useEffect(() => { if (asks && linked) ask() }, [asks, linked])
@@ -58,11 +62,13 @@ export function useBankCheck(document: BudgetDocument, today: string, { asks = f
 
   if (!bank || !stale.size) return { stale: NO_POTS, checking: false, moved, lineFor: () => undefined }
   const checking = isOld && bank.refresh !== 'failed'
-  const say = (pots: readonly string[]) => {
-    const name = bankName(document, pots[0]!), old = pots.some(id => !unsure.has(id))
+  const say = (of: readonly string[]) => {
+    const pots = of.filter(id => !isClosed(document, id))
+    if (!pots.length) return closedText(document, of)
+    const name = bankName(document, pots[0]!), old = pots.some(isBehind)
     if (old && checking) return `Checking ${name}…`
     const last = pots.flatMap(id => bank.lastGoodAt(id) ?? []).sort((a, b) => Date.parse(a) - Date.parse(b))[0]
-    return `Can’t ${old ? 'reach' : 'check'} ${name}${last ? `, last checked ${timeWhen(last, today)}` : ''}`
+    return cantText(old ? 'reach' : 'check', name, last, today)
   }
-  return { stale, checking, moved, line: say([...stale]), lineFor: potId => stale.has(potId) ? say([potId]) : undefined }
+  return { stale, checking, moved, line: say([...stale]), ...[...stale].every(id => isClosed(document, id)) ? { allClosed: true as const } : {}, lineFor: potId => stale.has(potId) ? say([potId]) : undefined }
 }

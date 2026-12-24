@@ -4,7 +4,7 @@ import { contentIcon, FieldError, MoveStep, PageHeader } from '../components/ui'
 import { useToast } from '../components/ui/useToast'
 import type { BudgetDocument } from '../domain/budgetDocument'
 import { neededInPot } from '../domain/billSum'
-import { bankMakesMove, bankPays } from '../domain/bankMakes'
+import { bankMakesMove, bankPays, isClosed, isStaleCardMove } from '../domain/bankMakes'
 import { notSpentOutside } from '../domain/moveQuestions'
 import { movesAreStale } from '../domain/moves'
 import { shouldHold } from '../domain/setAsideCheck'
@@ -18,7 +18,7 @@ import { reviewFlow } from '../domain/reviewFlow'
 import { extraBack, recordsTopUp, recordTopUp } from '../domain/topUp'
 import { useViewerPerson } from '../state/transferPerson'
 import { shortAccountLabels } from './budgetLabels'
-import { destinationNamer } from './cardLabels'
+import { bankOf, destinationNamer } from './cardLabels'
 import { TopUpPicker } from './TopUpPicker'
 import { dayOf, plural, pounds, spendingBasis } from './spendingFormat'
 import './CheckPots.css'
@@ -58,6 +58,37 @@ type Props = {
 
 type Names = { account: (accountId: string) => string; bank: (accountId: string) => string; person: (personId: string) => string; row: (row: CheckRow) => string }
 
+/** Every account's checks as `person` sees them, with what each is called and who is checking. */
+function useChecks(document: BudgetDocument, today: string, person: string) {
+  const by = useSharedEditing()?.adultId, bank = useBank()
+  const { adults } = document.household, labels = shortAccountLabels(document.budget.accounts, adults), nameAccount = (id: string) => labels.get(id) ?? 'Account'
+  const checksIn = (from: BudgetDocument) => potChecks(from, householdState(from, today, person, { nameDestination: destinationNamer(from), nameAccount }).pots, today)
+  const names: Names = {
+    account: nameAccount,
+    bank: accountId => bankOf(document, accountId),
+    person: personId => adults.find(adult => adult.id === personId)?.name ?? 'Someone',
+    row: row => row.name ?? 'Main balance',
+  }
+  return {
+    checks: checksIn(document), names, by,
+    /** The same rows as worked out from the budget a figure was typed against, to see whether it has moved. */
+    rowsIn: (base: EditBase) => checksIn(bank?.appliedBase(base) ?? base.document).accounts.flatMap(account => account.rows),
+  }
+}
+
+/**
+ * One account's balances on their own, as Update's step and over Home. Saving leads, with the figures as they are when none
+ * has changed, and saying why is up to them. `onSaved` once there's nothing left to answer.
+ */
+export function AccountBalance({ document, setDocument, accountId, today, ready, onSaved }: Pick<Props, 'document' | 'setDocument'> & { accountId: string; today: string; /** Put the cursor in the field. */ ready?: boolean; onSaved: (text: string) => void }) {
+  const viewer = useViewerPerson(document.household.adults.map(adult => adult.id))
+  const { checks, names, by, rowsIn } = useChecks(document, today, viewer)
+  const account = checks.accounts.find(row => row.accountId === accountId)
+  if (!account) return null
+  return <AccountCheck alone document={document} setDocument={setDocument} account={account} names={names} by={by ?? (viewer === 'both' ? undefined : viewer)} today={today} now={() => new Date()} onSaved={onSaved} onTyping={noTyping} rowsIn={rowsIn} ready={ready}/>
+}
+const noTyping = () => {}
+
 /**
  * Check pots: one count under the title, per account, since payday, each person their own. While moves into the Amex pot
  * are waiting the page leads with them, since Monzo's figures include that money until they're made. Each account lists
@@ -73,13 +104,7 @@ export function CheckPots({ document, setDocument, person: linkPerson, potId, to
   const viewer = useViewerPerson(adults.map(adult => adult.id))
   const person = linkPerson && adults.some(adult => adult.id === linkPerson) ? linkPerson : viewer
   const own = adults.some(adult => adult.id === person)
-  const labels = shortAccountLabels(document.budget.accounts, adults)
-  const destination = destinationNamer(document)
-  const state = householdState(document, today, person, { nameDestination: destination, nameAccount: id => labels.get(id) ?? 'Account' })
-  const checks = potChecks(document, state.pots, today), { stale } = useBankCheck(document, today)
-  const signedIn = useSharedEditing()?.adultId, bank = useBank()
-  /** The same rows as worked out from another copy of the budget, to see whether a figure has moved. */
-  const rowsIn = (from: BudgetDocument) => potChecks(from, householdState(from, today, person, { nameDestination: destinationNamer(from), nameAccount: id => labels.get(id) ?? 'Account' }).pots, today).accounts.flatMap(account => account.rows)
+  const { checks, names, by: signedIn, rowsIn } = useChecks(document, today, person), { stale } = useBankCheck(document, today)
   const [scope, setScope] = useState(potId ?? null)
   const [showOthers, setShowOthers] = useState(false)
   const [again, setAgain] = useState(false)
@@ -88,12 +113,6 @@ export function CheckPots({ document, setDocument, person: linkPerson, potId, to
   const [typing, setTyping] = useState<string[]>([])
   const [saved, setSaved] = useState(false)
   const confirm = (text: string) => { setSaved(true); (onSaved ?? show)(text) }
-  const names: Names = {
-    account: accountId => labels.get(accountId) ?? 'Account',
-    bank: accountId => document.budget.accounts.find(account => account.id === accountId)?.provider?.trim() || 'the bank',
-    person: personId => adults.find(adult => adult.id === personId)?.name ?? 'Someone',
-    row: row => row.name ?? 'Main balance',
-  }
   // A link's pot: that pot's account, with only that pot in it.
   const scoped = scope ? checks.accounts.flatMap(account => { const rows = account.rows.filter(row => row.potId === scope); return rows.length ? [{ ...account, rows }] : [] }) : []
   const mine = own ? checksFor(checks, person) : checks.accounts
@@ -122,7 +141,7 @@ export function CheckPots({ document, setDocument, person: linkPerson, potId, to
       {record ? <CheckRecord latest={latest} count={rows.length} onAgain={() => setAgain(true)}/> : <>
         {scoped.length > 0 && <p className="check-pots-scope">Just {names.row(scoped[0]!.rows[0]!)} · <button type="button" className="button button--quiet" onClick={() => setScope(null)}>All {own ? 'your' : ''} pots</button></p>}
         {!rows.length && <p className="check-pots-none">No pots to check.</p>}
-        {shown.map(account => <AccountCheck key={account.accountId} document={document} setDocument={setDocument} account={account} names={names} by={by} today={today} now={now} onSaved={confirm} drafts={drafts} ready={embedded && account === shown[0]} onTyping={(id, on) => setTyping(current => on ? [...current.filter(row => row !== id), id] : current.filter(row => row !== id))} rowsIn={base => rowsIn(bank?.appliedBase(base) ?? base.document)}/>)}
+        {shown.map(account => <AccountCheck key={account.accountId} document={document} setDocument={setDocument} account={account} names={names} by={by} today={today} now={now} onSaved={confirm} drafts={drafts} ready={embedded && account === shown[0]} onTyping={(id, on) => setTyping(current => on ? [...current.filter(row => row !== id), id] : current.filter(row => row !== id))} rowsIn={rowsIn}/>)}
         {!scoped.length && others.length > 0 && <OthersLine accounts={others} names={names} open={showOthers} onToggle={() => setShowOthers(value => !value)}/>}
       </>}
       {onDone && !typing.length && <p className="check-pots-done"><button type="button" className={record ? 'button button--primary' : 'button button--outline'} onClick={onDone}>Done</button></p>}
@@ -156,7 +175,7 @@ function CheckRecord({ latest, count, onAgain }: { latest?: string; count: numbe
 type Open = { key: string; kind: 'explain' | 'back' } | { key: string; kind: 'top-up'; pence: number } | null
 
 /** One account: its pots against the bank, then Everything matches · N. A checked account folds to one line. */
-function AccountCheck({ document, setDocument, account, names, by, today, now, onSaved, onTyping, rowsIn, drafts, ready }: { document: BudgetDocument; setDocument: Dispatch<SetStateAction<BudgetDocument>>; account: CheckAccount; names: Names; by?: string; today: string; now: () => Date; onSaved: (text: string) => void; onTyping: (accountId: string, typing: boolean) => void; drafts?: CheckDrafts; /** Put the cursor in the first field, once it has loaded. */ ready?: boolean; rowsIn: (base: EditBase) => CheckRow[] }) {
+function AccountCheck({ alone, document, setDocument, account, names, by, today, now, onSaved, onTyping, rowsIn, drafts, ready }: { /** `AccountBalance`. */ alone?: boolean; document: BudgetDocument; setDocument: Dispatch<SetStateAction<BudgetDocument>>; account: CheckAccount; names: Names; by?: string; today: string; now: () => Date; onSaved: (text: string) => void; onTyping: (accountId: string, typing: boolean) => void; drafts?: CheckDrafts; /** Put the cursor in the first field, once it has loaded. */ ready?: boolean; rowsIn: (base: EditBase) => CheckRow[] }) {
   const id = useId()
   const restored = () => account.rows.flatMap(row => { const draft = drafts?.get(row.key); return draft ? [{ key: row.key, ...draft }] : [] })
   const [typed, setTyped] = useState<Record<string, string>>(() => Object.fromEntries(restored().map(row => [row.key, row.text])))
@@ -197,7 +216,9 @@ function AccountCheck({ document, setDocument, account, names, by, today, now, o
   const report = useRef(onTyping)
   useEffect(() => { report.current = onTyping })
   useEffect(() => { report.current(account.accountId, hasTyped) }, [account.accountId, hasTyped])
-  if (all && !again && !Object.keys(typed).some(key => typed[key]?.trim())) return <section className="check-account card" aria-label={label}>
+  // Answered one at a time, on its own: they're not saved again with the rest.
+  const [answered, setAnswered] = useState<string[]>([])
+  if (!alone && all && !again && !Object.keys(typed).some(key => typed[key]?.trim())) return <section className="check-account card" aria-label={label}>
     <p className="check-account-done"><strong>{label}</strong><span><Check aria-hidden="true"/>{plural(account.rows.length, 'pot')} match{account.rows.length === 1 ? 'es' : ''} {bank}{account.lastAt ? ` · ${dayOf(account.lastAt)}` : ''}</span>
       <button type="button" className="button button--quiet" onClick={() => setAgain(true)}>Check again</button></p>
   </section>
@@ -229,7 +250,9 @@ function AccountCheck({ document, setDocument, account, names, by, today, now, o
   }
   const save = (row: CheckRow, pence: number, text: string, why?: { reason: PotCheckReason; note?: string }, first: (current: BudgetDocument) => BudgetDocument = current => current) => {
     if (!applyCheck([row], (current, at) => checkRow(first(current), row, pence, at, by, why))) return
-    clear(row.key); close(); onSaved(text)
+    clear(row.key); close()
+    if (alone && hand.some(other => other !== row && !answered.includes(other.key))) setAnswered([...answered, row.key])
+    else onSaved(text)
   }
   const matchAll = () => {
     if (!applyCheck(matching, (current, at) => checkMatching(current, matching, parsed, at, by))) return
@@ -239,10 +262,25 @@ function AccountCheck({ document, setDocument, account, names, by, today, now, o
     onSaved(`${label}: ${plural(matching.length, 'pot')} checked.`)
   }
 
-  return <section className="check-account card" aria-labelledby={`check-account-${account.accountId}`}>
-    <header className="check-account-head">
+  const toSave = hand.filter(row => !answered.includes(row.key) && (parsed.has(row.key) || row.north !== undefined))
+  const changed = toSave.filter(row => parsed.has(row.key) && gapOf(row, parsed.get(row.key)!) !== 0)
+  const [only] = toSave, single = hand.length === 1 && only
+  const saveAll = () => {
+    if (!applyCheck(toSave, (current, at) => toSave.reduce((next, row) => checkRow(next, row, parsed.get(row.key) ?? row.north!, at, by), current))) return
+    setTyped({}); close()
+    onSaved(`${label}: ${plural(toSave.length, 'pot')} checked.`)
+  }
+  /** On its own, what a changed figure can be besides saved. */
+  const answersFor = (row: CheckRow, gap: number) => spentOutsideGap(row, gap)
+    ? <><button type="button" className="button button--quiet" onClick={() => save(row, parsed.get(row.key)!, `${names.row(row)}: something else. North follows ${bank} from here.`, { reason: 'other' })}>It’s something else</button>
+      <span className="supporting">The {pounds(-gap)} will be recorded as spent outside the Amex.</span></>
+    : <>{gap < 0 && <button type="button" className="button button--quiet" onClick={() => setOpen({ key: row.key, kind: 'top-up', pence: -gap })}>Top up</button>}
+      <button type="button" className="button button--quiet" onClick={() => setOpen({ key: row.key, kind: 'explain' })}>Explain</button></>
+
+  return <section className={`check-account card${alone ? ' check-account--alone' : ''}`} {...alone ? { 'aria-label': label } : { 'aria-labelledby': `check-account-${account.accountId}` }}>
+    {!alone && <header className="check-account-head">
       <h2 className="section-title" id={`check-account-${account.accountId}`}>{label}</h2>
-    </header>
+    </header>}
     <div className="check-table" role="table" aria-label={`${label} against ${bank}`}>
       <div className="check-table-head" role="row"><span role="columnheader">Pot</span><span role="columnheader">{hand.length ? 'North has' : `In ${bank}`}</span><span role="columnheader">{hand.length > 0 && `${bank} shows`}</span><span role="columnheader">Result</span></div>
       {account.rows.map((row, index) => {
@@ -257,7 +295,7 @@ function AccountCheck({ document, setDocument, account, names, by, today, now, o
         const topUp = opened && open?.kind === 'top-up' ? open : null, target = { kind: 'pot' as const, potId: row.potId }
         const back = bankGap > 0 ? extraBack(document, bankGap) : row.kind === 'amex' && gap && gap > 0 ? extraBack(document, extraIn(shows!)) : undefined
         const elseButton = (onClick: () => void) => <button type="button" className="button button--quiet" onClick={onClick}>It’s something else</button>
-        const from = row.bank && (row.since ? <span className="check-ok"><Check aria-hidden="true"/>From {row.bank.name} · {timeWhen(checkTime(row.check!), today)}</span>
+        const from = row.bank && (isClosed(document, row.potId) ? <span className="check-todo">Closed at {row.bank.name} · unlink it in Settings</span> : row.since ? <span className="check-ok"><Check aria-hidden="true"/>From {row.bank.name} · {timeWhen(checkTime(row.check!), today)}</span>
           : <span className="check-todo">From {row.bank.name} · {timeWhen(checkTime(row.check!), today)}</span>)
         const result = from ? row.outsidePence || row.bank!.aheadPence || bankGap ? <span className="check-gap">{from}
             {bankGap ? <strong>{bankGap < 0 ? `${pounds(-bankGap)} short` : `${pounds(bankGap)} more than its bills need`}</strong>
@@ -268,6 +306,8 @@ function AccountCheck({ document, setDocument, account, names, by, today, now, o
             </span>}
             {!!row.outsidePence && <span className="check-actions">{elseButton(() => { setDocument(current => data ? notSpentOutside(current, data, row.potId, today) : current); onSaved(`${name}: something else.`) })}</span>}</span> : from
           : invalid.has(row.key) ? <FieldError id={`${fieldId}-error`}>Enter it like 1240.00</FieldError>
+          : alone && gap ? <span className="check-gap">{pounds(Math.abs(gap))} {gap > 0 ? 'more' : 'less'} in {bank}{!single && <span className="check-actions">{answersFor(row, gap)}</span>}</span>
+          : alone && shows === undefined ? <span className="check-todo">{row.check ? `Last checked ${timeWhen(checkTime(row.check), today)}` : 'Not checked yet · type it'}</span>
           : gap && spentOutsideGap(row, gap) ? <span className="check-gap is-counted"><span className="check-ok"><Check aria-hidden="true"/>{bank} has {pounds(-gap)} less · counted as spent outside the Amex</span>
             <span className="check-actions">{elseButton(() => save(row, shows!, `${name}: something else. North follows ${bank} from here.`, { reason: 'other' }))}</span></span>
           : gap ? <span className="check-gap"><strong>{row.kind === 'amex' && gap < 0 ? `${pounds(-gap)} short` : `${pounds(Math.abs(gap))} ${gap > 0 ? 'more' : 'less'} in ${bank}`}</strong>
@@ -286,7 +326,7 @@ function AccountCheck({ document, setDocument, account, names, by, today, now, o
         return <div key={row.key} className={`check-row${gap ? ' is-gap' : ''}${row.bank ? ' check-row--bank' : ''}`} role="row">
           <span role="cell" className="check-name">{name}</span>
           <span role="cell" className="check-north">{row.bank ? pounds(row.bank.pence) : row.north === undefined ? '—' : pounds(row.north)}
-            {!!row.toMove && <small>{row.left !== undefined ? `${pounds(row.left)} left + ` : 'with '}{pounds(row.toMove)} to move</small>}</span>
+            {!!row.toMove && !isStaleCardMove(document, { kind: 'pot', potId: row.potId }, stale) && <small>{row.left !== undefined ? `${pounds(row.left)} left + ` : 'with '}{pounds(row.toMove)} to move</small>}</span>
           <span role="cell" className="check-input">{!row.bank && <input ref={row === hand[0] ? first : undefined} aria-label={`${name} in ${bank}`} inputMode="decimal" value={text} aria-invalid={invalid.has(row.key) || undefined} aria-describedby={invalid.has(row.key) ? `${fieldId}-error` : undefined}
             onChange={event => { setTypedOn({ ...typedOn, [row.key]: edit.capture() }); setKept(undefined); setTyped({ ...typed, [row.key]: event.target.value }); if (open?.key === row.key) close() }}/>}</span>
           <span role="cell" className="check-result" aria-live="polite">{result}</span>
@@ -317,7 +357,11 @@ function AccountCheck({ document, setDocument, account, names, by, today, now, o
       })}
     </div>
     {keptShown && <FieldError alert>{keptShown}</FieldError>}
-    {matching.length > 0 && <p className="check-account-foot">
+    {alone && toSave.length > 0 && !invalid.size && !open && <p className="check-account-foot">
+      <button type="button" className="button button--primary" onClick={saveAll}>{single ? `${changed.length ? 'Save' : 'Still'} ${pounds(parsed.get(only!.key) ?? only!.north!)}` : changed.length ? `Save ${plural(toSave.length, 'balance')}` : `Everything matches · ${toSave.length}`}</button>
+      {single && !!changed.length && !!gapOf(only!, parsed.get(only!.key)!) && answersFor(only!, gapOf(only!, parsed.get(only!.key)!)!)}
+    </p>}
+    {!alone && matching.length > 0 && <p className="check-account-foot">
       <button type="button" className="button button--primary" onClick={matchAll}>{matching.every(row => row.north === undefined) ? matching.length === 1 ? 'Save balance' : `Save ${matching.length} balances` : `${left ? 'Everything else matches' : 'Everything matches'} · ${matching.length}`}</button>
       {left > 0 && <span>{plural(left, 'pot')} {left === 1 ? 'needs' : 'need'} a figure or an answer first</span>}
     </p>}

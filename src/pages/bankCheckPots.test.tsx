@@ -46,6 +46,15 @@ it.each([['every pot is linked', JOINT_POTS], ['some are', ['bills', 'amex-pot']
   expect(rows.map(cells => within(cells).getAllByRole('cell').length)).toEqual(rows.map(() => headings.length))
 })
 
+it('says nothing of what’s to move out of a pot while its bank can’t be asked', () => {
+  open(baselineDocument())
+  expect(row('Groceries')).toHaveTextContent(/£[\d.,]+ to move/)
+  cleanup()
+  open(baselineDocument(), read(), { refresh: 'failed', lastGoodAt: () => at(8, 12) })
+  expect(row('Groceries')).toHaveTextContent('£4,000.00')
+  expect(row('Groceries')).not.toHaveTextContent('to move')
+})
+
 it('gives the day when that was earlier', () => {
   open(baselineDocument(), read([], JOINT_POTS, at(21, 5, 14)))
   expect(row('Bills')).toHaveTextContent('From Made-up bank · 14/12 21:05')

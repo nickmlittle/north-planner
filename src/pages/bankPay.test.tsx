@@ -72,6 +72,14 @@ it('says to check the bill while the bank can’t be reached, and nothing of wha
   expect(names()).not.toContain('Paid another way')
 })
 
+it('gives no amount to move first while a pot it comes from can’t be checked, but still the way to Moves', () => {
+  const at = noon('2026-12-15').toISOString()
+  open('2026-12-15', { bank: { lastGoodAt: potId => potId === 'groceries' ? new Date(2026, 11, 14, 8, 12).toISOString() : at } })
+  expect(document.body).not.toHaveTextContent(/£[\d.,]+ to move first/)
+  expect(screen.getByText(/^Money may still need moving first/)).toBeInTheDocument()
+  expect(names()).toContain('Move')
+})
+
 it('says nothing of a shortfall while money that left the pot is still to explain', () => {
   open('2026-12-15', { pence: 100, moves: [bankMove('out', 'amex-pot', -PENCE - 100, '2026-12-14T09:00:00.000Z')] })
   expect(document.body).not.toHaveTextContent(/short|covers it/)

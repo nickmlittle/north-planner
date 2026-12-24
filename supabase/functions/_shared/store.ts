@@ -31,7 +31,10 @@ type Refused<Reason extends string> = { refused: Reason }
 export interface Store {
   beginConnection(member: Member, provider: string, stateHash: string, stateExpiresAt: string): Promise<{ connectionId: string } | Refused<'unavailable' | 'stopped' | 'already-connected'>>
   beginApprovalAgain(member: Member, connectionId: string, stateHash: string, stateExpiresAt: string): Promise<{ connectionId: string; provider: string } | Refused<'unavailable' | 'stopped'>>
-  claimState(stateHash: string): Promise<{ connectionId: string; provider: string } | undefined>
+  /** Uses up the sign-in, and holds the provider's code until its ticket is claimed. False when nothing is held. */
+  holdCode(stateHash: string, code: string | undefined, ticketHash: string, expiresAt: string): Promise<boolean>
+  /** The code, once, for the active member who started the sign-in. Anyone else's try throws it away. */
+  claimCode(member: Member, ticketHash: string): Promise<{ connectionId: string; provider: string; code: string } | undefined>
   saveTokens(connectionId: string, providerUserId: string, tokens: Tokens): Promise<boolean>
   /** False when the pair being replaced isn't the newest, or the connection has ended. */
   renewTokens(connectionId: string, version: number, tokens: Tokens): Promise<boolean>
@@ -65,7 +68,20 @@ export interface Store {
   /** Ends it and deletes its tokens. The access comes back only so it can be ended at the provider. */
   endConnection(member: Member, connectionId: string): Promise<{ provider: string; access?: string } | undefined>
   deleteData(member: Member, connectionId: string): Promise<boolean>
+  /** Those the next `endIdle` ends, while their access still works. */
+  idleConnections(): Promise<string[]>
   endIdle(): Promise<number>
+
+  /**
+   * How long until messages may start a refresh, for the one that is to wait. Nothing when another is already waiting,
+   * whose refresh will start after this, or when the connection may not run.
+   */
+  waitForMessages(held: Holder, atLeastMs: number): Promise<number | undefined>
+  /** False when the wait has passed to someone else. */
+  endMessageWait(held: Holder): Promise<boolean>
+  /** `key` is secret. `due`: they should be looked at by the next good refresh. */
+  readWebhooks(connectionId: string): Promise<{ key: string; due: boolean } | undefined>
+  setWebhooksDue(connectionId: string, due: boolean): Promise<void>
 }
 
 type Json = Record<string, unknown>
@@ -98,9 +114,10 @@ export function databaseStore(database: Database): Store {
       const answer = has(await run('begin_approval_again', asking.userId, asking.membershipId, connectionId, stateHash, stateExpiresAt))!
       return text(answer.connection_id) ? { connectionId, provider: String(answer.provider) } : { refused: answer.refused as 'unavailable' }
     },
-    async claimState(stateHash) {
-      const answer = has(await run('claim_connection_state', stateHash))
-      return answer && { connectionId: String(answer.connection_id), provider: String(answer.provider) }
+    async holdCode(stateHash, code, ticketHash, expiresAt) { return await run('hold_connection_code', stateHash, code ?? null, ticketHash, expiresAt) === true },
+    async claimCode(asking, ticketHash) {
+      const answer = has(await run('claim_connection_code', asking.userId, asking.membershipId, ticketHash))
+      return answer && { connectionId: String(answer.connection_id), provider: String(answer.provider), code: String(answer.code) }
     },
     async saveTokens(connectionId, providerUserId, tokens) {
       return await run('save_connection_tokens', connectionId, providerUserId, tokens.access, tokens.refresh ?? null, tokens.expiresAt) === true
@@ -170,6 +187,18 @@ export function databaseStore(database: Database): Store {
       return answer && { provider: String(answer.provider), access: text(answer.access) }
     },
     async deleteData(asking, connectionId) { return await run('delete_connection_data', asking.userId, asking.membershipId, connectionId) === true },
+    async idleConnections() { return await run('idle_connections') as string[] },
     async endIdle() { return Number(await run('end_idle_connections')) },
+
+    async waitForMessages({ connectionId, holder }, atLeastMs) {
+      const answer = await run('wait_for_messages', connectionId, holder, atLeastMs)
+      return typeof answer === 'number' ? answer : undefined
+    },
+    async endMessageWait({ connectionId, holder }) { return await run('end_message_wait', connectionId, holder) === true },
+    async readWebhooks(connectionId) {
+      const answer = has(await run('read_connection_webhooks', connectionId))
+      return answer && { key: String(answer.key), due: answer.due === true }
+    },
+    async setWebhooksDue(connectionId, due) { await run('set_webhooks_due', connectionId, due) },
   }
 }

@@ -118,12 +118,13 @@ select is(tests.rows('select 1 from public.account_connections'), 0::bigint, 'a 
 select tests.note('ada', private.begin_connection(tests.fixture(1), tests.fixture(11), tests.fixture(21), 'made-up', 'hash-0', now() + interval '15 minutes') ->> 'connection_id');
 select is(private.begin_connection(tests.fixture(1), tests.fixture(11), tests.fixture(21), 'made-up', 'hash-1', now() + interval '15 minutes') ->> 'connection_id',
   tests.noted('ada'), 'starting again before signing in uses the same connection');
-select is(private.claim_connection_state('hash-0'), null, 'the first sign-in no longer works');
-select is(private.claim_connection_state('hash-unknown'), null, 'an unknown sign-in is refused');
-select is(private.claim_connection_state('hash-1') ->> 'connection_id', tests.noted('ada'), 'the current sign-in finds its connection');
-select is(private.claim_connection_state('hash-1'), null, 'a sign-in works once');
+select is(private.hold_connection_code('hash-0', 'code', 'ticket-0', now() + interval '1 minute'), false, 'the first sign-in no longer works');
+select is(private.hold_connection_code('hash-unknown', 'code', 'ticket-0', now() + interval '1 minute'), false, 'an unknown sign-in is refused');
+select private.hold_connection_code('hash-1', 'code', 'ticket-1', now() + interval '1 minute');
+select is(private.claim_connection_code(tests.fixture(1), tests.fixture(21), 'ticket-1') ->> 'connection_id', tests.noted('ada'), 'the current sign-in finds its connection');
+select is(private.hold_connection_code('hash-1', 'code', 'ticket-1', now() + interval '1 minute'), false, 'a sign-in works once');
 select private.begin_connection(tests.fixture(1), tests.fixture(11), tests.fixture(21), 'made-up', 'hash-late', now() - interval '1 second');
-select is(private.claim_connection_state('hash-late'), null, 'an expired sign-in is refused');
+select is(private.hold_connection_code('hash-late', 'code', 'ticket-1', now() + interval '1 minute'), false, 'an expired sign-in is refused');
 select is(private.save_connection_tokens(tests.noted('ada')::uuid, 'person-ada', 'token-a1', 'token-r1', now() + interval '30 hours'), true, 'the tokens are stored');
 select is(private.read_connection(tests.noted('ada')::uuid) #>> '{tokens,access}', 'token-a1', 'the server can read the access back');
 select is(private.read_connection(tests.noted('ada')::uuid) ->> 'state', 'awaiting-approval', 'the connection waits for approval');
@@ -424,19 +425,20 @@ select is(private.resume_household_sync(tests.fixture(1), tests.fixture(11), tes
 select is(private.connection_may_run(tests.noted('ada')::uuid), true, 'and it may run');
 reset role;
 -- Undone today, a month after connecting.
+savepoint idle;
 update public.account_connections set created_at = now() - interval '60 days' where id = tests.noted('ada')::uuid;
-create temporary table kept_setups as select id, state, finished_at from private.account_setups;
+update private.source_accounts set north_account_id = null, counts_from = null, moved_before_pence = null, linked_by_setup_id = null where fed_by_connection_id = tests.noted('ada')::uuid;
+update private.source_pots as pot set north_pot_id = null, counts_from = null, moved_before_pence = null, held_at_start_pence = null, linked_by_setup_id = null
+  from private.source_accounts as account where account.id = pot.source_account_id and account.fed_by_connection_id = tests.noted('ada')::uuid;
 update private.account_setups set state = 'undone', finished_at = now() where connection_id = tests.noted('ada')::uuid and finished_at is not null;
 set local role service_role;
 select is(private.end_idle_connections(), 0, 'a setup undone today has a month to be done again');
 reset role;
 update private.account_setups as made set finished_at = now() - interval '31 days' where made.finished_at is not null;
-savepoint idle;
 set local role service_role;
 select is(private.end_idle_connections(), 1, 'and then the daily job ends the connection');
 reset role;
 rollback to savepoint idle;
-update private.account_setups as made set state = kept.state, finished_at = kept.finished_at from kept_setups as kept where kept.id = made.id;
 update public.account_connections set created_at = now() where id = tests.noted('ada')::uuid;
 update public.household_memberships set revoked_at = now() where id = tests.fixture(22);
 set local role service_role;

@@ -186,7 +186,7 @@ export function MovesPage({ document, setDocument, onDone, onOpenMonth, today = 
   return <div className="page-frame page-frame--reading moves-page north-foundation">
     <PageHeader title="Moves" titleText="Moves" date={longDayDate(today)} basis={spendingBasis(review?.bringIn.through)}/>
     <p className="visually-hidden" role="status">{said}</p>
-    {!rows.length ? <>{model.isStale ? <EmptyState title={check.line ?? ''}>What’s left to move shows once it can be checked.</EmptyState> : <EmptyState title="Nothing to move">Everything sorted is already in the Amex pot.</EmptyState>}{coveredRows}</> : <div className="home-grid">
+    {!rows.length ? <>{model.isStale ? <EmptyState title={check.line ?? ''}>What’s left to move shows once {check.allClosed ? check.stale.size > 1 ? 'they’re unlinked' : 'it’s unlinked' : 'it can be checked'}.</EmptyState> : <EmptyState title="Nothing to move">Everything sorted is already in the Amex pot.</EmptyState>}{coveredRows}</> : <div className="home-grid">
       <section className="section" aria-labelledby="moves-title">
         <div className="section-head"><h2 className="section-title" id="moves-title">Moves</h2></div>
         <ul className="moves-card card">

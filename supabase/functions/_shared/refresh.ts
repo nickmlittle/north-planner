@@ -4,6 +4,7 @@ import { ProviderRefused, RECENT_DAYS, addDaysTo, type BankTransaction, type Pro
 import { readList } from './readList.ts'
 import { isDue, renewAccess } from './renew.ts'
 import type { Connection, FedAccount, Holder, Outcome, Rows } from './store.ts'
+import { keepWebhooks } from './webhooks.ts'
 
 /** `waiting`: the person hasn't finished approving, or North is still catching up. */
 export type RefreshResult = Outcome | 'busy' | 'stopped' | 'waiting'
@@ -11,12 +12,13 @@ export type RefreshResult = Outcome | 'busy' | 'stopped' | 'waiting'
 /** Read again each time, for anything the bank changed or listed late. */
 export const OVERLAP_DAYS = 3
 const BACK_OFF_MS = 5 * 60_000
-/** A bank can send several messages about one thing. Whatever is left after this waits for the next prompt. */
+/** Whoever is waiting for the answer gets it after this. A request of its own does whatever is still wanted. */
 const MOST_TURNS = 3
 
-/** The provider said to slow down a moment ago. */
-export const backingOff = (deps: Deps, { latest }: Connection) =>
-  latest?.outcome === 'limited' && !!latest.finishedAt && deps.now().getTime() - Date.parse(latest.finishedAt) < BACK_OFF_MS
+/** How long North still leaves a provider alone after it said to slow down. */
+export const backOffLeft = (deps: Deps, { latest }: Connection) =>
+  latest?.outcome === 'limited' && latest.finishedAt ? Math.max(0, Date.parse(latest.finishedAt) + BACK_OFF_MS - deps.now().getTime()) : 0
+export const backingOff = (deps: Deps, connection: Connection) => backOffLeft(deps, connection) > 0
 
 /** Why it may not refresh now, if it may not. */
 function notNow(deps: Deps, connection?: Connection): RefreshResult | undefined {
@@ -30,16 +32,19 @@ function notNow(deps: Deps, connection?: Connection): RefreshResult | undefined 
 export async function refreshConnection(deps: Deps, connectionId: string): Promise<RefreshResult> {
   const held = { connectionId, holder: deps.random() }
   let result: RefreshResult = 'busy'
-  for (let turn = 0; turn < MOST_TURNS; turn += 1) {
+  for (let turn = 1; ; turn += 1) {
     // Looked at afresh each time: the person may have signed in again while the last turn ran.
     const reason = notNow(deps, await deps.store.readConnection(connectionId))
     if (reason) return reason
     if (!await deps.store.takeLock(held, LOCK_SECONDS)) return result
     result = await updateOnce(deps, held)
     // Someone asked while this ran. What they wanted may have come too late for it, so it runs once more.
-    if (!await deps.store.releaseLock(held)) break
+    if (!await deps.store.releaseLock(held)) return result
+    if (turn === MOST_TURNS) {
+      await deps.startNext({ connectionId, work: 'refresh' }).catch((error: unknown) => { deps.log('fault', faultCode(error)) })
+      return result
+    }
   }
-  return result
 }
 
 /** An update that catching up has begun, and how far back that reaches. */
@@ -88,7 +93,9 @@ export async function updateOnce(deps: Deps, held: Holder, begun?: Begun): Promi
         failed = true
       }
     }
-    return await finish(failed ? 'failed' : 'good', reaches)
+    const outcome = await finish(failed ? 'failed' : 'good', reaches)
+    if (outcome === 'good') await keepWebhooks(deps, held, provider.adapter(access), saved.accounts, !!begun || saved.accounts.some(row => !row.closed && !open.has(row.sourceAccountId)))
+    return outcome
   } catch (error) {
     const reason = error instanceof ProviderRefused ? error.reason : undefined
     if (!reason) deps.log('fault', faultCode(error))
