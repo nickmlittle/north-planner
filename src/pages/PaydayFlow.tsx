@@ -193,7 +193,7 @@ export function PaydayFlow({ document, setDocument, month, person: routePerson, 
   const stepText = (step: PaydayStepLine) => {
     const to = step.kind === 'move' ? potName(step.to) : step.netting ? name(step.netting.personId) : label(step.to)
     const verb = alreadyCovered(step) ? step.kind === 'send' ? 'Already sent' : 'Already moved' : step.kind === 'send' ? 'Send' : 'Move'
-    if (isPlanOnly(step)) return `${pounds(movePence(step))} to ${to}`
+    if (isPlanOnly(step)) return `${pounds(step.amount)} to ${to}`
     return `${verb} ${pounds(apartOf(step)?.pence ?? movePence(step))}${step.changedFrom !== undefined && !alreadyCovered(step) ? ' more' : ''} to ${to}`
   }
   /** One move: Copy and Sent it until it's made, then when it was and Undo. Early is before the money it needs has arrived. */

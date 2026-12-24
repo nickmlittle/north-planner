@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from 'react'
+import { useCallback, useContext, useEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from 'react'
 import type { BudgetDocument } from '../domain/budgetDocument'
 import { localDate } from '../domain/cardTracker'
 import { changesSince } from '../domain/setup/afterwards'
@@ -11,7 +11,7 @@ import { setupDataFor } from './bankRows'
 import type { HouseholdBudgetScope } from './householdBudgetApi'
 import { refreshConnection } from './refreshConnection'
 import { useSharedEditing } from './sharedEditing'
-import { useSaveLanded } from './sharedRecovery'
+import { SharedRecoveryContext, useSaveLanded } from './sharedRecovery'
 import { TRY_AGAIN } from './useApprove'
 
 export type SetupPlace = 'match' | 'balances' | 'finish'
@@ -52,14 +52,14 @@ export function useSetup({ document, setDocument, scope, connectionId, onFinishe
   document: BudgetDocument; setDocument: Dispatch<SetStateAction<BudgetDocument>>; scope: HouseholdBudgetScope; connectionId: string
   onFinished: (preview: Preview, setupId: string) => void; onEnded: () => void
 }): { kind: 'loading' } | { kind: 'failed'; again: () => void } | { kind: 'ready'; work: SetupWork } {
-  const shared = useSharedEditing(), bank = useBank(), saveLanded = useSaveLanded(), today = localDate()
+  const shared = useSharedEditing(), bank = useBank(), saveLanded = useSaveLanded(), recovery = useContext(SharedRecoveryContext), today = localDate()
   // A save that's held up has no base to give, so the budget as it last was stands in.
   const base = useMemo(() => shared?.capture()?.document, [shared, document]) // eslint-disable-line react-hooks/exhaustive-deps -- `document` changes with what is captured
   const [kept, setKept] = useState(base)
   if (base && base !== kept) setKept(base)
   const saved = base ?? kept
-  const now = useRef({ saved, shared, onFinished, onEnded })
-  useEffect(() => { now.current = { saved, shared, onFinished, onEnded } })
+  const now = useRef({ saved, shared, recovery, onFinished, onEnded })
+  useEffect(() => { now.current = { saved, shared, recovery, onFinished, onEnded } })
 
   const [look, setLook] = useState<Look | 'failed'>()
   const [draft, setDraft] = useState<SetupDraft>()
@@ -152,6 +152,8 @@ export function useSetup({ document, setDocument, scope, connectionId, onFinishe
     if (refreshed === 'lost') return { kind: 'lost' }
     // It may have been finished already, by a press whose answer never came or on another device. Reading setup now would start another.
     if (await isDone()) { now.current.onFinished(checked, setupId); return { kind: 'idle' } }
+    // The other adult may have saved while this page stayed open. With something of this device's still to save there's no going past it.
+    if (now.current.recovery?.save === 'saved') await now.current.recovery.refresh()
     const next = await read(), budget = now.current.shared?.capture()?.document
     if (!next) return { kind: 'lost' }
     if (!budget) return { kind: 'failed', problem: NOT_SAVED }

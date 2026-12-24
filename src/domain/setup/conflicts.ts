@@ -316,9 +316,22 @@ export function findCardMoney(scene: Scene, before: Agreed): Found {
     const checked = checkedOf(document, potId)?.at ?? ''
     return sign * (total(source.items.filter(row => row.at > checked)) - total(source.byHand.filter(row => row.at > checked)))
   }
+  /** When the money that isn't recorded moved: a move recorded for the same amount is left out. */
+  const daysOf = ({ items, byHand }: Source) => {
+    const recorded = byHand.map(row => row.pence)
+    const rest = items.filter(row => { const index = recorded.indexOf(row.pence); if (index >= 0) recorded.splice(index, 1); return index < 0 })
+    return onDays((rest.length ? rest : items).map(row => row.at))
+  }
   const claimSource = (source: Source, from: string, key?: string) => {
-    const days = onDays(source.items.map(row => row.at)), amount = gross(source), rest = facts(source), isIn = amount > 0
+    const days = daysOf(source), amount = gross(source), rest = facts(source), isIn = amount > 0
     if (!amount || !source.items.length) return
+    if (!isIn && !source.items.some(row => row.pence < 0)) {
+      // Recorded by hand and not made. Nothing at the bank went back.
+      const why = `North has ${money(amount)} more moved from ${from} than ${bankOf(scene, hub)} shows`
+      claims.push({ potId: hub, pence: claimAt(hub, source, 1), ...source.key === main ? { isMain: true as const } : {}, why, ...rest, ...key ? { key } : {} })
+      if (isNew(source.potId)) claims.push({ potId: source.potId!, pence: claimAt(source.potId!, source, -1), why: `North has ${money(amount)} more moved to ${hubName(scene)} than ${bankOf(scene, hub)} shows`, ...rest, ...key ? { key } : {} })
+      return
+    }
     claims.push({ potId: hub, pence: claimAt(hub, source, 1), ...source.key === main ? { isMain: true as const } : {}, why: isIn ? `${money(amount)}${extra(source)} came in from ${from} ${days}` : `${money(amount)}${extra(source)} went back to ${from} ${days}`, ...rest, ...key ? { key } : {} })
     if (isNew(source.potId)) claims.push({ potId: source.potId!, pence: claimAt(source.potId!, source, -1), why: isIn ? `${money(amount)}${extra(source)} went to ${hubName(scene)} ${days}` : `${money(amount)}${extra(source)} came back from ${hubName(scene)} ${days}`, ...rest, ...key ? { key } : {} })
   }
@@ -360,7 +373,7 @@ export function findCardMoney(scene: Scene, before: Agreed): Found {
   for (const ask of asks) {
     const { source, potId, pence } = ask, wanted = Math.max(0, pending.get(`pot:${potId}`) ?? 0), key = `card-money:${potId}:${pence}:${wanted}:${source.items.map(row => row.id).join()}`
     const isShared = (pending.get(main) ?? 0) > 0
-    const left = wanted - pence, days = onDays(source.items.map(row => row.at)), from = plainName(scene, potId)
+    const left = wanted - pence, days = daysOf(source), from = plainName(scene, potId)
     const options: Option[] = [
       { id: 'yes', label: 'It was for purchases still to move', detail: left ? `${money(left)} to move, not ${money(wanted)}` : `Nothing more to move, not ${money(wanted)}`, ...isSuggested(ask) ? { suggested: true as const } : {} },
       { id: 'other', label: 'It was something else', detail: `${money(wanted)} still to move. The ${potName(scene, hub)} pot keeps the ${money(ask.gross)} for ${isShared ? 'other' : 'later'} purchases` },

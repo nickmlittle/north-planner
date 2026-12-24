@@ -155,9 +155,9 @@ export function PotSheet({ document, setDocument, potId, month, today, staleThro
   // Find asks for what the pot still needs until it's copied or a source is taken; from then it holds the amount that was shown.
   const [finding, setFinding] = useState<Finding | null>(() => find && detail?.state === 'short' ? { choice: {} } : null)
   const findPence = finding?.held?.pence ?? detail?.pence ?? 0
-  const sources = finding ? topUpSources(document, { kind: 'pot', potId }, today) : []
-  const usual = finding ? usualCover(document, potId) : undefined
   const { stale: stalePots, lineFor } = useBankCheck(document, today)
+  const sources = finding ? topUpSources(document, { kind: 'pot', potId }, today, stalePots) : []
+  const usual = finding ? usualCover(document, potId) : undefined
   const view = coverView({ sources, usual, pence: findPence, choice: finding?.choice ?? {}, held: !!finding?.held })
   const choose = (choice: CoverChoice) => setFinding(current => current && { ...current, choice })
   const amountCopy = useAmountCopy(findPence)

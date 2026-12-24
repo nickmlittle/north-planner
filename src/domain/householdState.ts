@@ -16,7 +16,7 @@ import { extraSteps, liveOn, payInNeeds } from './liveOn'
 import { resolveBudget, type BudgetDestination } from './monthlyBudget'
 import { paydayArrivals, type Arrival } from './paydayCard'
 import { arrivalDate, payState } from './payConfirmation'
-import { movesAreStale } from './moves'
+import { MAY_NEED_MOVING, movesAreStale } from './moves'
 import { copyPenceOf, movesLeft, movesLeftText, nextStepOf, stepOpen, toMake, type MovesLeft } from './paydayFlow'
 import { HOUSEHOLD } from './personTransfers'
 import { potGroup } from './potKinds'
@@ -344,7 +344,7 @@ export function householdState(document: BudgetDocument, today: string = localDa
     const billName = `${monthName(bill.closeDate.slice(0, 7))} bill`
     const soon = daysBetween(today, bill.dueDate) <= TASK_DUE_DAYS
     const fromPot = `${pounds(bill.billPence)} from ${amexPot}`
-    const first = hubStale ? bill.toSort ? `${plural(bill.toSort, 'transaction')} to sort first` : fromPot : bill.toMovePence > 0 ? `${pounds(bill.toMovePence)} to move first` : bill.shortPence > 0 ? shortBecause(document, bill, lent, person === 'both' ? name : id => id === person ? 'you' : name(id)) : bill.toSort ? `${plural(bill.toSort, 'transaction')} to sort first` : bill.fromPot ? fromPot : pounds(bill.billPence)
+    const first = hubStale ? bill.toSort ? `${plural(bill.toSort, 'transaction')} to sort first` : fromPot : bill.toMovePence > 0 ? staleMoves ? MAY_NEED_MOVING : `${pounds(bill.toMovePence)} to move first` : bill.shortPence > 0 ? shortBecause(document, bill, lent, person === 'both' ? name : id => id === person ? 'you' : name(id)) : bill.toSort ? `${plural(bill.toSort, 'transaction')} to sort first` : bill.fromPot ? fromPot : pounds(bill.billPence)
     const late = hubLinked && bill.dueDate < today, bank = hubLinked ? bankName(document, hub!) : ''
     const note = hubStale ? options.checkingBank ? `Checking ${bank}…` : `Can’t check ${bank}. Check the bill isn’t already paid.` : late ? `${bank} doesn’t show this payment.` : undefined
     // Pay, for a bill ready to pay, is available 7 days before it's due and can be Next before that; a bill not ready

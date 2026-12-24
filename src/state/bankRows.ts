@@ -100,7 +100,7 @@ export function undoable(rows: AccountRows, saved: BudgetDocument, connection: A
   const starts = linkedSources(rows, saved).flatMap(source => connectionOf(rows, source)?.id === connection.id && source.row.countsFrom ? [isoTime(source.row.countsFrom)] : [])
   const countsFrom = starts.filter(at => Date.parse(at) <= Date.parse(finished.finishedAt)).sort().at(-1)
   if (!countsFrom) return undefined
-  return { pots: starts.filter(at => at === countsFrom).length, effect: undoEffect(saved, accountDataFor(rows, saved), { finishedAt: finished.finishedAt, countsFrom }) }
+  return { pots: starts.filter(at => at === countsFrom).length, effect: undoEffect(saved, accountDataFor(rows, saved), { finishedAt: finished.finishedAt, countsFrom, ...connection.connectedAt ? { connectedAt: connection.connectedAt } : {} }) }
 }
 
 /** A connection's accounts and pots. The other adult's linked pot can come without its account, and there is one connection for each provider, so it's theirs. */

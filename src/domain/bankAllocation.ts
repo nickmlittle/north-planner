@@ -1,6 +1,6 @@
 import { isoTime, senderOf, type NamedMove } from './bankMoveNames'
 import { linkedAdults, linkOf, type AccountData } from './accountData'
-import { bankIdOf, recordKey } from './bankRecords'
+import { BEFORE_LINK, HELD_AT_LINK, bankIdOf, recordKey } from './bankRecords'
 import type { BudgetDocument } from './budgetDocument'
 import { loopMoveRows } from './cardLoop'
 import { cardTracker, destinationKey, type MovedAhead, type MovedLine, type SetAsideMove } from './cardTracker'
@@ -100,8 +100,8 @@ export function allocateSetAside(document: BudgetDocument, data: AccountData, na
   }
 
   // ——— What the bank shows ———
-  for (const link of data.links) if (usable.has(link.potId) && link.potId !== potId) put(sourcePool({ kind: 'pot', potId: link.potId }), idOf(link.provider, `before:${link.potId}`), isoTime(link.countsFrom), Math.max(0, link.movedBeforePence))
-  put(sourcePool({ kind: 'account', accountId: accountOf(budget, { kind: 'pot', potId })! }), idOf(hub.provider, `held:${potId}`), isoTime(hub.countsFrom), Math.max(0, hub.heldAtStartPence))
+  for (const link of data.links) if (usable.has(link.potId) && link.potId !== potId) put(sourcePool({ kind: 'pot', potId: link.potId }), idOf(link.provider, `${BEFORE_LINK}${link.potId}`), isoTime(link.countsFrom), Math.max(0, link.movedBeforePence))
+  put(sourcePool({ kind: 'account', accountId: accountOf(budget, { kind: 'pot', potId })! }), idOf(hub.provider, `${HELD_AT_LINK}${potId}`), isoTime(hub.countsFrom), Math.max(0, hub.heldAtStartPence))
   for (const move of named) {
     if (move.potId !== potId && move.otherPotId !== potId && !(move.answer?.kind === 'between-pots' && move.answer.otherPotId === potId)) continue
     const from = setAsideSource(document, data, move, potId)

@@ -30,17 +30,19 @@ export function changesSince(checked: Preview, now: Preview): { changes: PotChan
 
 /**
  * What undoing would do. It can't be done once money has moved in or out of one of the setup's pots after Finish: `late` is
- * that move. Payday moves the bank made since the look-back are open again, for someone to tick. The server decides again
- * when it's done, and knows of moves in pots that aren't linked.
+ * that move. Payday moves made since the bank was connected are open again, for someone to tick, setup's agreed ones too.
+ * The server decides again when it's done, and knows of moves in pots that aren't linked.
  */
-export function undoEffect(document: BudgetDocument, data: AccountData, finished: { finishedAt: string; countsFrom: string }): { late?: { potId: string; at: string }; reopened: Array<{ potId: string; pence: number; at: string }> } {
-  const from = isoTime(finished.countsFrom), end = Date.parse(finished.finishedAt)
+export function undoEffect(document: BudgetDocument, data: AccountData, finished: { finishedAt: string; countsFrom: string; connectedAt?: string }): { late?: { potId: string; at: string }; reopened: Array<{ potId: string; pence: number; at: string }> } {
+  const from = isoTime(finished.countsFrom), end = Date.parse(finished.finishedAt), since = Date.parse(finished.connectedAt ?? from)
   const mine = new Map(data.links.filter(link => link.countsFrom === from).map(link => [link.sourceId, link.potId]))
   const late = data.moves.filter(move => mine.has(move.sourcePotId) && Date.parse(move.at) > end).sort((a, b) => Date.parse(a.at) - Date.parse(b.at))[0]
   const reopened = nameMoves(document, data).flatMap(move => {
-    if (move.name !== 'payday' || !move.planned || !('stepKey' in move.planned) || move.moves.some(row => row.accepted) || Date.parse(move.at) < Date.parse(from)) return []
+    // One agreed in setup has its step as an answer.
+    const step = move.answer ?? (move.name === 'payday' ? move.planned : undefined)
+    if (step?.kind !== 'planned' || !('stepKey' in step) || Date.parse(move.at) < since) return []
     // Someone's own tick stands, so it isn't open again.
-    const { month, stepKey } = move.planned, into = extraPot(stepKey)?.potId ?? stepKey.slice(stepKey.indexOf(':move:') + 6)
+    const { month, stepKey } = step, into = extraPot(stepKey)?.potId ?? stepKey.slice(stepKey.indexOf(':move:') + 6)
     return document.ticks?.[month]?.[stepKey] || ![...mine.values()].includes(into) ? [] : [{ potId: into, pence: Math.abs(move.pence), at: move.at }]
   })
   return { ...late ? { late: { potId: mine.get(late.sourcePotId)!, at: isoTime(late.at) } } : {}, reopened }

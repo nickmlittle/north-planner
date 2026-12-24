@@ -81,7 +81,7 @@ export function TransferMove({ document, month, today, step, people, last, check
   const covered = alreadyCovered(step)
   const byBank = open && !covered && bankMakesStep(document, step), planOnly = open && isStaleStep(document, step, check.stale)
   const part = byBank && step.changedFrom !== undefined, apart = movedApart(document, step, check.moved(month)), fromBank = !!step.ticked && isFromBank(step.ticked)
-  const pence = apart?.pence ?? movePence(step)
+  const pence = planOnly ? step.amount : apart?.pence ?? movePence(step)
   const made = step.kind === 'send' ? 'sent' : 'moved'
   const lead = !open ? apart || fromBank ? movedText(timeWhen(apart?.at ?? step.ticked!.at, today), step, apart) : madeText(step, today) : planOnly ? 'Planned' : covered ? `Already ${made}` : step.kind === 'send' ? 'Send' : 'Move'
   const facts = [

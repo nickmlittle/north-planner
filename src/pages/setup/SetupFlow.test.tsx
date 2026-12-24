@@ -260,6 +260,18 @@ it('asks the bank before it finishes, and shows only what’s new', async () => 
   expect(server.finished).toHaveLength(1)
 })
 
+it('sees what the other adult saved while this page stayed open, before it finishes', async () => {
+  const server = serverWith()
+  show(server)
+  await toFinish()
+  // Nothing has told this page yet.
+  server.revision += 1
+  server.budget = { ...server.budget, budget: { ...server.budget.budget, pots: server.budget.budget.pots.map(pot => pot.id === 'rent' ? { ...pot, name: 'Flat' } : pot) } }
+  await press('Finish')
+  await heading('Match your pots')
+  expect(server.finished).toEqual([])
+})
+
 it('asks when what the bank brought needs an answer, and finishes only once it has one', async () => {
   const server = serverWith({ document: setupHousehold({ ticked: ['bills', 'holidays', 'ada-holidays'], balances: { tax: 75000 } }), found: bankRows({ balances: { tax: 75000 }, moves: paydayMoves(['bills', 'holidays', 'ada-holidays']) }) })
   show(server)

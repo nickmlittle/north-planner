@@ -116,8 +116,9 @@ function shownLines(now: Lines, after: Lines, main: boolean, card: string): PotC
 }
 const sameLines = (a: Lines, b: Lines) => KEYS.every(key => { const [was, is] = beside(key, a, b); return was === is })
 
-/** Money that explains nothing else, joined as one reason. */
-const joinWhy = (parts: readonly string[]) => [...new Set(parts)].filter(Boolean).join(', and ')
+const ADDED = 'Added to North'
+/** Every reason as one sentence. One that ends in "North can’t tell why." comes last. */
+const joinWhy = (parts: readonly string[]) => { const said = [...new Set(parts)].filter(Boolean), isEnd = (part: string) => part.endsWith('.'); return [...said.filter(part => !isEnd(part)), ...said.filter(isEnd)].join(', and ') }
 
 /** Everything the steps show, and what Finish sends, from the budget as it is now. */
 export function previewSetup(saved: BudgetDocument, setup: SetupData, draft: SetupDraft, today: string): Preview {
@@ -139,7 +140,8 @@ export function previewSetup(saved: BudgetDocument, setup: SetupData, draft: Set
 
   // ——— Before and after ———
   const before = applyBank(document, setup.existing, today), added = new Set(matching.added.map(pot => pot.id)), linked = new Set(links.map(link => link.potId))
-  const nowLines = linesOf(before, document.budget.pots, today), afterLines = linesOf(applied, document.budget.pots, today)
+  // One that's being added has no figures yet.
+  const nowLines = new Map([...linesOf(before, document.budget.pots, today)].map(([id, lines]): [string, Lines] => [id, added.has(id) ? {} : lines])), afterLines = linesOf(applied, document.budget.pots, today)
   const claims = [...payday.claims, ...cardMoney.claims], conflicts = [...groupPayday(scene, payday), ...cardMoney.conflicts]
   const countsFrom = isoTime(setup.lookedBackAt), sourceOf = new Map(links.map(link => [link.potId, link]))
   const checkedAt = (id: string) => checkedOf(before, id)?.at ?? ''
@@ -153,7 +155,7 @@ export function previewSetup(saved: BudgetDocument, setup: SetupData, draft: Set
     const now = nowLines.get(pot.id)!, after = afterLines.get(pot.id)!, bank = bankOf(scene, pot.id)
     const mine = claims.filter(row => row.potId === pot.id)
     for (const row of mine) say(pot.id, row.why)
-    if (added.has(pot.id)) { say(pot.id, 'Added to North'); continue }
+    if (added.has(pot.id)) { say(pot.id, ADDED); continue }
     if (now.held === undefined) { if (pot.id !== scene.hub) say(pot.id, `${bank}’s balance, which North didn’t have`) }
     const diff = now.held === undefined ? 0 : after.held! - now.held
     // The card's own money is worked out from when it last left North's records. Everything else, from the pot's last check.
@@ -214,8 +216,14 @@ export function previewSetup(saved: BudgetDocument, setup: SetupData, draft: Set
     const now = nowLines.get(pot.id)!, after = afterLines.get(pot.id)!, changed = !sameLines(now, after)
     if (!linked.has(pot.id) && !changed) return []
     const conflict = conflicts.find(row => row.options.length && (row.covers ? row.potIds.includes(pot.id) : row.potIds[0] === pot.id)), lines = shownLines(now, after, !!pot.main, cardName)
-    return [{ potId: pot.id, name: pot.name, accountId: pot.accountId, main: !!pot.main, now, after, lines, changes: changed, moveIn: (after.into ?? 0) > (now.into ?? 0) ? after.into! : 0, why: changed ? joinWhy(why.get(pot.id) ?? []) || (linked.has(pot.id) ? `Follows ${bankOf(scene, pot.id)}` : 'Follows the pots above') : '', ...conflict ? { conflict: conflict.key } : {} }]
+    return [{ potId: pot.id, name: pot.name, accountId: pot.accountId, main: !!pot.main, now, after, lines, changes: changed, moveIn: (after.into ?? 0) > (now.into ?? 0) ? after.into! : 0, why: changed ? joinWhy([...added.has(pot.id) ? [ADDED] : [], ...why.get(pot.id) ?? []]) || follows(pot, now, after) : '', ...conflict ? { conflict: conflict.key } : {} }]
   })
+
+  function follows(pot: BudgetPot, now: Lines, after: Lines): string {
+    if (!linked.has(pot.id)) return 'Follows the pots above'
+    const bank = bankOf(scene, pot.id)
+    return after.left !== now.left && after.held !== undefined ? `${bank} shows ${money(after.held)} in it${after.out ? `, with ${money(after.out)} to move to the ${cardName} pot` : ''}` : `Follows ${bank}`
+  }
 
   const compared = (id: string, many: boolean): Compared => {
     const now = nowLines.get(id)?.held, main = document.budget.pots.find(pot => pot.id === id)?.main

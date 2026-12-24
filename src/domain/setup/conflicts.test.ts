@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { bankRows, bought, checked, dataFrom, finishOnServer, inPot, paydayMoves, potMove, potPair, PURCHASES, setupHousehold, STEPS, type Setting, type StepPot } from '../../test/guidedSetup'
+import { bankRows, bought, checked, dataFrom, finishOnServer, inPot, paydayMoves, potMove, potPair, PURCHASES, SETUP_DAY, setupHousehold, STEPS, type Setting, type StepPot } from '../../test/guidedSetup'
 import { applyBank } from '../bankRecords'
 import { nameMoves } from '../bankMoveNames'
+import { movesModel } from '../moves'
 import { setAsideCheck } from '../setAsideCheck'
 import { recordMove } from '../setAside'
+import { lastMoveRound } from '../sortPreview'
 import { stepStatus } from '../transferTicks'
 import type { Preview } from './preview'
 import { answerConflict, answerOneAtATime, canFinish } from './steps'
@@ -161,6 +163,27 @@ describe('money already moved to the card’s pot', () => {
     expect(found(checked({ document: recorded, found: bankRows({ balances: { 'amex-pot': 57050, groceries: 22400 }, moves: [...paydayMoves(), ...potPair('groceries', 'amex-pot', 14420, '2026-12-14T10:00:00Z')] }) }), 'card-money')).toEqual([])
   })
 
+  it('is never shown as moved on the day setup is finished', () => {
+    const shown = checked(setting), { accounts } = movesModel(shown.applied, SETUP_DAY)
+    expect(accounts.flatMap(row => row.rows)).toMatchObject([{ label: 'Groceries', pence: 8420 }])
+    expect(accounts[0]!.rows[0]).not.toHaveProperty('moved')
+    expect(lastMoveRound(shown.applied, SETUP_DAY)).toBeUndefined()
+  })
+
+  it('dates only the money that wasn’t recorded', () => {
+    const document = setupHousehold({ setAside: 42630, balances: { groceries: 36820 }, purchases: [bought('early', '2026-12-02', 5000, inPot('groceries')), bought('shop', '2026-12-05', 14420, inPot('groceries'))] })
+    const shown = checked({ document: recordMove(document, 'amex', ['early'], new Date('2026-12-08T09:00:00Z'), 'by-hand'), found: bankRows({ balances: { groceries: 25820, 'amex-pot': 53630 }, moves: [...paydayMoves(), ...potPair('groceries', 'amex-pot', 5000, '2026-12-08T10:00:00Z'), ...potPair('groceries', 'amex-pot', 6000, '2026-12-14T10:00:00Z')] }) })
+    expect(one(shown, 'card-money')).toMatchObject({ answer: 'yes', say: '£60.00 more went from Groceries to the Amex pot on 14 December.' })
+    expect(change(shown, 'amex-pot').why).toBe('£60.00 more came in from Groceries on 14 December')
+  })
+
+  it('never says money went back when it was recorded and the bank doesn’t show it', () => {
+    const recorded = recordMove(setting.document, 'amex', ['shop'], new Date('2026-12-08T09:00:00Z'), 'by-hand')
+    const shown = checked({ document: recorded, found: bankRows({ balances: { groceries: 30820, 'amex-pot': 48630 }, moves: setting.found.moves }) }), said = JSON.stringify([shown.changes.map(row => row.why), shown.conflicts.map(row => row.say)])
+    expect(said).not.toMatch(/went back|came back/)
+    expect(change(shown, 'amex-pot').why).toContain('North has £84.20 more moved from Groceries than Made-up bank shows')
+  })
+
   it('knows someone’s own main balance by who sent it', () => {
     const document = setupHousehold({ purchases: [bought('book', '2026-12-08', 5820, inPot('ada-spending'))] })
     document.budget.pots = document.budget.pots.map(pot => pot.id === 'ada-spending' ? { ...pot, main: true } : pot)
@@ -230,6 +253,14 @@ describe('a balance that differs', () => {
     const shown = checked({ document: setupHousehold(), found: bankRows({ balances: { spending: 30060 } }) }), row = one(shown, 'unexplained')
     expect(row).toMatchObject({ rows: [{ label: 'Main balance', north: 31900, bank: 30060 }], options: [], say: 'Made-up bank shows £18.40 less. North can’t tell why.', note: 'North will use Made-up bank’s balance, so £234.60 is left to spend, not £253.00.' })
     expect(change(shown, 'spending')).toMatchObject({ now: { left: 25300 }, after: { left: 23460 }, why: 'Made-up bank shows £18.40 less. North can’t tell why.' })
+  })
+  it('is said last, after what is known', () => {
+    const shown = checked({ document: setupHousehold(), found: bankRows({ balances: { spending: 30060, 'amex-pot': 49760 } }) })
+    expect(change(shown, 'spending').why).toBe('£11.30 in the Amex pot counts for its purchases, and Made-up bank shows £18.40 less. North can’t tell why.')
+  })
+  it('says why less is left to spend when only that changes', () => {
+    const shown = checked({ document: setupHousehold({ balances: { 'ada-spending': 3000 } }), found: bankRows({ balances: { 'ada-spending': 3000 } }) })
+    expect(change(shown, 'ada-spending')).toMatchObject({ now: { held: 3000, left: 12000 }, after: { held: 3000, out: 5820, left: 0 }, why: 'Made-up bank shows £30.00 in it, with £58.20 to move to the Amex pot' })
   })
   it('names a move only when it is exactly the difference', () => {
     const show = (pence: number) => one(checked({ document: setupHousehold(), found: bankRows({ balances: { rent: pence }, moves: [...paydayMoves(), potMove('rent', 2000, '2026-12-12T10:00:00Z')] }) }), 'unexplained').say

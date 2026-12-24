@@ -4,7 +4,7 @@ import { contentIcon, FieldError, MoveStep, PageHeader } from '../components/ui'
 import { useToast } from '../components/ui/useToast'
 import type { BudgetDocument } from '../domain/budgetDocument'
 import { neededInPot } from '../domain/billSum'
-import { bankMakesMove, bankPays } from '../domain/bankMakes'
+import { bankMakesMove, bankPays, isStaleCardMove } from '../domain/bankMakes'
 import { notSpentOutside } from '../domain/moveQuestions'
 import { movesAreStale } from '../domain/moves'
 import { shouldHold } from '../domain/setAsideCheck'
@@ -326,7 +326,7 @@ function AccountCheck({ alone, document, setDocument, account, names, by, today,
         return <div key={row.key} className={`check-row${gap ? ' is-gap' : ''}${row.bank ? ' check-row--bank' : ''}`} role="row">
           <span role="cell" className="check-name">{name}</span>
           <span role="cell" className="check-north">{row.bank ? pounds(row.bank.pence) : row.north === undefined ? '—' : pounds(row.north)}
-            {!!row.toMove && <small>{row.left !== undefined ? `${pounds(row.left)} left + ` : 'with '}{pounds(row.toMove)} to move</small>}</span>
+            {!!row.toMove && !isStaleCardMove(document, { kind: 'pot', potId: row.potId }, stale) && <small>{row.left !== undefined ? `${pounds(row.left)} left + ` : 'with '}{pounds(row.toMove)} to move</small>}</span>
           <span role="cell" className="check-input">{!row.bank && <input ref={row === hand[0] ? first : undefined} aria-label={`${name} in ${bank}`} inputMode="decimal" value={text} aria-invalid={invalid.has(row.key) || undefined} aria-describedby={invalid.has(row.key) ? `${fieldId}-error` : undefined}
             onChange={event => { setTypedOn({ ...typedOn, [row.key]: edit.capture() }); setKept(undefined); setTyped({ ...typed, [row.key]: event.target.value }); if (open?.key === row.key) close() }}/>}</span>
           <span role="cell" className="check-result" aria-live="polite">{result}</span>

@@ -1,3 +1,4 @@
+import { isFromBeforeLink } from './bankRecords'
 import type { BudgetDocument } from './budgetDocument'
 import { cardLoop, loopCard, loopMoveRows } from './cardLoop'
 import { amexPotIds, transactionsToSort } from './cardSorting'
@@ -157,7 +158,7 @@ export function lastMoveRound(document: BudgetDocument, today: string): MoveRoun
   const tracker = cardTracker(document)
   const card = loopCard(tracker)
   if (!card?.setAside) return undefined
-  const made = (tracker.moves ?? []).filter(move => move.cardId === card.id && localDate(new Date(move.at)) === today)
+  const made = (tracker.moves ?? []).filter(move => move.cardId === card.id && !isFromBeforeLink(move) && localDate(new Date(move.at)) === today)
   let start = made.length - 1
   while (start > 0 && made[start - 1]!.ticked) start -= 1
   const round = made.slice(Math.max(0, start))

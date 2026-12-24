@@ -125,11 +125,14 @@ export function Connections({ document, scope, offered, notify, onSetup }: Props
     return result.kind === 'done' ? undefined : TRY_AGAIN
   })
 
+  /** Nothing the bank said meanwhile was heard, so it's asked straight away. */
+  const startAgain = async () => { if (await change(() => resumeEverything(scope))) void checkNow() }
+
   return <Section title="Connections">
     <div className="settings-connections">
       {unconfirmed && <Notice tone="warning">Disconnected here, but {unconfirmed} didn’t confirm. You can also remove North in the {unconfirmed} app.</Notice>}
       {problem && <FieldError alert>{problem}</FieldError>}
-      {rows.stopped && <Notice tone="warning" actions={<button type="button" className="button button--outline" disabled={busy} onClick={() => { void change(() => resumeEverything(scope)) }}>Start again</button>}>
+      {rows.stopped && <Notice tone="warning" actions={<button type="button" className="button button--outline" disabled={busy} onClick={() => { void startAgain() }}>Start again</button>}>
         {name(rows.stopped.byAdultId)} stopped bank updates on {day(rows.stopped.at)}.
       </Notice>}
       {!live.length && !rows.stopped && <p className="settings-lead">North can read balances and pot moves from your bank, so you don’t have to type them.</p>}
@@ -171,15 +174,18 @@ const linksOf = (accounts: AccountRows['accounts'], pots: AccountRows['pots']): 
   ...accounts.filter(row => row.northAccountId).map(row => ({ kind: 'account' as const, sourceId: row.id })),
   ...pots.filter(row => row.northPotId).map(row => ({ kind: 'pot' as const, sourceId: row.id })),
 ]
-/** What's still linked and belongs to someone no longer in the household, who can't unlink it themselves. `here`: who still is. */
+/** What's still linked and was read for someone no longer in the household, their joint accounts too, which nothing reads now. `here`: who still is. */
 function leftBehind(rows: AccountRows, here: readonly string[] | undefined): Leftover[] {
   if (!here) return []
-  const gone = (row: { ownerAdultId?: string }) => !!row.ownerAdultId && !here.includes(row.ownerAdultId)
-  const accounts = rows.accounts.filter(row => gone(row) && row.northAccountId), pots = rows.pots.filter(row => gone(row) && row.northPotId), all = [...accounts, ...pots]
-  return [...new Map(all.map(row => [`${row.ownerAdultId}:${row.provider}`, { adultId: row.ownerAdultId!, provider: row.provider }])).values()].map(of => {
-    const isTheirs = (row: { ownerAdultId?: string; provider: string }) => row.ownerAdultId === of.adultId && row.provider === of.provider
-    return { ...of, accounts: accounts.filter(isTheirs), pots: pots.filter(isTheirs) }
-  })
+  const accountsOf = new Map(rows.accounts.map(row => [row.id, row])), connectedBy = new Map(rows.connections.map(row => [row.id, row.adultId]))
+  const whose = (row: { ownerAdultId?: string }, account?: AccountRows['accounts'][number]) => row.ownerAdultId ?? (account?.connectionId ? connectedBy.get(account.connectionId) : undefined)
+  const ofAccount = (row: AccountRows['accounts'][number]) => whose(row, row), ofPot = (row: AccountRows['pots'][number]) => whose(row, accountsOf.get(row.accountId))
+  const gone = (adultId?: string) => !!adultId && !here.includes(adultId)
+  const accounts = rows.accounts.filter(row => gone(ofAccount(row)) && row.northAccountId), pots = rows.pots.filter(row => gone(ofPot(row)) && row.northPotId)
+  const all = [...accounts.map(row => ({ adultId: ofAccount(row)!, provider: row.provider })), ...pots.map(row => ({ adultId: ofPot(row)!, provider: row.provider }))]
+  return [...new Map(all.map(of => [`${of.adultId}:${of.provider}`, of])).values()].map(of => ({
+    ...of, accounts: accounts.filter(row => ofAccount(row) === of.adultId && row.provider === of.provider), pots: pots.filter(row => ofPot(row) === of.adultId && row.provider === of.provider),
+  }))
 }
 
 /** For a household admin alone: a removed adult's linked pots, which nothing reads any more, and how to unlink them. */

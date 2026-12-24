@@ -14,6 +14,7 @@ import { lentToPaidBills } from '../domain/cardLoop'
 import { cardTracker, parseStatementKey } from '../domain/cardTracker'
 import { billOutstanding, floatParts, paidRecord, type FloatPart } from '../domain/payFloat'
 import { recordPayTopUp, undoPayTopUp } from '../domain/payTopUp'
+import { MAY_NEED_MOVING, movesAreStale } from '../domain/moves'
 import { payCover } from '../domain/sectionsModel'
 import { potPhrase } from '../domain/setAside'
 import type { TopUpStep } from '../domain/topUp'
@@ -211,7 +212,7 @@ export function PayPage({ document, setDocument, statementKey, today, now = () =
     ]
   }
   const answers = [
-    cover.toMovePence > 0 && !lost && <p key="move">{pounds(cover.toMovePence)} to move first{action('Move', onMove)}</p>,
+    cover.toMovePence > 0 && !lost && <p key="move">{movesAreStale(document, today, check.stale) ? MAY_NEED_MOVING : `${pounds(cover.toMovePence)} to move first`}{action('Move', onMove)}</p>,
     ...waitsOn(key, floatParts(document, key)),
     ...lentToPaidBills(document, card, today).flatMap(row => waitsOn(row.statementKey, row.parts)),
     wholeBillMissing(document, key) && <p key="upload">Upload again to see the whole bill{action('Upload', () => setUploading(true))}</p>,

@@ -53,6 +53,12 @@ describe('Topping up a short pot (no buffer)', () => {
     expect(topUpSources(document, GROCERIES, TODAY)[0]).toMatchObject({ source: JOINT, northHasPence: 50000 })
   })
 
+  it('says nothing of what a pot holds while its bank can’t be asked, and still offers it', () => {
+    const sources = topUpSources(seed(), GROCERIES, TODAY), pot = sources.find(row => row.source.kind === 'pot' && row.northHasPence !== undefined)!
+    const potId = pot.source.kind === 'pot' ? pot.source.potId : ''
+    expect(topUpSources(seed(), GROCERIES, TODAY, new Set([potId]))).toEqual(sources.map(row => row === pot ? { ...row, northHasPence: undefined } : row))
+  })
+
   it('has no first choice with nowhere to take it from', () => {
     expect(firstChoice([], 580)).toBeUndefined()
   })

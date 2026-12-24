@@ -101,7 +101,7 @@ describe('a bank pot that isn’t in North', () => {
     const setting = paying(1200), shown = checked(setting), id = addedPotId('source-old')
     expect(shown.matching.added).toEqual([{ id, name: 'Going out', accountId: 'joint' }])
     expect(decodeBudgetDocument(JSON.parse(JSON.stringify(shown.document)))).not.toBeNull()
-    expect(shown.changes.find(row => row.potId === id)).toMatchObject({ after: { held: 1200 }, why: expect.stringContaining('Added to North') as string })
+    expect(shown.changes.find(row => row.potId === id)).toMatchObject({ after: { held: 1200 }, why: expect.stringMatching(/^Added to North, and £/) as string })
     expect(() => finishOnServer(setting.found, shown.answers, setting.document)).toThrow('Invalid account link')
     // Saved, but Finish failed: the same draft goes on from there, and adds nothing more.
     const again = checked({ ...setting, document: shown.document })
@@ -170,6 +170,11 @@ describe('Check and finish', () => {
     expect(undoEffect(document, dataFrom(server, document), finished)).toEqual({ reopened: [] })
     expect(effect('2026-12-17T09:31:00Z')).toEqual({ reopened: [{ potId: 'tax', pence: 90000, at: '2026-12-17T09:31:00.000Z' }] })
     expect(effect('2026-12-17T10:05:00Z')).toMatchObject({ late: { potId: 'tax', at: '2026-12-17T10:05:00.000Z' } })
+    // Made while setup was open, and agreed there: Finish checks the bank again first, so it's from before the look-back.
+    const during = bankRows({ at: '2026-12-17T09:33:00Z', balances: { tax: 165000 }, moves: [...paydayMoves(['bills', 'holidays', 'ada-holidays']), potMove('tax', 90000, '2026-12-17T09:31:00Z')] })
+    const agreed = dataFrom(finishOnServer(during, checked({ document, found: during }).answers, document), document), last = { finishedAt: '2026-12-17T09:34:00Z', countsFrom: during.setup.lookedBackAt }
+    expect(undoEffect(document, agreed, { ...last, connectedAt: '2026-12-17T09:00:00Z' })).toEqual({ reopened: [{ potId: 'tax', pence: 90000, at: '2026-12-17T09:31:00.000Z' }] })
+    expect(undoEffect(document, agreed, { ...last, connectedAt: '2026-12-17T09:32:00Z' })).toEqual({ reopened: [] })
   })
 })
 

@@ -214,8 +214,11 @@ it('stops only after asking, and says who stopped it', async () => {
   await press('Stop everything', dialog)
   expect(screen.getByText('Ben stopped bank updates on 10 March.')).toBeVisible()
   expect(screen.queryByRole('button', { name: 'Check now' })).toBeNull()
+  api.refresh.mockResolvedValue({ kind: 'done', outcomes: [] })
   await press('Start again')
   expect(api.resumeEverything).toHaveBeenCalledWith(scopeOf('ben'))
+  // The bank's messages went unheard meanwhile.
+  expect(api.refresh).toHaveBeenCalledExactlyOnceWith(scopeOf('ben'))
 })
 
 it('says when the list can’t be read, and tries again', async () => {
@@ -355,6 +358,14 @@ it('lets a household admin unlink the pots of someone who has left, saving what 
   expect(page.order).toEqual(['reload', 'keep', 'links', 'reload'])
   expect(api.endLinks).toHaveBeenCalledWith(scopeOf('ada'), [{ kind: 'pot', sourceId: 'pot-1' }])
   expect(api.disconnect).not.toHaveBeenCalled()
+})
+it('takes the joint pots they had connected with it, which nothing reads any more', async () => {
+  api.isHouseholdAdmin.mockResolvedValue(true)
+  const page = await openLinked({ ...LEFT_BEHIND, accounts: [{ ...LEFT_BEHIND.accounts[0]!, ownerAdultId: undefined, joint: true }], pots: [{ ...LEFT_BEHIND.pots[0]!, ownerAdultId: undefined }] }, { active: ['ada'] })
+  await press('Unlink')
+  await press('Unlink', within(screen.getByRole('dialog', { name: 'Unlink Ben’s pots?' })))
+  await act(async () => page.save({ save: 'saved' }))
+  expect(api.endLinks).toHaveBeenCalledWith(scopeOf('ada'), [{ kind: 'pot', sourceId: 'pot-1' }])
 })
 it('offers that to nobody else, and not while they’re still here', async () => {
   api.isHouseholdAdmin.mockResolvedValue(false)

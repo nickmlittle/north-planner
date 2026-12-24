@@ -30,6 +30,9 @@ export const isFromBank = (record: { id?: string; by?: string }): boolean => !!r
 
 /** The `id` a record has once it's a person's own (`keepBankRecords`), so the same move doesn't make it again. */
 const KEPT = 'kept:'
+/** What had already reached the card's pot when it was linked. It's dated from then, because when it moved isn't kept. */
+export const BEFORE_LINK = 'before:', HELD_AT_LINK = 'held:'
+export const isFromBeforeLink = ({ id }: { id: string }): boolean => id.startsWith(BANK_MARK) && [BEFORE_LINK, HELD_AT_LINK].some(key => id.slice(id.indexOf(':', BANK_MARK.length) + 1).startsWith(key))
 const recordId = (provider: string, key: string) => `${BANK_MARK}${provider}:${key}`
 const keptId = (id: string) => `${KEPT}${id.slice(BANK_MARK.length)}`
 /** The `id` a kept record had, and has again while the bank still shows its move. Nothing for any other. */

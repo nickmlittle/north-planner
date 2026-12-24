@@ -1,5 +1,5 @@
 import { bankMakesCardMove, bankPays, isStaleCardMove, NO_POTS } from './bankMakes'
-import { isFromBank } from './bankRecords'
+import { isFromBank, isFromBeforeLink } from './bankRecords'
 import type { BudgetDocument } from './budgetDocument'
 import { loopMoveRows } from './cardLoop'
 import { refreshSettled } from './cardStatements'
@@ -150,7 +150,7 @@ export function movesModel(document: BudgetDocument, today: string, held: HeldRo
   }
   // What the bank shows moved today: part of a row still open, or a row that's done.
   const shown = new Map<string, { destination: BudgetDestination; items: MoveItem[]; at: string }>()
-  for (const move of tracker.moves ?? []) if (move.cardId === card.id && isFromBank(move) && localDate(new Date(move.at)) === today) for (const { transactionId, lines } of move.transactions) for (const line of lines) {
+  for (const move of tracker.moves ?? []) if (move.cardId === card.id && isFromBank(move) && !isFromBeforeLink(move) && localDate(new Date(move.at)) === today) for (const { transactionId, lines } of move.transactions) for (const line of lines) {
     const key = destinationKey(line.destination), transaction = byId.get(transactionId), row = shown.get(key)
     if (!transaction || key === `pot:${potId}`) continue
     shown.set(key, { destination: line.destination, items: [...row?.items ?? [], { transaction, pence: line.amountPence }], at: row && row.at > move.at ? row.at : move.at })
@@ -258,6 +258,8 @@ export function tickMove(document: BudgetDocument, key: string, by: string, now:
   return record(document, { id: crypto.randomUUID(), cardId: card.id, at: now.toISOString(), transactions: withUnmoved(toMoveBeside(document, card.id, today, [shown]), card, movedLines([shown])) }, by, key)
 }
 
+/** Before a bill, instead of an amount, while what's still to move for it rests on a pot that can't be checked. */
+export const MAY_NEED_MOVING = 'Money may still need moving first'
 /** Whether some of the open rows rest on a linked pot that can't be asked for money now. */
 export const movesAreStale = (document: BudgetDocument, today: string, stale: ReadonlySet<string> = NO_POTS): boolean =>
   stale.size > 0 && !!movesModel(document, today, undefined, stale).isStale

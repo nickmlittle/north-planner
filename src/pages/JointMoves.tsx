@@ -110,7 +110,7 @@ export function JointMoves({ document, setDocument, month, today, viewer, onClos
   useLayoutEffect(() => { latest.current = { count, ending, steps } })
   const say = (text: string) => setSaid({ text, count: latest.current.count })
   /** What a move is called on its row and in what's said of it. One already part made asks for the rest. */
-  const textOf = (step: PaydayStepLine) => `${alreadyCovered(step) ? 'Already moved ' : ''}${pounds(movedApart(document, step, moved)?.pence ?? movePence(step))}${toMake(step) && step.changedFrom !== undefined ? ' more' : ''} to ${potName(step)}`
+  const textOf = (step: PaydayStepLine) => isPlanOnly(step) ? `${pounds(step.amount)} to ${potName(step)}` : `${alreadyCovered(step) ? 'Already moved ' : ''}${pounds(movedApart(document, step, moved)?.pence ?? movePence(step))}${toMake(step) && step.changedFrom !== undefined ? ' more' : ''} to ${potName(step)}`
 
   /** Records these, and says which it did: none if someone else's tick got there first, or nothing could be saved. */
   const send = (shown: readonly PaydayStepLine[], tick = tickShown) => {

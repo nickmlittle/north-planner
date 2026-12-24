@@ -7,6 +7,7 @@ import { cardTracker } from '../domain/cardTracker'
 import type { BudgetDestination } from '../domain/monthlyBudget'
 import { topUpSources } from '../domain/topUp'
 import { usualCover } from '../domain/usualCover'
+import { useBankCheck } from '../state/useBankCheck'
 import { CopyMove, Covered, CoverForm, CoverStep, MovedButton } from './CoverForm'
 import { coverView, type CoverChoice } from './coverChoice'
 import { CHANGED_SINCE } from './placing'
@@ -25,7 +26,7 @@ type Open = { need: CoverNeed; item: string; /** Says the item was added, if not
  * sheet. The item is already saved, so leaving changes nothing. `onDone` closes the sheet and `say` what happened.
  */
 export function useCoverStep({ document, setDocument, today, say, onDone }: { document: BudgetDocument; setDocument: Dispatch<SetStateAction<BudgetDocument>>; today: string; say: (text: string, undo?: () => void) => void; onDone: () => void }) {
-  const [open, setOpen] = useState<Open | null>(null)
+  const [open, setOpen] = useState<Open | null>(null), { stale } = useBankCheck(document, today)
   const [choice, setChoice] = useState<CoverChoice>({})
   const potId = open?.need.potId ?? '', moves = usePotMoves(setDocument, potId, 'cover')
   const start = (need: CoverNeed, item: string, added: () => void) => {
@@ -52,7 +53,7 @@ export function useCoverStep({ document, setDocument, today, say, onDone }: { do
   if (!open) return { start, end, step: undefined }
 
   const { need: { known }, item, usual } = open
-  const target = { kind: 'pot' as const, potId }, sources = topUpSources(document, target, today)
+  const target = { kind: 'pot' as const, potId }, sources = topUpSources(document, target, today, stale)
   const view = coverView({ sources, usual, pence, choice })
   // Nothing left to ask for, so the sheet closes.
   if (covered) return { start, end, step: { title: `${pot} is covered`, onClose: () => leave(), body: <Covered onDone={() => leave()}/>, footer: null } }
