@@ -123,37 +123,42 @@ function judge(s) {
   return { status, sentence: parts.join(' ') }
 }
 
-// The chart's labels are measured, so the gutter fits the longest.
-const measure = (() => { const c = document.createElement('canvas').getContext('2d'); return text => { c.font = '400 13px Onest, system-ui, sans-serif'; return c.measureText(text).width } })()
 
-// The trend chart: plot on the left, end labels in a gutter on the right, the recorded day under its dot.
-const endLabels = (x, o) => [
-  ...o.end !== undefined ? [{ v: o.end, text: `about ${round(o.end)}`, cls: 'v' }] : [],
-  ...HISTORY ? [{ v: o.line[LENGTH], text: `${REF.name} ${round(o.line[LENGTH])}`, cls: '' }] : [],
-  { v: x.plan, text: `plan ${round(x.plan)}`, cls: '' },
-]
-// `alignWith` holds the labels of the charts beside this one: the gutter fits those too, so the plots end together.
-function trendChart(x, o, { width, height, labels = true, id, alignWith = [] }) {
-  const ends = labels ? endLabels(x, o) : []
-  const gutter = labels ? Math.ceil(Math.max(...[...ends.map(e => e.text), ...alignWith].map(measure))) + 12 : 4
+// The trend chart: the plot runs the full width with its labels inside, the recorded day under its dot. It is this
+// month against one thing: the estimate once there is one, and until then the comparison.
+const endLabel = o => o.end !== undefined ? { v: o.end, text: `about ${round(o.end)}`, cls: 't-label v' }
+  : HISTORY ? { v: o.line[LENGTH], text: `${REF.name} ${round(o.line[LENGTH])}`, cls: 't-label' } : null
+let hatches = 0
+function trendChart(x, o, { width, height, labels = true, id }) {
+  const gutter = labels ? 1 : 4
   const top = labels ? 14 : 3, bottom = labels ? 26 : 3, left = labels ? 1 : 2
   const plotW = width - gutter - left, plotH = height - top - bottom
   const max = Math.max(x.plan, o.end ?? 0, ...o.line) * 1.06
   const X = d => left + d / LENGTH * plotW, Y = v => top + plotH - v / max * plotH
   const path = (vals, from = 0) => vals.map((v, i) => `${i ? 'L' : 'M'}${X(from + i).toFixed(1)} ${Y(v).toFixed(1)}`).join('')
   let out = `<svg class="t-chart${labels ? '' : ' t-chart--mini'}" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" ${labels ? `role="img" aria-label="${x.name}, December: ${exact(o.so)} so far${o.end !== undefined ? `, heading for about ${round(o.end)}` : ''}, plan ${round(x.plan)}"` : 'aria-hidden="true"'}${id ? ` data-chart="${id}"` : ''}>`
+  // Under this month: a hatch to the recorded day and a sparser one under "heading for"; a pot row has a pale fill.
+  const now = path(x.months[3].slice(0, DAY + 1))
+  const area = (from, to, line) => `${line}L${X(to).toFixed(1)} ${Y(0).toFixed(1)}L${X(from).toFixed(1)} ${Y(0).toFixed(1)}Z`
+  const ahead = o.end !== undefined ? `M${X(DAY).toFixed(1)} ${Y(o.so).toFixed(1)}L${X(LENGTH).toFixed(1)} ${Y(o.end).toFixed(1)}` : ''
+  if (labels) {
+    const hatch = ++hatches
+    out += `<defs>${[['now', 5], ['ahead', 11]].map(([part, gap]) => `<pattern id="t-hatch-${hatch}-${part}" class="t-hatch t-hatch--${part}" width="${gap}" height="${gap}" patternUnits="userSpaceOnUse"><path d="M-1 1L1 -1M0 ${gap}L${gap} 0M${gap - 1} ${gap + 1}L${gap + 1} ${gap - 1}"/></pattern>`).join('')}</defs>`
+    if (ahead) out += `<path d="${area(DAY, LENGTH, ahead)}" fill="url(#t-hatch-${hatch}-ahead)"/>`
+    out += `<path d="${area(0, DAY, now)}" fill="url(#t-hatch-${hatch}-now)"/>`
+  } else out += `<path class="t-fill" d="${area(0, DAY, now)}"/>`
   out += `<line class="t-base" x1="${left}" x2="${left + plotW}" y1="${Y(0)}" y2="${Y(0)}"/>`
   out += `<line class="t-plan" x1="${left}" x2="${left + plotW}" y1="${Y(x.plan)}" y2="${Y(x.plan)}"/>`
-  out += `<path class="t-ref" d="${path(o.line)}"/>`
-  if (o.end !== undefined) out += `<path class="t-ahead" d="M${X(DAY).toFixed(1)} ${Y(o.so).toFixed(1)}L${X(LENGTH).toFixed(1)} ${Y(o.end).toFixed(1)}"/>`
-  out += `<path class="t-now" d="${path(x.months[3].slice(0, DAY + 1))}"/>`
+  if (o.end === undefined) out += `<path class="t-ref" d="${path(o.line)}"/>`
+  if (ahead) out += `<path class="t-ahead" d="${ahead}"/>`
+  out += `<path class="t-now" d="${now}"/>`
   out += `<circle class="t-dot" cx="${X(DAY)}" cy="${Y(o.so)}" r="${labels ? 4.5 : 3}"/>`
   if (labels) {
-    // End labels, nudged apart so they never overlap.
-    const placed = ends.map(e => ({ ...e, y: Y(e.v) })).sort((a, b) => a.y - b.y)
-    for (let i = 1; i < placed.length; i++) placed[i].y = Math.max(placed[i].y, placed[i - 1].y + 17)
-    const overflow = placed.at(-1).y - (top + plotH); if (overflow > 0) placed.forEach(e => { e.y -= overflow })
-    placed.forEach(e => { out += `<text class="${e.cls}" x="${left + plotW + 8}" y="${(e.y + 4.5).toFixed(1)}">${e.text}</text>` })
+    // The plan is named at the left of its line; the estimate, or a named comparison, above its end.
+    const labelY = v => (Y(v) - 6.5).toFixed(1)
+    out += `<text class="t-label" x="${left + 2}" y="${labelY(x.plan)}">plan ${round(x.plan)}</text>`
+    const end = endLabel(o)
+    if (end) out += `<text class="${end.cls}" x="${left + plotW - 4}" y="${labelY(end.v)}" text-anchor="end">${end.text}</text>`
     out += `<text class="v" x="${X(DAY)}" y="${height - 6}" text-anchor="middle">19 December</text>`
     out += `<line class="t-cross" x1="0" x2="0" y1="${top}" y2="${top + plotH}" visibility="hidden"/>`
     out += `<rect class="t-hit" x="${left}" y="0" width="${plotW}" height="${height}" data-left="${left}" data-plot="${plotW}"/>`
@@ -204,12 +209,11 @@ $('body').innerHTML = `<div class="t-sections">${SECTIONS.map(section).join('')}
 // Charts are drawn at their real width, so text stays the same size at every width.
 // The sections' charts share one gutter, so plots side by side end together.
 function draw() {
-  const alignWith = SECTIONS.flatMap(s => endLabels(s, outlook(s)).map(e => e.text))
   document.querySelectorAll('[data-big]').forEach(box => {
     const s = find(box.dataset.big), w = box.clientWidth
     // A section out of view has no width; it's drawn when shown.
     if (!w) return
-    box.innerHTML = trendChart(s, outlook(s), { width: w, height: Math.round(Math.min(260, Math.max(190, w * .42))), id: s.id, alignWith })
+    box.innerHTML = trendChart(s, outlook(s), { width: w, height: Math.round(Math.min(260, Math.max(190, w * .42))), id: s.id })
   })
   document.querySelectorAll('[data-mini]').forEach(box => {
     const p = find(box.dataset.mini)
