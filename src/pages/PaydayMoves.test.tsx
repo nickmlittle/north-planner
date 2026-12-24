@@ -68,6 +68,8 @@ describe('the order', () => {
     expect(rowsIn(at, 'Your pots')).toEqual(['£800.00 to Course fees', '£700.00 to Contractor savings', '£400.00 to Spending', '£30.00 to Gym'])
     expect([button(at, 'Your pots'), button(at, 'Joint pots')]).toEqual([undefined, undefined])
     expect(at.view.container.textContent).not.toMatch(/extra|surplus|rest/i)
+    // What can't be made yet looks it.
+    expect(['Send', 'Your pots', 'Joint pots'].map(name => part(at, name).querySelectorAll('.step--held').length)).toEqual([0, 4, 2])
   })
   it('one transfer can stand for two sends: only the balance counts', async () => {
     const world = start(), at = show(world)
@@ -78,6 +80,15 @@ describe('the order', () => {
     expect(button(at, 'Your pots')).toBe('Move all 4 · £1,930.00')
     expect(says(at, 'Joint pots')).toMatch(/^Ready once Ben’s £\d+\.\d\d is sent\.$/)
     expect(button(at, 'Joint pots')).toBeUndefined()
+  })
+  it('opens the other adult’s pay, where their send can be marked as sent', async () => {
+    const world = start(), device = world.device(SCOPE), opened = vi.fn()
+    const view = device.open((document, setDocument) => <DoTransfers document={document} setDocument={setDocument} month={MONTH} today={TODAY} joint={false} onClose={() => {}} onPayday={opened} onJoint={() => {}}/>)
+    await world.pass(1000); act(() => { fireEvent.click(within(view.container).getByRole('button', { name: 'Open Ben’s pay' })) })
+    expect(opened).toHaveBeenCalledWith('ben'); cleanup()
+    const page = device.open((document, setDocument) => <PaydayFlow document={document} setDocument={setDocument} month={MONTH} onMonthChange={() => {}} today={TODAY} person="ben"/>)
+    act(() => { fireEvent.click(within(page.container).getByText(/Send £600\.00/).closest('li')!.querySelector('.step__sent')!) }); await world.pass(1000)
+    expect(Object.keys(world.server.document.ticks![MONTH]!)).toEqual(['ben:fund:joint'])
   })
   it('goes through both presses, saves each list before it sends, and ends', async () => {
     const world = start(), at = show(world)
@@ -249,6 +260,43 @@ describe('someone else, meanwhile', () => {
     await world.pass(1000); world.server.turns = ['refused']; press(ben, 'Joint pots'); await world.pass(700_000)
     await look(world, at); press(at, 'Your pots'); await world.pass(20_000); await look(world, ben)
     expect(button(ben, 'Joint pots')).toBe('Try £1,020.00 again')
+  })
+})
+
+describe('what a press says', () => {
+  const twoIntoCourse = () => plan('gym', item => { item.destination = { kind: 'pot', potId: 'course' } })(paydayBudget())
+  async function ready(document?: BudgetDocument) { const world = start(document), at = show(world); await sends(world); await look(world, at); return { world, at } }
+  it('says the rest didn’t move when the list changes after some of it went', async () => {
+    const { world, at } = await ready(twoIntoCourse())
+    press(at, 'Your pots'); await world.pass(3500); world.change(document => ({ ...document, pins: ['fun'] } as never)); await world.pass(20_000)
+    expect(times(world)).toEqual({ 'into course': 1, 'into contractor': 1, 'into fun': 1 })
+    expect([says(at, 'Your pots'), button(at, 'Your pots')]).toEqual(['This list has changed, so the rest didn’t move. Here’s what’s left.', 'Move £30.00'])
+    press(at, 'Your pots'); await world.pass(20_000)
+    expect(world.server.done).toHaveLength(4)
+  })
+  it('says nothing about a lost answer once the move shows, first time or tried again', async () => {
+    const { world, at } = await ready()
+    world.server.turns = ['refused']; press(at, 'Your pots'); await world.pass(20_000)
+    world.next('unheard'); press(at, 'Your pots'); await world.pass(20_000)
+    expect(times(world)).toEqual(ONCE)
+    expect(says(at, 'Your pots')).toBeUndefined()
+  })
+  it('doesn’t wait for the bank to show your own before moving the joint ones, and gives up waiting for the first of two into one pot', async () => {
+    const { world, at } = await ready(twoIntoCourse())
+    world.server.isSlow = true; press(at, 'Your pots'); await world.pass(30_000)
+    expect(button(at, 'Your pots')).toBe('Checking Made-up bank…')
+    await world.pass(60_000); await look(world, at)
+    expect(button(at, 'Your pots')).toBe('Move £30.00')
+    press(at, 'Joint pots'); await world.pass(15_000)
+    expect(times(world)).toMatchObject({ 'into rent': 1, 'into food': 1, 'into course': 1 })
+  })
+  it('says when the bank can’t be read, and looks again', async () => {
+    const { world, at } = await ready()
+    at.own.rows = { ...at.own.rows, transfers: { ...at.own.rows.transfers!, kept: true } }; at.own.isOnline = false; act(() => at.redraw()); await world.pass(700)
+    expect([says(at, 'Your pots'), button(at, 'Your pots')]).toEqual(['Can’t reach Made-up bank.', 'Check again'])
+    expect(part(at, 'Your pots').textContent).not.toContain('Copy')
+    at.own.isOnline = true; press(at, 'Your pots'); await world.pass(1000)
+    expect(button(at, 'Your pots')).toBe('Move all 4 · £1,930.00')
   })
 })
 

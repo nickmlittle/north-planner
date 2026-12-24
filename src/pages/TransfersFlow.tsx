@@ -31,7 +31,7 @@ type Props = {
   /** Back to Home, however it was opened. */
   onClose: () => void
   /** A device for both of you can't say whose moves these are, so Payday has them. */
-  onPayday: () => void
+  onPayday: (person?: string) => void
   onJoint: () => void
   /** Back from the first move, for someone who said how much came in. */
   onPayIn?: () => void

@@ -5,6 +5,7 @@ import { useToast } from '../components/ui/useToast'
 import { bankMakesStep, bankName, isStaleStep, movedApart } from '../domain/bankMakes'
 import { isFromBank } from '../domain/bankRecords'
 import type { BudgetDocument } from '../domain/budgetDocument'
+import { cantText } from '../domain/freshness'
 import { restoreExtra, tickExtra } from '../domain/liveOn'
 import { copyPenceOf } from '../domain/paydayFlow'
 import { isCovered, offerKey, PARTS, paydayParts, type NorthsMove, type PaydayMoveStep, type PaydayOffer, type PaydayPart } from '../domain/paydayMoves'
@@ -13,6 +14,7 @@ import { leaveSteps, tickSteps } from '../domain/transfersRun'
 import type { StepTick } from '../domain/transferTicks'
 import { list } from '../formatting/list'
 import { timeWhen } from '../formatting/time'
+import { useBank } from '../state/bank'
 import { useSharedEditing } from '../state/sharedEditing'
 import { usePaydayCheck } from '../state/useBankCheck'
 import { usePaydayMoves } from '../state/usePaydayMoves'
@@ -51,10 +53,10 @@ export function PaydayMoves({ document, setDocument, month, today, person, onPay
   /** Changes how much came in, for someone who lives on a set amount. */
   onPayIn?: () => void
   /** Where the other adult's send can be marked as sent. */
-  onPayday: () => void
+  onPayday: (person: string) => void
   onClose: () => void
 }) {
-  const by = useSharedEditing()?.adultId ?? person, check = usePaydayCheck(document, today, { asks: true }), moved = check.moved(month)
+  const by = useSharedEditing()?.adultId ?? person, bankRefresh = useBank()?.refresh, check = usePaydayCheck(document, today, { asks: true }), moved = check.moved(month)
   const { show: showToast, toast } = useToast()
   const north = usePaydayMoves(document, setDocument, month, person, today), { steps, pressing, running, outcome } = north
   const { guard, record } = useOnePress(steps.map(step => ({ id: step.key, state: `${step.open} ${step.pence} ${north.of(step.key)?.is}` })))
@@ -95,7 +97,7 @@ export function PaydayMoves({ document, setDocument, month, today, person, onPay
   const row = (step: PaydayMoveStep) => {
     const { line, extra } = step, move = north.of(step.key), text = textOf(step), isNext = pressing === step.part && !running
     if (move && move.is !== 'yours') {
-      const why = whyText(move, bank), look = move.transfer?.state === 'moving' && move.transfer !== running?.transfer ? 'held' : move.is === 'moving' || move.is === 'waiting' ? 'moving' : why ? 'stuck' : 'todo'
+      const why = whyText(move, bank), look = move.transfer?.state === 'moving' && move.transfer !== running?.transfer ? 'held' : move.is === 'moving' || move.is === 'waiting' ? 'moving' : why ? 'stuck' : north.offer(step.part) ? 'todo' : 'held'
       return <li key={step.key} data-step={step.key} className={`step step--${look}`}>
         <span className="step__marker">{look === 'todo' ? <Circle {...contentIcon}/> : <Marker is={look === 'stuck' ? 'failed' : look}/>}</span>
         <span className="step__line"><span className="step__text">{text}</span>{look === 'moving' && move.is === 'moving' && <span className="supporting">Moving…</span>}{why && !isNext && <span className="step__why">{why}</span>}</span>
@@ -116,13 +118,14 @@ export function PaydayMoves({ document, setDocument, month, today, person, onPay
   const foot = (part: PaydayPart, rows: readonly PaydayMoveStep[]) => {
     const isRunning = !!running && rows.some(step => north.of(step.key)?.transfer?.id === running.transfer.id), isBusy = pressing === part || isRunning, offer = north.offer(part), isOld = rows.some(step => step.open && north.of(step.key) && isStale(step, check.unread) && !['moving', 'waiting', 'refused'].includes(north.of(step.key)!.is))
     const said = outcome?.part === part && !isBusy ? outcomeText(outcome.said, bank, { viewer: person, left: offer?.moves.length ?? 0, nameOf }) : undefined
-    const line = isBusy ? undefined : said ?? waits(rows) ?? (isOld ? `${check.line}${check.line?.endsWith('…') ? '' : '.'}` : offer && shortText(offer)), again = !!offer?.moves.some(move => move.transfer) && offer.moves.every(move => move.saved)
+    const isUnread = north.isReading && bankRefresh !== 'running' && rows.some(step => step.open && step.potId)
+    const line = isBusy ? undefined : said ?? (isUnread ? `${cantText('reach', bank, undefined, today)}.` : waits(rows)) ?? (isOld ? `${check.line}${check.line?.endsWith('…') ? '' : '.'}` : offer && shortText(offer)), other = people.find(row => row.person !== person && row.steps.some(item => rows.some(({ open, line }) => open && line?.waitingOn?.includes(item.id))))?.person, again = !!offer?.moves.some(move => move.transfer) && offer.moves.every(move => move.saved)
     const button = isRunning ? running.count > 1 ? `Moving ${running.place} of ${running.count}…` : 'Moving…' : isBusy ? `Checking ${bank}…`
-      : isOld || !offer ? undefined : !offer.moves.length ? 'Check again' : again ? `Try ${offer.moves.length === 1 ? pounds(offer.pence) : `these ${offer.moves.length}`} again` : offer.moves.length === 1 ? `Move ${pounds(offer.pence)}` : `Move all ${offer.moves.length} · ${pounds(offer.pence)}`
+      : isUnread ? 'Check again' : isOld || !offer ? undefined : !offer.moves.length ? 'Check again' : again ? `Try ${offer.moves.length === 1 ? pounds(offer.pence) : `these ${offer.moves.length}`} again` : offer.moves.length === 1 ? `Move ${pounds(offer.pence)}` : `Move all ${offer.moves.length} · ${pounds(offer.pence)}`
     return (line || button) && <div className="move-press payday-press">
       {line && <p className="move-press__why" role="status"><CircleAlert {...contentIcon}/><span>{line}</span></p>}
-      {!isBusy && !said && rows.some(({ open, line }) => open && line?.waitingOn?.some(id => id !== person)) && <button type="button" className="button button--quiet" onClick={onPayday}>Open Payday</button>}
-      {button && <button type="button" className="button button--primary" aria-disabled={isBusy || undefined} onClick={() => { if (!isBusy && !pressing && !running && settled()) north.press(part, offer!) }}>{button}</button>}
+      {!isBusy && !said && other && <button type="button" className="button button--quiet" onClick={() => onPayday(other)}>Open {nameOf(other)}’s pay</button>}
+      {button && <button type="button" className="button button--primary" aria-disabled={isBusy || undefined} onClick={() => { if (!isBusy && !pressing && !running && settled()) north.press(part, offer ?? { moves: [], pence: 0, short: [] }) }}>{button}</button>}
     </div>
   }
 
