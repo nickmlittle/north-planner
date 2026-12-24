@@ -155,8 +155,8 @@ function YourMoves({ document, setDocument, month, today, viewer, onClose, onJoi
   // status line doesn't say it too.
   const last = !step && ending ? endFrame(ending, month, joint.length || steps.length) : undefined
   return <TransfersFrame count={step ? `Your moves · ${index + 1} of ${steps.length}` : last?.count ?? 'Your moves'} segments={last?.segments ?? steps.map((row, place) => !stepOpen(row) ? 'done' : place === index ? 'now' : 'todo')} ended={!step} onClose={onClose} said={last && ''} toast={toast}>
-    {step ? <TransferMove key={`${step.id}:${step.amount}:${step.changedFrom}`} document={document} month={month} today={today} step={step} people={state.people} last={index === steps.length - 1} check={check} onLeave={() => { if (settled()) send(step, true) }}
-      onSent={() => { if (settled()) send(step) }} onUndo={() => { if (settled()) undo(step.id) }} onNext={() => { if (settled()) go(index + 1) }} onSkip={() => { if (settled()) { skipped.current.add(step.id); go(index + 1) } }} onBack={index ? () => { if (settled()) go(index - 1) } : onPayIn && (() => { if (settled()) { parkFocus(); onPayIn() } })}/>
+    {step ? <TransferMove key={`${step.id}:${step.amount}:${step.changedFrom}`} document={document} month={month} today={today} step={step} people={state.people} last={index === steps.length - 1} check={check} settled={settled} onLeave={() => send(step, true)}
+      onSent={() => send(step)} onUndo={() => undo(step.id)} onNext={() => go(index + 1)} onSkip={() => { skipped.current.add(step.id); go(index + 1) }} onBack={index ? () => go(index - 1) : onPayIn && (() => { parkFocus(); onPayIn() })}/>
       : ending ? <MonthEnd document={document} month={month} today={today} viewer={viewer} ending={ending} end={end} onHome={() => { if (settled()) onClose() }}/>
       : <YourMovesDone document={document} month={month} today={today} viewer={viewer} steps={steps} end={end} check={check}
         onJoint={() => { if (settled()) { parkFocus(); onJoint() } }} onHome={() => { if (settled()) onClose() }}/>}

@@ -1,4 +1,4 @@
-import { useId, useRef, useState, type Dispatch, type FormEvent, type ReactNode, type RefObject, type SetStateAction } from 'react'
+import { useEffect, useId, useRef, useState, type Dispatch, type FormEvent, type ReactNode, type RefObject, type SetStateAction } from 'react'
 import { flushSync } from 'react-dom'
 import { Check, ChevronDown, CircleAlert } from 'lucide-react'
 import { contentIcon, FieldError, MoveStep } from '../components/ui'
@@ -21,7 +21,7 @@ import { useSharedEditing } from '../state/sharedEditing'
 import { useBankCheck, type BankCheck } from '../state/useBankCheck'
 import { extraLine, partMovedText } from './bankText'
 import { shortAccountLabels } from './budgetLabels'
-import { focusStep, parkFocus, useOnePress, useParkedFocus, useScreenChange } from './onePress'
+import { focusStep, parkFocus, startAtTop, useOnePress, useParkedFocus, useScreenChange } from './onePress'
 import { CHANGED_SINCE, madeUndo } from './placing'
 import { plural, pounds } from './spendingFormat'
 import { MoveScreen } from './TransferMove'
@@ -83,7 +83,7 @@ export function PayIn({ document, setDocument, month, person, today, back = fals
   }
   if (came === undefined || changing || !steps.length) return <HowMuch key="how-much" {...{ document, month, person, today, came, check, toast, onClose }} onConfirm={confirm}
     second={came === undefined ? { label: 'Not yet', run: notYet } : { label: 'Cancel', run: () => turn(changing ? () => setChanging(false) : onCancel) }}/>
-  return <ExtraMoves key="moves" {...{ document, setDocument, month, person, today, came, steps, passed, check, toast, showToast, hideToast, onClose }} by={signedIn ?? person} onMoves={() => turn(onMoves)} onChange={() => turn(() => { hideToast(); setChanging(true) })}/>
+  return <ExtraMoves key="moves" {...{ document, setDocument, month, person, today, came, steps, passed, check, toast, showToast, hideToast, onClose }} by={signedIn ?? person} onMoves={() => turn(onMoves)} onChange={fromList => turn(() => { hideToast(); setPassed(!!fromList); setChanging(true) })}/>
 }
 
 type Shared = Pick<Props, 'document' | 'month' | 'person' | 'today' | 'onClose'> & { check: BankCheck; toast: ReactNode }
@@ -148,7 +148,7 @@ type Recorded = { at: string; before?: StepTick }
 
 type MovesProps = Shared & {
   setDocument: Props['setDocument']; came: number; steps: ExtraStep[]; passed: boolean; by: string
-  showToast: ReturnType<typeof useToast>['show']; hideToast: () => void; onMoves: () => void; onChange: () => void
+  showToast: ReturnType<typeof useToast>['show']; hideToast: () => void; onMoves: () => void; /** Cancelled, it comes back to where it was. */ onChange: (fromList?: boolean) => void
 }
 /** This visit's presses, for Undo to put back what a move had before, and the move the toast is about. */
 type Presses = { recorded: RefObject<Map<string, Recorded>>; toastedRef: RefObject<string | undefined> }
@@ -165,8 +165,20 @@ function ExtraMoves(props: MovesProps) {
   const recorded = useRef(new Map<string, Recorded>()), toastedRef = useRef<string>(undefined)
   // None once the last is made or passed: the list has what's left.
   const [at, setAt] = useState(() => passed ? undefined : steps.find(step => step.amountPence)?.key)
+  // The moves as they were with that one among them. If it goes, on another device or as the bank answers, the screen
+  // passes to the next still to make after it.
+  const keys = steps.map(row => row.key), [order, setOrder] = useState(keys)
   const step = steps.find(row => row.key === at)
-  const go = (key: string | undefined) => { parkFocus(); setAt(key) }
+  if (step && order.join() !== keys.join()) setOrder(keys)
+  if (at && !step) setAt(order.slice(order.indexOf(at) + 1).find(key => steps.some(row => row.key === key && row.amountPence)))
+  const shown = useRef(step?.key)
+  useEffect(() => {
+    // The list came with no press to take focus on to it.
+    if (shown.current && !step && window.document.activeElement === window.document.body) startAtTop()
+    shown.current = step?.key
+  }, [step])
+  // The toast can undo the move on screen, which has its own way of taking focus.
+  const go = (key: string | undefined) => { if (key !== at) parkFocus(); setAt(key) }
   return step ? <OneMove {...props} {...{ step, recorded, toastedRef }} onAt={go}/> : <MovesList {...props} {...{ recorded, toastedRef }}/>
 }
 
@@ -215,15 +227,14 @@ function OneMove({ document, setDocument, month, person, today, came, steps, ste
       lead={!open ? `${step.kind === 'send' ? 'Sent' : 'Moved'} ${timeWhen(step.done!.at, today)}` : held ? 'Planned' : step.kind === 'send' ? 'Send' : 'Move'}
       facts={[
         ['From', from],
-        ['What it’s for', !step.back ? step.kind === 'send' ? list(steps.filter(row => row.kind === 'move' && !row.back && row.accountId === step.accountId).map(row => pot(row.potId))) : undefined : held ? undefined : makesUp],
+        ['What it’s for', !step.back ? step.kind === 'send' ? list(steps.filter(row => row.kind === 'move' && !row.back && row.accountId === step.accountId && (step.sentPence === undefined || row.amountPence)).map(row => pot(row.potId))) : undefined : held ? undefined : makesUp],
         ['Goal', open && !held && step.kind === 'move' && !step.back && step.potId === rule.goal?.potId ? paydaysText(goes.goalAfter) : undefined],
         ['Changed', held || step.sentPence === undefined ? undefined : byBank ? partMovedText({ changedFrom: step.sentPence, amount: step.recordPence }) : `${pounds(step.sentPence)} already ${madeWord(step)}`],
         ['Ticked', byBank && !held ? `When ${bankName(document, step.potId!)} shows it` : undefined],
       ]}
       planOnly={held ? extraLine(document, steps, check) : undefined}
-      onSent={byBank || held ? undefined : () => { if (settled()) send() }} onUndo={step.done && isFromBank(step.done) ? undefined : () => { if (settled()) undo() }}
-      onNext={() => { if (settled()) onAt(open ? next : steps[index + 1]?.key) }} onSkip={() => { if (settled()) onAt(next) }}
-      onBack={() => { if (!settled()) return; if (index) return onAt(steps[index - 1]!.key); hideToast(); onChange() }}/>
+      settled={settled} onSent={byBank || held ? undefined : send} onUndo={step.done && isFromBank(step.done) ? undefined : undo}
+      onNext={() => onAt(open ? next : steps[index + 1]?.key)} onSkip={() => onAt(next)} onBack={() => index ? onAt(steps[index - 1]!.key) : onChange()}/>
   </TransfersFrame>
 }
 
@@ -282,7 +293,7 @@ function MovesList({ document, setDocument, month, person, today, came, steps, c
   return <TransfersFrame count="Your pay" segments={steps.map((step, index) => !step.amountPence ? 'done' : index === next ? 'now' : 'todo')} ended onClose={onClose} guard={guard} said={`${steps.filter(step => !step.amountPence).length} of ${steps.length} made`} toast={toast}>
     <div>
       <h1 tabIndex={-1}>{!usual ? all ? 'Your pay is sorted' : 'Where your pay goes' : all ? 'Now your usual moves' : 'Before your usual moves'}</h1>
-      <p className="pay-in__came supporting"><span>{pounds(came)} came in</span><button type="button" className="button button--quiet" onClick={onChange}>Change</button></p>
+      <p className="pay-in__came supporting"><span>{pounds(came)} came in</span><button type="button" className="button button--quiet" onClick={() => onChange(true)}>Change</button></p>
       {line && <p className="supporting">{line}</p>}
     </div>
     <div className="funnel-card card">

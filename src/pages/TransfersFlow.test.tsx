@@ -1551,5 +1551,11 @@ it('says Sent on the button for a moment before the next move arrives, where mot
     act(() => { vi.advanceTimersByTime(SENT_MS) })
     expect(heading().textContent).not.toBe(first)
     expect(screen.getByRole('button', { name: 'Sent it' })).not.toHaveClass('is-sent')
+    // A second tap lands on the next move's Sent it, and the button's moment outlasts the half second that ignores it.
+    clock += 200
+    fireEvent.click(screen.getByRole('button', { name: 'Sent it' }))
+    clock += SENT_MS
+    act(() => { vi.advanceTimersByTime(SENT_MS) })
+    expect(Object.keys(ticks())).toEqual(['ada:fund:joint'])
   } finally { vi.useRealTimers(); Element.prototype.animate = animate; vi.unstubAllGlobals() }
 })

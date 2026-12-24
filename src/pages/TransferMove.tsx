@@ -42,7 +42,7 @@ function madeText({ kind, ticked }: PaydayStepLine, today: string) {
  * One move, full screen: the amount, where it goes and what's known about it, then Copy and Sent it, or when it was sent.
  * With no `onSent` there's nothing to tick, because the bank does it or can't be asked: the way on is Next.
  */
-export function MoveScreen({ lead, pence, to, facts, kind, state, last, planOnly, leave, onSent, onLeave, onUndo, onNext, onSkip, onBack }: {
+export function MoveScreen({ lead, pence, to, facts, kind, state, last, planOnly, leave, settled, onSent, onLeave, onUndo, onNext, onSkip, onBack }: {
   /** "Send", "Already sent", "Planned" or "Sent 09:41". */
   lead: string
   /** None while it rests on a bank that can't be asked. */
@@ -59,6 +59,8 @@ export function MoveScreen({ lead, pence, to, facts, kind, state, last, planOnly
   planOnly?: string
   /** "Leave it at £630.00", on one the bank made part of. */
   leave?: string
+  /** False while a press can only be meant for the screen before (`useScreenChange`). Copy never waits. */
+  settled: () => boolean
   /** Sent it, or Got it on a move already covered. */
   onSent?: () => void
   /** Leaves it at what the bank shows was moved. */
@@ -75,20 +77,22 @@ export function MoveScreen({ lead, pence, to, facts, kind, state, last, planOnly
   const { copy } = useStepCopy()
   // The button says it's sent for a moment, then the next move arrives. With reduced motion the press acts at once.
   const [sending, setSending] = useState(false)
-  const pressSent = () => {
+  /** Asked at the press: by the time Sent has shown, a double tap would pass for a press of its own. */
+  const press = (run?: () => void) => () => { if (!sending && settled()) run?.() }
+  const pressSent = press(() => {
     if (!motionAllowed()) return onSent?.()
-    if (sending) return
     setSending(true)
     // In one commit: outside a press React would paint the sent move for a frame before the next one.
-    window.setTimeout(() => flushSync(() => { setSending(false); onSent?.() }), SENT_MS)
-  }
+    // The screen can have changed meanwhile, on another device or at the bank: then it isn't what was pressed.
+    window.setTimeout(() => flushSync(() => { setSending(false); if (settled()) onSent?.() }), SENT_MS)
+  })
   const [copied, setCopied] = useState('')
   const verb = kind === 'send' ? 'Send' : 'Move', quiet = leave ? { label: leave, run: onLeave }
     : state === 'open' ? onSent && { label: last ? 'Skip to the end' : 'Skip for now', run: onSkip }
     : state === 'made' ? onUndo && { label: 'Undo', run: onUndo } : undefined
   return <>
     {/* Back is the way out of the move, so it sits above it; its space is kept on the first move, where there's none. */}
-    <div className="funnel-back">{onBack && <button type="button" className="button button--quiet" onClick={onBack}>Back</button>}</div>
+    <div className="funnel-back">{onBack && <button type="button" className="button button--quiet" onClick={press(onBack)}>Back</button>}</div>
     <div className="funnel-card card">
       <h1 tabIndex={-1}><span className="supporting">{lead}</span>{' '}{pence !== undefined && <><span className="funnel-amount">{pounds(pence)}</span>{' '}</>}<span className="funnel-to">{pence === undefined ? `${verb} to` : 'to'} {to}</span></h1>
       <dl className="funnel-route">{facts.filter(([, value]) => value).map(([term, value]) => <Fragment key={term}><dt>{term}</dt><dd>{value}</dd></Fragment>)}</dl>
@@ -99,8 +103,8 @@ export function MoveScreen({ lead, pence, to, facts, kind, state, last, planOnly
       </>}
     </div>
     <div className="funnel-actions">
-      {state !== 'made' && onSent ? <button type="button" className={sending ? 'button button--primary is-sent' : 'button button--primary'} onClick={pressSent}>{sending ? <><Check {...contentIcon}/>{kind === 'send' ? 'Sent' : 'Moved'}</> : state === 'covered' ? 'Got it' : 'Sent it'}</button> : <button type="button" className="button button--primary" onClick={onNext}>Next</button>}
-      {quiet && <button type="button" className="button button--quiet" onClick={quiet.run}>{quiet.label}</button>}
+      {state !== 'made' && onSent ? <button type="button" className={sending ? 'button button--primary is-sent' : 'button button--primary'} onClick={pressSent}>{sending ? <><Check {...contentIcon}/>{kind === 'send' ? 'Sent' : 'Moved'}</> : state === 'covered' ? 'Got it' : 'Sent it'}</button> : <button type="button" className="button button--primary" onClick={press(onNext)}>Next</button>}
+      {quiet && <button type="button" className="button button--quiet" onClick={press(quiet.run)}>{quiet.label}</button>}
     </div>
   </>
 }
@@ -114,7 +118,7 @@ export function TransferMove({ document, month, today, step, people, check, onSe
   /** Everyone's steps this month, for the amounts a move waits on. */
   people: readonly PaydayPerson[]
   check: BankCheck
-} & Pick<ComponentProps<typeof MoveScreen>, 'last' | 'onSent' | 'onLeave' | 'onUndo' | 'onNext' | 'onSkip' | 'onBack'>) {
+} & Pick<ComponentProps<typeof MoveScreen>, 'last' | 'settled' | 'onSent' | 'onLeave' | 'onUndo' | 'onNext' | 'onSkip' | 'onBack'>) {
   const name = (personId: string) => document.household.adults.find(adult => adult.id === personId)?.name ?? 'Person'
   const labels = shortAccountLabels(document.budget.accounts, document.household.adults)
   const open = stepOpen(step)

@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 import { StrictMode, useState } from 'react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import type { BudgetDocument } from '../domain/budgetDocument'
-import { extraSteps } from '../domain/liveOn'
+import { extraSteps, setLiveOn } from '../domain/liveOn'
 import { confirmPay } from '../domain/payConfirmation'
 import { potBalance } from '../domain/potBalances'
 import { LIVE_ON_RULE, liveOnExample } from '../test/liveOnExample'
@@ -13,12 +13,15 @@ import { PayCameIn } from './PayCameIn'
 
 const MONTH = '2027-01', TODAY = '2026-12-23', NOW = new Date(2026, 11, 23, 9, 41)
 let saved: BudgetDocument, clock = 0
+/** Someone else's change, on another device. */
+let change: (next: (document: BudgetDocument) => BudgetDocument) => void
 const onClose = vi.fn(), onOpen = vi.fn()
 function open(document: BudgetDocument, { payOf = null as string | null, month = MONTH, today = TODAY } = {}) {
   function Harness() {
     const [value, setValue] = useState(document)
     saved = value
-    return <DoTransfers document={value} setDocument={setValue} month={month} today={today} joint={false} payOf={payOf} onClose={onClose} onPayday={vi.fn()} onJoint={vi.fn()}/>
+    change = next => act(() => setValue(next))
+    return <main id="content" tabIndex={-1}><DoTransfers document={value} setDocument={setValue} month={month} today={today} joint={false} payOf={payOf} onClose={onClose} onPayday={vi.fn()} onJoint={vi.fn()}/></main>
   }
   return render(<StrictMode><Harness/></StrictMode>)
 }
@@ -121,6 +124,39 @@ it('hides the toast once its move is undone, on its screen or in the list', () =
   expect(amounts()).toEqual([])
 })
 
+it('goes back to the list when changing the amount there is cancelled', () => {
+  open(paid(liveOnExample(), 560000))
+  press('Skip for now'); press('Skip for now'); press('Skip to the end')
+  press('Change'); press('Cancel')
+  expect(heading()).toBe('Before your usual moves')
+})
+
+it('passes to the move after one that goes while it’s on screen', () => {
+  const noGoal = (document: BudgetDocument) => ({ ...document, budget: setLiveOn(document.budget, MONTH, 'ada', { restPotId: 'contractor' }) })
+  open(paid(liveOnExample(), 560000))
+  press('Skip for now')
+  change(noGoal)
+  expect([count(), heading()]).toEqual(['Your pay · 2 of 2', 'Move £2,500.00 to Contractor savings'])
+  expect(screen.getByRole('heading', { level: 1 })).toHaveFocus()
+  cleanup()
+  // With none after it, the list has what's left.
+  open(paid(liveOnExample({ ...LIVE_ON_RULE, goal: { ...LIVE_ON_RULE.goal!, eachPence: 240000 } }), 460000))
+  press('Skip for now')
+  screen.getByRole('button', { name: 'Sent it' }).focus()
+  change(document => ({ ...document, budget: setLiveOn(document.budget, MONTH, 'ada', { restPotId: 'contractor' }), payConfirmations: { ...document.payConfirmations, [MONTH]: { ada: { ...document.payConfirmations![MONTH]!.ada!, amountPence: 275000 } } } }))
+  expect(heading()).toBe('Before your usual moves')
+  expect(screen.getByRole('heading', { level: 1 })).toHaveFocus()
+})
+
+it('keeps the heading in focus when the toast undoes the move on screen', () => {
+  open(paid(liveOnExample(), 560000))
+  press('Sent it'); press('Back')
+  clock += 1000
+  fireEvent.click(within(document.querySelector<HTMLElement>('.toast')!).getByRole('button', { name: 'Undo' }))
+  expect(heading()).toBe('Send £2,500.00 to Monzo Ada')
+  expect(screen.getByRole('heading', { level: 1 })).toHaveFocus()
+})
+
 it('makes a low payday up from the pot, and sends it where the pay lands', () => {
   open(liveOnExample())
   confirm('2750')
@@ -149,7 +185,8 @@ it('asks only for the difference when the amount is corrected after some moves a
   press('Sent it'); press('Sent it'); press('Sent it')
   press('Change'); confirm('6000')
   expect([count(), heading()]).toEqual(['Your pay · 1 of 3', 'Send £400.00 to Monzo Ada'])
-  expect(facts()).toContain('Changed: £2,500.00 already sent')
+  // Only the pot that still gets some of it.
+  expect(facts()).toEqual(['From: Barclays Ada', 'What it’s for: Contractor savings', 'Changed: £2,500.00 already sent'])
   press('Sent it')
   expect(amounts()[0]).toEqual(['ada:fund:extra:out:monzo', 290000])
   // The made one is passed over.

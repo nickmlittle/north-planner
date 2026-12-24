@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // Pay above or below a set amount once its pots are linked: the bank ticks the moves, and nobody taps.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, fireEvent, screen, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, screen, within } from '@testing-library/react'
 import type { AccountData, BankMove } from '../domain/accountData'
 import type { BudgetDocument } from '../domain/budgetDocument'
 import { confirmCame, extraSteps, liveOn, tickExtra } from '../domain/liveOn'
@@ -15,6 +15,7 @@ import { Home } from './Home'
 import { renderLinked } from './linkedBank.testkit'
 import { PayCameIn } from './PayCameIn'
 import { IncomeSheet } from './PlanIncome'
+import { SENT_MS } from './TransferMove'
 
 const MONTH = '2027-01', TODAY = '2026-12-23', at = (hour: number, minute: number) => new Date(2026, 11, 23, hour, minute).toISOString(), NOW = new Date(2026, 11, 23, 9, 41)
 const move = (potId: string, pence: number, time = at(9, 38)): BankMove => bankMove(`${potId}${pence}`, potId, pence, time, { sourceAccountId: 'monzo-account' })
@@ -114,6 +115,44 @@ describe('the moves for what came in, one to a screen', () => {
     expect(page.saved.ticks).toBeUndefined()
     press('Sent it')
     expect(Object.values(page.saved.ticks![MONTH]!).map(tick => tick.amountPence)).toEqual([35000])
+  })
+})
+
+describe('a tap that was meant for the screen before', () => {
+  // The button says Sent for a moment, as it does outside a test, and the tick comes at the end of it.
+  const animate = Element.prototype.animate
+  beforeEach(() => {
+    vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener: () => {}, removeEventListener: () => {} }))
+    Element.prototype.animate = (() => ({})) as unknown as typeof animate
+    vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'], now: NOW })
+  })
+  afterEach(() => { Element.prototype.animate = animate })
+  const tap = (name: string) => fireEvent.click(screen.getByRole('button', { name }))
+  const pass = (ms: number) => { clock += ms; act(() => { vi.advanceTimersByTime(ms) }) }
+
+  it('records nothing when it lands on the next move’s Sent it', () => {
+    const page = open(paid(560000), read([], ['course']))
+    press('Skip for now'); press('Next')
+    pass(200); tap('Sent it'); pass(SENT_MS)
+    expect(page.saved.ticks).toBeUndefined()
+    expect(heading()).toHaveTextContent('Move £1,700.00 to Contractor savings')
+    press('Sent it')
+    expect(screen.getByRole('button', { name: 'Moved' })).toBeInTheDocument()
+    pass(SENT_MS)
+    expect(Object.values(page.saved.ticks![MONTH]!).map(tick => tick.amountPence)).toEqual([170000])
+  })
+  it('records nothing when Next turns into Sent it as the bank comes back', () => {
+    const page = open(paid(275000), read(), LOST)
+    press('Next')
+    page.set({ bank: { refresh: 'idle', lastGoodAt: () => at(9, 40) } })
+    pass(100); tap('Sent it'); pass(SENT_MS)
+    expect(page.saved.ticks).toBeUndefined()
+  })
+  it('keeps the tick when Back or Skip is pressed before the button has finished', () => {
+    const page = open(paid(560000))
+    press('Sent it'); tap('Back'); tap('Skip for now'); pass(SENT_MS)
+    expect(Object.values(page.saved.ticks![MONTH]!).map(tick => tick.amountPence)).toEqual([250000])
+    expect(heading()).toHaveTextContent('Move £800.00 to Course fees')
   })
 })
 

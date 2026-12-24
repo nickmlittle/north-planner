@@ -64,7 +64,7 @@ function plan() {
 function moveScreen(list) {
   const m = list[at], done = sent.has(at), next = list.findIndex((_, i) => i > at && !sent.has(i)), back = m.way.startsWith('from ')
   const [from, to] = m.verb === 'Send' ? amount < LIVE_ON ? ['Monzo Ada', 'Barclays Ada'] : ['Barclays Ada', 'Monzo Ada'] : back ? [m.way.slice(5), 'Monzo Ada'] : ['Monzo Ada', m.way.slice(3)]
-  const facts = [['From', from], m.verb === 'Send' ? ['What it’s for', back || amount < LIVE_ON ? '' : pots(amount).map((pot) => pot.way.slice(3)).join(' and ')] : [back ? 'What it’s for' : 'Goal', m.note]]
+  const facts = [['From', from], m.verb === 'Send' ? ['What it’s for', back || amount < LIVE_ON ? '' : pots(amount).map((pot) => pot.way.slice(3)).join(' and ')] : [back ? 'What it’s for' : 'Goal', back || !done ? m.note : '']]
   $('count').textContent = `Your pay · ${at + 1} of ${list.length}`
   $('progress').innerHTML = list.map((_, i) => `<span class="${sent.has(i) ? 'is-done' : i === at ? 'is-now' : ''}"></span>`).join('')
   $('progress').hidden = false
