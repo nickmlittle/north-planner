@@ -177,8 +177,9 @@ function ExtraMoves(props: MovesProps) {
     if (shown.current && !step && window.document.activeElement === window.document.body) startAtTop()
     shown.current = step?.key
   }, [step])
-  // The toast can undo the move on screen, which has its own way of taking focus.
-  const go = (key: string | undefined) => { if (key !== at) parkFocus(); setAt(key) }
+  // The toast can undo the move on screen, which has its own way of taking focus. It keeps this from when it was sent,
+  // so what's on screen now is read from the ref.
+  const go = (key: string | undefined) => { if (key !== shown.current) parkFocus(); setAt(key) }
   return step ? <OneMove {...props} {...{ step, recorded, toastedRef }} onAt={go}/> : <MovesList {...props} {...{ recorded, toastedRef }}/>
 }
 

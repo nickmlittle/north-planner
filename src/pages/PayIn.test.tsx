@@ -85,6 +85,7 @@ it('gives one send and a move for each pot, one to a screen, then goes on to the
   // The toast takes the last one back, and shows it again.
   press('Undo')
   expect(heading()).toBe('Move £1,700.00 to Contractor savings')
+  expect(screen.getByRole('heading', { level: 1 })).toHaveFocus()
   press('Sent it'); press('Do your 3 moves')
   expect(count()).toMatch(/^Your moves/)
   press('Back')

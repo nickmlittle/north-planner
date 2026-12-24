@@ -148,6 +148,14 @@ describe('a tap that was meant for the screen before', () => {
     pass(100); tap('Sent it'); pass(SENT_MS)
     expect(page.saved.ticks).toBeUndefined()
   })
+  it('records nothing when the bank goes away while the button says Sent', () => {
+    const page = open(paid(275000))
+    press('Next'); press('Sent it')
+    page.set({ bank: LOST })
+    pass(SENT_MS)
+    expect(heading()).toHaveTextContent('Planned Send to Barclays Ada')
+    expect(page.saved.ticks).toBeUndefined()
+  })
   it('keeps the tick when Back or Skip is pressed before the button has finished', () => {
     const page = open(paid(560000))
     press('Sent it'); tap('Back'); tap('Skip for now'); pass(SENT_MS)
