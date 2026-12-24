@@ -158,7 +158,7 @@ export function homeFocus(state: HouseholdState, document: BudgetDocument, today
   }
   const checkFact = (potId: string) => {
     const due = detail(potId).due.reduce((all, row) => all + row.pence, 0)
-    return due ? `${pounds(due)} due before payday` : 'Nothing due before payday'
+    return due ? `${pounds(due)} due before payday` : 'Nothing due before payday’s moves'
   }
   const hotFact = (pot: SpendingPot) => {
     if (pot.tone !== 'over') return pot.weeklyPence === undefined ? pot.paceBasis === 'estimate' ? 'Heading over' : 'Ahead of an even pace' : `About ${pounds(pot.weeklyPence).replace(/\.00$/, '')} a week keeps it on plan`

@@ -88,7 +88,7 @@ function BillEntry({ name, line, old, onOpen }: { name: string; line: PotLine; /
   const [icon, figure, said] = spare === undefined ? [<Clock key="icon" {...contentIcon}/>, 'Not checked', billsDue ? due : 'Add its balance']
     : spare < 0 ? [<CircleAlert key="icon" {...contentIcon}/>, `${pounds(-spare)} short`, due]
     : billsDue ? [<Check key="icon" {...contentIcon}/>, 'Covered', `${pounds(spare)} spare · ${pounds(billsDue)} still due`]
-    : [undefined, `${pounds(spare)} spare`, 'Nothing due before payday']
+    : [undefined, `${pounds(spare)} spare`, 'Nothing due before payday’s moves']
   const known = spare !== undefined && old, meta = known && !billsDue ? known : said, note = known && billsDue ? known : undefined
   return <li data-pot={line.potId}><PotTracker dialog name={name} icon={icon} figure={figure} meta={meta} note={note} label={['Open ' + name, figure, meta, note].filter(Boolean).join(', ')} onOpen={onOpen}/></li>
 }
