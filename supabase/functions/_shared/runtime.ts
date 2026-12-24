@@ -2,7 +2,7 @@ import pg from 'npm:pg@8.23.1'
 import { asServer } from './database.ts'
 import { faultCode } from './deps.ts'
 import type { HandlerDeps } from './handlers.ts'
-import { madeUpProvider } from './providers/made-up/adapter.ts'
+import { keptBank, madeUpProvider } from './providers/made-up/adapter.ts'
 import { monzoCall } from './providers/monzo/calls.ts'
 import { monzoProvider } from './providers/monzo/provider.ts'
 import { databaseStore } from './store.ts'
@@ -33,7 +33,8 @@ export function runtimeDeps(): HandlerDeps {
     ? monzoProvider({ clientId, returnAddress, now, callWith: access => monzoCall({ fetch, client: { id: clientId, secret: clientSecret }, access, webhooks: webhookBase }) }) : undefined
 
   // Only for rehearsing on the local stack. Production never sets it.
-  const madeUp = Deno.env.get('MADE_UP_PROVIDER') === 'on' ? madeUpProvider({ returnAddress, now }) : undefined
+  const keptAt = Deno.env.get('MADE_UP_BANK')
+  const madeUp = Deno.env.get('MADE_UP_PROVIDER') === 'on' ? madeUpProvider({ returnAddress, now, ...keptAt ? { bank: keptBank(fetch, keptAt) } : {} }) : undefined
 
   return {
     store: databaseStore(asServer(pool)), now, random: () => crypto.randomUUID(), sharedSecret, northAddress, origins: [new URL(northAddress).origin],
