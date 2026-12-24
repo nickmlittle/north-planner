@@ -7,6 +7,7 @@ import { ada, testClock, testDeps } from './testing.ts'
 
 const ORIGIN = 'https://north.example'
 const ID = '0b9d1a52-3c4e-4f60-8a7b-112233445566'
+const drawn = { seen: 3, record: 'r1', budget_revision: 7 }
 const seconds = Date.parse(NOW) / 1_000
 const token = (claims: unknown) => `head.${btoa(JSON.stringify(claims)).replaceAll('+', '-').replaceAll('/', '_').replaceAll('=', '')}.sign`
 const justNow = token({ amr: [{ method: 'oauth', timestamp: seconds - 60 }] })
@@ -59,18 +60,18 @@ describe('the function that can move money', () => {
   it('hands on a list exactly as it was sent', async () => {
     const { ask, transfers } = setup()
     const move = { id: ID, from: { kind: 'account', source_id: ID }, to: { kind: 'pot', source_id: ID }, pence: 125 }
-    expect(await ask({ action: 'send', process: 'amex', seen: 3, moves: [move] })).toEqual([200, { started: true }])
-    expect(transfers.begin).toHaveBeenCalledWith(ada, 'amex', 3, [{ id: ID, from: { kind: 'account', sourceId: ID }, to: { kind: 'pot', sourceId: ID }, pence: 125 }])
-    for (const more of [{ seen: undefined }, { seen: '3' }, { process: undefined }, { moves: undefined }, { moves: [move, { ...move, pence: null }] }]) {
-      expect(await ask({ action: 'send', process: 'amex', seen: 3, moves: [move], ...more })).toEqual([200, { refused: 'invalid' }])
+    expect(await ask({ action: 'send', process: 'amex', ...drawn, moves: [move] })).toEqual([200, { started: true }])
+    expect(transfers.begin).toHaveBeenCalledWith(ada, 'amex', { seen: 3, record: 'r1', budgetRevision: 7 }, [{ id: ID, from: { kind: 'account', sourceId: ID }, to: { kind: 'pot', sourceId: ID }, pence: 125 }])
+    for (const more of [{ record: undefined }, { record: 5 }, { record: 'r'.repeat(65) }, { budget_revision: undefined }, { budget_revision: 1.5 }, { seen: undefined }, { seen: '3' }, { process: undefined }, { moves: undefined }, { moves: [move, { ...move, pence: null }] }]) {
+      expect(await ask({ action: 'send', process: 'amex', ...drawn, moves: [move], ...more })).toEqual([200, { refused: 'invalid' }])
     }
     expect(transfers.begin).toHaveBeenCalledOnce()
   })
 
   it('refuses a move it can’t name and a process it doesn’t know', async () => {
     const { ask, logged } = setup()
-    for (const body of [{ action: 'retry' }, { action: 'leave', transfer_id: `${ID}\n` }, { action: 'pause', process: 'all' }]) expect(await ask(body)).toEqual([200, { refused: 'invalid' }])
-    expect(await ask({ action: 'retry', transfer_id: ID })).toEqual([200, { refused: 'off' }])
+    for (const body of [{ action: 'retry', ...drawn }, { action: 'retry', transfer_id: ID }, { action: 'leave', transfer_id: `${ID}\n` }, { action: 'pause', process: 'all' }]) expect(await ask(body)).toEqual([200, { refused: 'invalid' }])
+    expect(await ask({ action: 'retry', transfer_id: ID, ...drawn })).toEqual([200, { refused: 'off' }])
     expect(logged).toEqual([])
   })
 })

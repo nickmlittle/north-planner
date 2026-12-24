@@ -1,7 +1,7 @@
 import { prompt } from './catchUp.ts'
 import { answerSignedIn, type HandlerDeps } from './handlers.ts'
 import type { Member } from './store.ts'
-import type { Asked, End, Process, TransferRefused } from './transferStore.ts'
+import type { Asked, DrawnFrom, End, Process, TransferRefused } from './transferStore.ts'
 import { makeMoves, type TransferDeps } from './transfers.ts'
 
 export type TransferHandlerDeps = HandlerDeps & TransferDeps
@@ -41,6 +41,10 @@ function readMoves(value: unknown): Asked[] | undefined {
   return moves.length === value.length ? moves : undefined
 }
 
+/** Without it, nobody can tell whether the list still holds. */
+const drawnFrom = ({ record: given, budget_revision: budgetRevision }: Json): DrawnFrom | undefined =>
+  typeof given === 'string' && given.length <= 64 && Number.isSafeInteger(budgetRevision) ? { record: given, budgetRevision: budgetRevision as number } : undefined
+
 const refused = ({ refused: reason, transferId }: TransferRefused) => ({ refused: reason, ...transferId ? { id: transferId } : {} })
 
 /** Asks, and if only the bank's record can say, has it read again and asks once more. */
@@ -78,17 +82,17 @@ const ACTIONS: Record<string, Action> = {
     return { paused: true }
   },
   async send(deps, member, body) {
-    const moves = readMoves(body.moves)
-    if (!moves || !process(body.process) || !Number.isSafeInteger(body.seen)) return { refused: 'invalid' }
-    const begun = await deps.transfers.begin(member, body.process, body.seen as number, moves)
+    const moves = readMoves(body.moves), drawn = drawnFrom(body)
+    if (!moves || !drawn || !process(body.process) || !Number.isSafeInteger(body.seen)) return { refused: 'invalid' }
+    const begun = await deps.transfers.begin(member, body.process, { ...drawn, seen: body.seen as number }, moves)
     if ('refused' in begun) return refused(begun)
     if ('jobs' in begun) deps.background(makeMoves(deps, begun.jobs))
     return { started: true }
   },
   async retry(deps, member, body) {
-    const { transfer_id: transferId } = body
-    if (!uuid(transferId)) return { refused: 'invalid' }
-    const begun = await onceSettled(deps, () => deps.transfers.beginAgain(member, transferId))
+    const { transfer_id: transferId } = body, drawn = drawnFrom(body)
+    if (!uuid(transferId) || !drawn) return { refused: 'invalid' }
+    const begun = await onceSettled(deps, () => deps.transfers.beginAgain(member, transferId, drawn))
     if ('refused' in begun) return refused(begun)
     deps.background(makeMoves(deps, begun.jobs))
     return { started: true }

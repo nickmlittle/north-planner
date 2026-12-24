@@ -10,23 +10,28 @@ export type Job = {
   id: string; connectionId: string; /** The connection whose refresh reads this account. Another adult's may, for a joint one. */ feederId: string
   accountProviderId: string; pence: number; halves: Half[]
 }
+/** What a list was drawn from: the bank's record and the shared budget, as the page read them. */
+export type DrawnFrom = { record: string; budgetRevision: number }
+/** A move the bank has just listed. */
+export type Shown = { providerId: string; key?: string }
+
 /** `transferId` is the move that was refused, when it was one of several. */
 export type TransferRefused = { refused: string; transferId?: string; /** Refreshing this may settle it. */ feederId?: string }
 /** Why no more was sent. A page puts each into words. */
-export type Reason = 'too-little-money' | 'bank-refused' | 'no-answer' | 'approve-again' | 'bank-unreachable' | 'turned-off' | 'paused' | 'not-reached' | 'not-linked'
+export type Reason = 'too-little-money' | 'bank-refused' | 'no-answer' | 'approve-again' | 'bank-unreachable' | 'changed' | 'turned-off' | 'paused' | 'not-reached' | 'not-linked'
 
 export interface TransferStore {
   turnOn(member: Member): Promise<{ on: true } | TransferRefused>
   turnOff(member: Member, forEveryone: boolean): Promise<boolean>
   /** Every move is saved with its keys, or none is. `again`: this same press was saved before, and nothing more is to be done. */
-  begin(member: Member, process: Process, seen: number, moves: Asked[]): Promise<{ jobs: Job[] } | { again: true } | TransferRefused>
-  beginAgain(member: Member, transferId: string): Promise<{ jobs: Job[] } | TransferRefused>
+  begin(member: Member, process: Process, drawn: DrawnFrom & { seen: number }, moves: Asked[]): Promise<{ jobs: Job[] } | { again: true } | TransferRefused>
+  beginAgain(member: Member, transferId: string, drawn: DrawnFrom): Promise<{ jobs: Job[] } | TransferRefused>
   leave(member: Member, transferId: string): Promise<{ left: true } | TransferRefused>
   pause(member: Member, process: Process): Promise<boolean>
   /** Takes the connection as a refresh does, without asking whoever has it to refresh again. */
   tryLock(held: Holder, seconds: number): Promise<boolean>
-  /** The last check before a call, and the record that it is going out. The key comes from nowhere else. */
-  claim(held: Holder, transferId: string, half: number): Promise<{ key: string } | { refused: Reason }>
+  /** The last check before a call, and the record that it is going out. The key comes from nowhere else. `shown`: what the bank now lists on its pots. */
+  claim(held: Holder, transferId: string, half: number, shown?: Shown[]): Promise<{ key: string } | { refused: Reason }>
   noteAnswer(transferId: string, half: number, answer: 'accepted' | 'refused' | 'no-answer'): Promise<void>
   endWork(transferId: string, reason: Reason | undefined): Promise<void>
   /** Whether the bank's record still has something to say about any of these. */
@@ -58,19 +63,19 @@ export function databaseTransfers(database: Database): TransferStore {
       return answer.on === true ? { on: true } : refusal(answer)
     },
     async turnOff(asking, forEveryone) { return await run('turn_off_transfers', ...member(asking), forEveryone) === true },
-    async begin(asking, process, seen, moves) {
-      const answer = await run('begin_transfers', ...member(asking), process, seen, JSON.stringify(moves.map(({ id, from, to, pence }) => ({ id, from: end(from), to: end(to), pence })))) as Json
+    async begin(asking, process, { seen, record, budgetRevision }, moves) {
+      const answer = await run('begin_transfers', ...member(asking), process, seen, record, budgetRevision, JSON.stringify(moves.map(({ id, from, to, pence }) => ({ id, from: end(from), to: end(to), pence })))) as Json
       return answer.again === true ? { again: true } : work(answer)
     },
-    async beginAgain(asking, transferId) { return work(await run('begin_transfer_again', ...member(asking), transferId) as Json) },
+    async beginAgain(asking, transferId, { record, budgetRevision }) { return work(await run('begin_transfer_again', ...member(asking), transferId, record, budgetRevision) as Json) },
     async leave(asking, transferId) {
       const answer = await run('leave_transfer', ...member(asking), transferId) as Json
       return answer.left === true ? { left: true } : refusal(answer)
     },
     async pause(asking, process) { return await run('pause_transfers', ...member(asking), process) === true },
     async tryLock({ connectionId, holder }, seconds) { return await run('try_refresh_lock', connectionId, holder, seconds) === true },
-    async claim({ connectionId, holder }, transferId, half) {
-      const answer = await run('claim_transfer_half', connectionId, holder, transferId, half) as Json
+    async claim({ connectionId, holder }, transferId, half, shown) {
+      const answer = await run('claim_transfer_half', connectionId, holder, transferId, half, shown ? JSON.stringify(shown.map(({ providerId, key }) => ({ provider_id: providerId, key }))) : null) as Json
       return typeof answer.key === 'string' ? { key: answer.key } : { refused: answer.refused as Reason }
     },
     async noteAnswer(transferId, half, answer) { await run('note_transfer_answer', transferId, half, answer) },

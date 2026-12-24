@@ -1,11 +1,11 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 \ir household_helpers.sql
-select plan(43);
+select plan(49);
 
 -- Who can reach the moves North makes. What the functions do is proved in scripts/transfer-stories.mjs, through the server's own code.
 create temporary table made_tables (name text);
-insert into made_tables values ('transfer_permissions'), ('pot_transfers'), ('transfer_halves');
+insert into made_tables values ('transfer_permissions'), ('pot_transfers'), ('transfer_halves'), ('transfer_known_moves');
 grant select on made_tables to anon, authenticated, service_role;
 
 select is((select relrowsecurity from pg_class where oid = ('private.' || name)::regclass), true, name || ' has row level security enabled') from made_tables;
@@ -23,7 +23,7 @@ reset role;
 
 create temporary table made_functions as
   select oid, proname::text as name from pg_proc where pronamespace = 'private'::regnamespace
-    and (proname like '%transfer%' or proname in ('half_is_clear', 'half_settles_at', 'try_refresh_lock', 'is_unfinished', 'moved_today', 'tell_household', 'ends_are_linked', 'note_own_moves', 'save_bank_rows', 'bank_rows', 'account_rows'));
+    and (proname like '%transfer%' or proname in ('half_is_clear', 'half_settles_at', 'bank_record', 'drawn_from_now', 'made_by_hand', 'note_known_moves', 'move_row', 'plain_move_row', 'try_refresh_lock', 'is_unfinished', 'moved_today', 'tell_household', 'ends_are_linked', 'note_own_moves', 'save_bank_rows', 'bank_rows', 'account_rows'));
 select is((select count(*) from made_functions where has_function_privilege('anon', oid, 'execute') or has_function_privilege('authenticated', oid, 'execute')), 0::bigint,
   'no browser can run any of the functions');
 select is((select count(*) from pg_proc where pronamespace = 'public'::regnamespace and proname like '%transfer%'), 0::bigint, 'and none of them is in the public schema');

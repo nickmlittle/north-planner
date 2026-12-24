@@ -1,10 +1,12 @@
 import { prompt } from './catchUp.ts'
 import { LOCK_SECONDS, faultCode, type Deps } from './deps.ts'
 import type { Mover, Movers } from './providers/mover.ts'
-import { ProviderRefused, type ProviderAdapter } from './providers/types.ts'
+import { ProviderRefused, addDaysTo, type ProviderAdapter } from './providers/types.ts'
+import { readList } from './readList.ts'
+import { tomorrow } from './refresh.ts'
 import { currentAccess } from './renew.ts'
 import type { Holder } from './store.ts'
-import type { Half, Job, Reason, TransferStore } from './transferStore.ts'
+import type { Half, Job, Reason, Shown, TransferStore } from './transferStore.ts'
 
 export type TransferDeps = Deps & { transfers: TransferStore; mover: Movers }
 
@@ -48,6 +50,8 @@ async function moveThrough(deps: TransferDeps, connectionId: string, jobs: Job[]
       await deps.transfers.endWork(job.id, ended.reason)
       left.delete(job)
       deps.log('transfer', ended.reason ?? 'sent')
+      // Read in at once, or the next list would be drawn without it too, and stop for it again.
+      if (ended.reason === 'changed') asked.add(job.feederId)
       if (ended.halt) reason = ended.reason === 'turned-off' || ended.reason === 'paused' || ended.reason === 'approve-again' ? ended.reason : 'not-reached'
     }
   } catch (error) {
@@ -83,19 +87,21 @@ async function openBank(deps: TransferDeps, held: Holder): Promise<Bank | Reason
 }
 
 async function makeMove(deps: TransferDeps, held: Holder, bank: Bank, job: Job): Promise<Ended> {
-  for (const half of job.halves) {
+  for (const [index, half] of job.halves.entries()) {
     // Once money has left the first pot, whatever stops the second is for someone to look at before anything else is sent.
     const second = half.half === 2
     if (!await deps.store.renewLock(held, LOCK_SECONDS)) return { reason: 'not-reached', halt: true }
-    let enough: boolean
+    let enough: boolean, shown: Shown[] | undefined
     try {
       enough = await hasEnough(bank.adapter, job, half)
+      // Read last, so as little as possible can happen between it and the call.
+      if (enough && index === 0) shown = await listed(deps, bank.adapter, job)
     } catch (error) {
       if (error instanceof ProviderRefused) return { reason: refusalReason(error), halt: true }
       throw error
     }
     if (!enough) return { reason: 'too-little-money', halt: second }
-    const claimed = await deps.transfers.claim(held, job.id, half.half)
+    const claimed = await deps.transfers.claim(held, job.id, half.half, shown)
     if ('refused' in claimed) return { reason: claimed.refused, halt: second || claimed.refused !== 'not-linked' }
     const answer = await bank.move({ direction: half.direction, potProviderId: half.potProviderId, accountProviderId: job.accountProviderId, pence: job.pence, key: claimed.key })
     await deps.transfers.noteAnswer(job.id, half.half, answer === 'turned-away' ? 'refused' : answer)
@@ -103,6 +109,13 @@ async function makeMove(deps: TransferDeps, held: Holder, bank: Bank, job: Job):
     return answer === 'no-answer' ? { reason: 'no-answer', halt: true } : { reason: 'bank-refused', halt: second || answer === 'turned-away' }
   }
   return {}
+}
+
+/** What the bank now lists on this move's pots. Someone may have moved the money by hand since the list was drawn. */
+async function listed(deps: TransferDeps, adapter: ProviderAdapter, job: Job): Promise<Shown[]> {
+  const list = await readList(adapter, job.accountProviderId, addDaysTo(deps.now().toISOString(), -1), tomorrow(deps), deps.now())
+  if (list.refused || list.missing) throw new ProviderRefused(list.refused ?? 'failed')
+  return list.moves.filter(move => job.halves.some(half => half.potProviderId === move.potProviderId))
 }
 
 /** Asked of the bank just before each half. */
