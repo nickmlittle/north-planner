@@ -19,7 +19,7 @@ import { accountOf as accountIn, billPaid, dismissedParts, movesByPot, undoMove,
  * meanwhile stays to move.
  *
  * A row between linked pots is the bank's to record: its moves show as done for the day they're made, or as part of an
- * open row, and no tick here records one.
+ * open row. Moves offers a tick for one only while North can move money, for what the bank can't show was for it.
  *
  * A purchase stays here once its bill is paid, until it's moved or marked as covered another way (`dismissMove`).
  */
@@ -254,7 +254,7 @@ export function tickAllMoves(document: BudgetDocument, by: string, now: Date, to
  */
 export function tickMove(document: BudgetDocument, key: string, by: string, now: Date, today = localDate(now), shown: MoveRow | undefined = rowsOf(movesModel(document, today)).find(row => row.key === key && !isMade(row))): BudgetDocument {
   const card = potCard(document)
-  if (!card || !shown || bankMakesCardMove(document, shown.destination) || !stillShown(document, card.id)(shown)) return document
+  if (!card || !shown || !stillShown(document, card.id)(shown)) return document
   return record(document, { id: crypto.randomUUID(), cardId: card.id, at: now.toISOString(), transactions: withUnmoved(toMoveBeside(document, card.id, today, [shown]), card, movedLines([shown])) }, by, key)
 }
 

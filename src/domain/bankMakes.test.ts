@@ -196,9 +196,9 @@ describe('card money the bank moves', () => {
     expect(movesModel(ahead, TODAY).totalPence).toBe(14059)
   })
 
-  it('takes no tick, one at a time or together', () => {
+  it('takes a tick by itself, and none with the rest', () => {
     const document = applied(), now = new Date('2026-12-09T10:00:00.000Z')
-    expect(tickMove(document, 'pot:groceries', 'ada', now, TODAY)).toBe(document)
+    expect(rows(withBank(withoutBank(baselineDocument(), tickMove(document, 'pot:groceries', 'ada', now, TODAY)), bankData(), TODAY)).find(row => row.key === 'pot:groceries')).toMatchObject({ pence: 6240, tickedAt: now.toISOString() })
     const all = withoutBank(baselineDocument(), tickAllMoves(document, 'ada', now, TODAY).document)
     expect((all.card!.moves ?? []).slice((baselineDocument().card!.moves ?? []).length).flatMap(move => move.transactions).flatMap(row => row.lines.map(line => line.destination))).toEqual([pot('ben-spend')])
   })
