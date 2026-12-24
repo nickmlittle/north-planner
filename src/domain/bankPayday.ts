@@ -18,7 +18,7 @@ import { paydaySteps } from './transferTicks'
  */
 
 /** Payday money arrives within this many days of the pay; the exact amount, this many before it too. */
-const NEAR_DAYS = 3
+export const NEAR_DAYS = 3
 
 /** A step into a pot, and when money for it counts. Dates are inclusive. `backKey` is the step for money out of the same pot. */
 export type PaydayStepWindow = {

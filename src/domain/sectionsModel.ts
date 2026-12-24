@@ -262,7 +262,7 @@ export type PaydayStepLine = {
   /** A netted send, explained once: the person's own amount and the other's. */
   netting?: { ownPence: number; otherPence: number; personId: string }
   /** Who ticked it and when: the tick's own `by`, or the person whose step it is. A joint move's tick names whoever made it. */
-  ticked?: { by?: string; at: string; confirmedLater?: boolean }
+  ticked?: { by?: string; at: string; confirmedLater?: boolean; /** By hand, on a linked pot's step. */ onLinked?: true }
   /** Steps it waits for (another person's sends) that aren't ticked yet. Said, never enforced. */
   waitingOn?: string[]
 }
@@ -284,7 +284,7 @@ function paydayLines(document: BudgetDocument, month: string) {
   const netOf = new Map<string, { row: (typeof plans.people)[number]['rows'][number]; personId: string }>(plans.people.flatMap(plan => plan.rows.filter(row => row.net).map(row => [`${plan.personId}:fund:${row.accountId}`, { row, personId: plan.personId }] as const)))
   const line = (step: (typeof steps)[number]): PaydayStepLine & { personId: string; waitsFor: readonly string[] } => {
     const status = stepStatus(ticks, step.key, step.amountPence, byBank(step))
-    const tick: StepTick | undefined = ticks?.[step.key]
+    const tick: StepTick | undefined = ticks?.[step.key]?.byHand ?? ticks?.[step.key]
     const net = netOf.get(step.key)
     return {
       id: step.key, personId: step.personId, waitsFor: step.waitsFor, kind: step.kind === 'fund' ? 'send' : 'move', amount: step.amountPence,
@@ -292,7 +292,7 @@ function paydayLines(document: BudgetDocument, month: string) {
       ...status.state === 'changed' && status.tickedPence !== undefined ? { changedFrom: status.tickedPence } : {},
       ...status.state === 'done' && status.tickedPence !== step.amountPence ? { movedPence: status.tickedPence! } : {},
       ...net?.row.net ? { netting: { ownPence: net.row.fundingPence, otherPence: net.row.net.otherPence, personId: net.row.net.personId } } : {},
-      ...tick ? { ticked: { ...tick.by ? { by: tick.by } : step.personId !== HOUSEHOLD ? { by: step.personId } : {}, at: tick.at, ...tick.confirmedLater ? { confirmedLater: true } : {} } } : {},
+      ...tick ? { ticked: { ...tick.by ? { by: tick.by } : step.personId !== HOUSEHOLD ? { by: step.personId } : {}, at: tick.at, ...tick.confirmedLater ? { confirmedLater: true } : {}, ...tick.onLinked ? { onLinked: true as const } : {} } } : {},
       ...waitingOn(step, ticks).length ? { waitingOn: waitingOn(step, ticks) } : {},
     }
   }

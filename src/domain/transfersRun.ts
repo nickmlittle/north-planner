@@ -9,7 +9,7 @@ import { HOUSEHOLD } from './personTransfers'
 import { nextPayLands } from './recurringBills'
 import { paydayBehind, paydayMonth, type PaydayStepLine } from './sectionsModel'
 import { buildTransferInstructions } from './transferInstructions'
-import { paydaySteps, restoreStepTick, setStepTick, stepStatus, type StepTick } from './transferTicks'
+import { paydaySteps, restoreStepTick, setStepTick, stepStatus, tickedOnLinked, type StepTick } from './transferTicks'
 import { longDayDate } from '../formatting/date'
 import { list } from '../formatting/list'
 import { formatGBP } from '../formatting/money'
@@ -109,6 +109,8 @@ export function tickShown(document: BudgetDocument, month: string, shown: readon
 }
 /** Leaves moves at what the bank shows: each is done at the plan's amount, ticked by a person, and no money is recorded. */
 export const leaveSteps: typeof tickShown = (...given) => tickSame(...given)
+/** The same for moves North could make, which someone says are done, or done enough. North doesn't offer them again until that's undone. */
+export const tickLinked: typeof tickShown = (document, month, ...given) => { const made = tickSame(document, month, ...given); return { ...made, document: tickedOnLinked(made.document, month, made.ticked) } }
 
 function tickSame(document: BudgetDocument, month: string, shown: readonly PaydayStepLine[], now: Date, by?: string) {
   const ticks = document.ticks?.[month]

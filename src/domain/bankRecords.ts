@@ -1,4 +1,4 @@
-import { linkOf, readingOf, withoutUncounted, type AccountData, type BankMove } from './accountData'
+import { linkOf, readingOf, withoutUncounted, type AccountData, type BankMove, type PotLink } from './accountData'
 import { allocateSetAside } from './bankAllocation'
 import { settleBills } from './bankBills'
 import { goneBefore, towardsExtra } from './bankExtra'
@@ -96,22 +96,45 @@ function isRaisedSince(document: BudgetDocument, data: AccountData, { month, ste
 /** Marks money that makes pay up in part, when the pot still held some after it, so the rest can come out. Otherwise it gave all it had. */
 function withPart(document: BudgetDocument, data: AccountData, { month, stepKey }: { month: string; stepKey: string }): BudgetDocument {
   const extra = extraPot(stepKey), steps = document.ticks?.[month], tick = steps?.[stepKey]
-  if (extra?.way !== 'back' || !steps || !tick || !isFromBank(tick)) return document
+  if (extra?.way !== 'back' || !steps || !tick || !isFromBank(tick) && !tick.onLinked) return document
   const { personId, potId } = extra, reading = readingOf(data, potId), link = linkOf(data, potId)
   if (!reading || !link || (extraNeeds(document, month, personId)?.rest.get(potId) ?? 0) >= 0) return document
   const since = data.moves.filter(move => move.sourcePotId === link.sourceId && Date.parse(move.at) > Date.parse(tick.at)).reduce((sum, move) => sum + move.pence, 0)
-  return reading.pence - since > 0 ? { ...document, ticks: { ...document.ticks, [month]: { ...steps, [stepKey]: { ...tick, partMade: true } } } } : document
+  return reading.pence - since > 0 ? { ...document, ticks: { ...document.ticks, [month]: { ...steps, [stepKey]: { ...isFromBank(tick) ? tick : addedTo(tick, link), partMade: true } } } } : document
+}
+
+/** A person's tick with something of the bank's added, which goes again before it's saved. */
+const addedTo = (tick: StepTick, { provider }: Pick<PotLink, 'provider'>): StepTick => ({ ...tick, by: `${BANK_MARK}${provider}`, byHand: tick })
+/**
+ * What a tick made on a linked pot's step comes to with what the bank has moved since: the money it was for counts once,
+ * whenever the bank shows it, and anything more adds to it. `gone`: from before the pot was linked.
+ */
+function withSince(tick: StepTick, { pence, upTo }: PlannedTotal, gone: number): number {
+  if (upTo.some(row => row.pence + gone === tick.amountPence)) return Math.max(tick.amountPence, pence + gone)
+  return tick.amountPence + Math.max(0, pence - (upTo.filter(row => Date.parse(row.at) <= Date.parse(tick.at)).at(-1)?.pence ?? 0))
+}
+/** The ticks made on linked pots' steps, each with what the bank has moved since. */
+function withOnLinked(document: BudgetDocument, data: AccountData, totals: ReadonlyMap<string, PlannedTotal>): BudgetDocument {
+  const rows = Object.entries(document.ticks ?? {}).flatMap(([month, steps]) => Object.entries(steps).flatMap(([stepKey, tick]) => tick.onLinked ? [{ month, stepKey, tick }] : []))
+  return rows.reduce((next, { month, stepKey, tick }) => {
+    const link = linkOf(data, extraPot(stepKey)?.potId ?? stepKey.slice(stepKey.lastIndexOf(':') + 1)), total = totals.get(plannedKey({ kind: 'planned', month, stepKey }))
+    if (!link) return next
+    const amountPence = total ? withSince(tick, total, goneBefore(tick, stepKey, data)) : tick.amountPence
+    const added = amountPence === tick.amountPence ? next : { ...next, ticks: { ...next.ticks, [month]: { ...next.ticks![month], [stepKey]: { ...addedTo(tick, link), amountPence } } } }
+    return withPart(added, data, { month, stepKey })
+  }, document)
 }
 
 /** The payday steps and card payments these moves made, ticked: each at its moves' total and the latest one's time. A real tick stands. */
 function withTicks(document: BudgetDocument, data: AccountData, named: readonly NamedMove[]): BudgetDocument {
-  const totals = [...plannedTotals(named).values()], ticked = totals.reduce((next, total) => {
+  const byStep = plannedTotals(named), totals = [...byStep.values()], ticked = totals.reduce((next, total) => {
     const { planned, pence, at, provider } = total
     // Taken back out, it made no step.
     const amount = 'stepKey' in planned ? Math.max(0, pence) : Math.abs(pence), by = `${BANK_MARK}${provider}`
     if (!amount) return next
     if ('stepKey' in planned) {
       const tick = document.ticks?.[planned.month]?.[planned.stepKey]
+      if (tick?.onLinked) return next
       if (extraPot(planned.stepKey)) {
         // Asked for by the difference, so the bank's add to what had gone before the pot was linked.
         const all = amount + goneBefore(tick, planned.stepKey, data)
@@ -123,7 +146,7 @@ function withTicks(document: BudgetDocument, data: AccountData, named: readonly 
     return !tracker.cards.some(card => card.id === cardId) || stands(tracker.statements[planned.statementKey]?.ticks?.[SETTLE_PAY_KEY], total) ? next
       : setSettleTick(next, planned.statementKey, SETTLE_PAY_KEY, amount, new Date(at), by)
   }, document)
-  return totals.reduce((next, { planned }) => 'stepKey' in planned ? withPart(next, data, planned) : next, ticked)
+  return totals.reduce((next, { planned }) => 'stepKey' in planned ? withPart(next, data, planned) : next, withOnLinked(ticked, data, byStep))
 }
 
 /** Adds these to rows kept oldest first, leaving those already there in the order they were saved. */
@@ -373,7 +396,7 @@ export function keepBankRecords(document: BudgetDocument, data: AccountData, lef
   const goes = (record: { id?: string; by?: string }, still: unknown) => isFromBank(record) && JSON.stringify(record) !== JSON.stringify(still)
   const byId = <T extends { id: string }>(rows: readonly T[] | undefined) => new Map(rows?.map(row => [row.id, row]))
   const row = <T extends { id: string }>(record: T, still: ReadonlyMap<string, T>): T => goes(record, still.get(record.id)) ? { ...record, id: keptId(record.id) } : record
-  const ticks = (from: Ticks, still: Ticks | undefined): Ticks => Object.fromEntries(Object.entries(from).map(([key, tick]) => [key, goes(tick, still?.[key]) ? { ...tick, by } : tick]))
+  const ticks = (from: Ticks, still: Ticks | undefined): Ticks => Object.fromEntries(Object.entries(from).map(([key, tick]) => [key, goes(tick, still?.[key]) ? { ...tick, by, byHand: undefined } : tick]))
   const entries = <T extends Entries>(from: T, still: Entries | undefined): T => Object.fromEntries(Object.entries(from).map(([id, entry]) => {
     const next = { ...entry }, { movedOut, checkedBalance } = still?.[id] ?? {}
     if (entry.movedOut) next.movedOut = entry.movedOut.map(moved => { const own = { ...moved }; if (goes(moved, movedOut?.find(other => other.id === moved.id))) delete own.id; return own })

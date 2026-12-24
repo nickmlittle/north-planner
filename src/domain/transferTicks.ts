@@ -18,6 +18,10 @@ export type StepTick = {
   earlier?: Array<{ amountPence: number; at: string }>
   /** The bank showed only this much of a move that makes pay up, with more left in the pot: the rest is still to make. */
   partMade?: true
+  /** Ticked on a linked pot's step while North can move money, so what the bank moves afterwards adds to it. */
+  onLinked?: true
+  /** In memory only, on one the bank has added to: the tick as it's saved. */
+  byHand?: StepTick
 }
 /** Month (YYYY-MM) → step key → tick. */
 export type TransferTicks = Record<string, Record<string, StepTick>>
@@ -59,11 +63,20 @@ export function setStepTick(document: BudgetDocument, month: string, key: string
   return next
 }
 
+const withMark = (document: BudgetDocument, month: string, key: string, mark: Pick<StepTick, 'confirmedLater' | 'onLinked'>): BudgetDocument =>
+  ({ ...document, ticks: { ...document.ticks, [month]: { ...document.ticks![month], [key]: { ...document.ticks![month]![key]!, ...mark } } } })
+/** Marks these ticks as made on a linked pot's step (`onLinked`). */
+export const tickedOnLinked = (document: BudgetDocument, month: string, keys: readonly string[]): BudgetDocument =>
+  keys.reduce((next, key) => next.ticks?.[month]?.[key] ? withMark(next, month, key, { onLinked: true }) : next, document)
+/** A tick as someone made it. Nothing for one that's only the bank's. */
+export const ownTick = (tick: StepTick | undefined): StepTick | undefined => tick?.byHand ?? (tick && isFromBank(tick) ? undefined : tick)
+
 /** Put a step's tick back as it was (undo): the saved tick, or none. The bank's own is never saved: with none in its place, it's made again. */
-export function restoreStepTick(document: BudgetDocument, month: string, key: string, tick: StepTick | undefined): BudgetDocument {
-  if (tick && isFromBank(tick)) return setStepTick(document, month, key, null)
-  const next = setStepTick(document, month, key, tick ? tick.amountPence : null, tick ? new Date(tick.at) : undefined, tick?.by)
-  return tick?.confirmedLater ? { ...next, ticks: { ...next.ticks, [month]: { ...next.ticks![month], [key]: { ...next.ticks![month]![key]!, confirmedLater: true } } } } : next
+export function restoreStepTick(document: BudgetDocument, month: string, key: string, before: StepTick | undefined): BudgetDocument {
+  const tick = ownTick(before)
+  if (!tick) return setStepTick(document, month, key, null)
+  const next = setStepTick(document, month, key, tick.amountPence, new Date(tick.at), tick.by), { confirmedLater, onLinked } = tick
+  return confirmedLater || onLinked ? withMark(next, month, key, { ...confirmedLater ? { confirmedLater } : {}, ...onLinked ? { onLinked } : {} }) : next
 }
 
 /** `from`: the account a send leaves, when the pay's landing account is known. */

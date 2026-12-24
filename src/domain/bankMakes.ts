@@ -85,7 +85,8 @@ export const movedByStep = (named: readonly NamedMove[], month: string): Map<str
 export function movedApart(document: Doc, step: PaydayStepLine, moved: ReadonlyMap<string, MovedStep>): MovedStep | undefined {
   if (!step.ticked || step.changedFrom !== undefined || !bankMakesStep(document, step)) return undefined
   const made = isFromBank(step.ticked) ? undefined : moved.get(step.id)
-  if (made) return made.pence !== step.amount ? made : undefined
+  // What moved after a tick was on top of what the tick was for.
+  if (made && !(step.ticked.onLinked && made.at > step.ticked.at)) return made.pence !== step.amount ? made : undefined
   return step.movedPence !== undefined ? { pence: step.movedPence, at: step.ticked.at } : undefined
 }
 

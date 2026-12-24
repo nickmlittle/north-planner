@@ -11,12 +11,17 @@ import { isMade, type MovesModel } from './moves'
  * nothing here says what any of it was for, or takes it off a move.
  */
 
-/** One of them, by the pots it left and reached, as far as the bank shows. `byNorth`: North's own, left part-way. `at`: ISO. */
-export type HandMove = { key: string; at: string; pence: number; from?: string; to?: string; byNorth?: true }
+/** One of them, by the pots it left and reached, as far as the bank shows. `byNorth`: North's own, left part-way, or `whole` but for nothing that's still asked for. `at`: ISO. */
+export type HandMove = { key: string; at: string; pence: number; from?: string; to?: string; byNorth?: true; whole?: true }
 /** `since`: the day it starts on, or of an older one still listed, unless there's nothing to move. `isNew`: someone has yet to say whether these did any of the moves. */
 export type MovedByHand = { since?: string; moves: HandMove[]; isNew: boolean }
 /** What's read here of a move North was asked for. */
 export type NorthsMove = { process: MoveProcess; state: string; startedAt: string; bankMoves: readonly Pick<BankMove, 'sourceAccountId' | 'providerId'>[] }
+
+const handMove = ({ key, at, pence, potId, otherPotId }: NamedMove): HandMove => {
+  const [from, to] = pence < 0 ? [potId, otherPotId] : [undefined, potId]
+  return { key, at, pence: Math.abs(pence), ...from ? { from } : {}, ...to ? { to } : {} }
+}
 
 /** What the bank may call a move someone made. `other` is one it doesn't say enough of. */
 const MAYBE_BY_HAND: ReadonlySet<string> = new Set(['person', 'other'])
@@ -54,9 +59,30 @@ export function cardByHand(document: BudgetDocument, data: AccountData, model: M
     if (move.potId === hub || move.otherPotId === hub) return isOpen || uncounted.has(recordId(move.provider, recordKey(move, data, hub)))
     return move.pence < 0 && dates.has(move.potId!) && (isOpen || name === 'between-pots')
   }
-  const moves = nameMoves(document, data).filter(isListed).map((move): HandMove => {
-    const [from, to] = move.pence < 0 ? [move.potId, move.otherPotId] : [undefined, move.potId]
-    return { key: keyOf(move), at: move.at, pence: Math.abs(move.pence), ...from ? { from } : {}, ...to ? { to } : {}, ...isHalf(move) ? { byNorth: true as const } : {} }
-  })
+  const moves = nameMoves(document, data).filter(isListed).map((move): HandMove => ({ ...handMove(move), key: keyOf(move), ...isHalf(move) ? { byNorth: true as const } : {} }))
   return { since: [since, ...moves.map(move => localDate(new Date(move.at)))].sort()[0]!, moves, isNew: moves.some(move => isUnseen(document, 'amex', move)) }
+}
+
+/** A name that says who moved it or where it went, and not that a payday step counts it. */
+const UNCOUNTED: ReadonlySet<string | undefined> = new Set([undefined, 'between-pots', 'covered-by-tick'])
+
+/**
+ * For a payday's moves on one screen: what went into their pots by hand, or out of one that gives money back, since `since`,
+ * the first day money counts towards this payday, and that no step counts. It's only shown. North's own move that no step
+ * counts, whenever it was made, is asked about before North makes any more in that account, or it could make it twice.
+ */
+export function paydayByHand(document: BudgetDocument, data: AccountData, since: string, steps: readonly { potId: string; accountId: string; back?: boolean }[]): MovedByHand {
+  const hub = cardTracker(document).cards.find(card => card.setAside)?.setAside?.potId, accounts = new Set(steps.map(step => step.accountId))
+  const isIn = (potId: string | undefined) => accounts.has(document.budget.pots.find(pot => pot.id === potId)?.accountId ?? '')
+  const moves = nameMoves(document, data).flatMap((move): HandMove[] => {
+    const { name, answer, learned, potId, otherPotId } = move, day = localDate(new Date(move.at)), row = handMove(move), isSaid = !!answer && !learned && answer.kind !== 'ask'
+    if (hub && [potId, otherPotId].includes(hub)) return []
+    if (move.moves.every(each => each.byNorth)) {
+      const isCounted = isSaid ? answer.kind === 'planned' && 'stepKey' in answer : name === 'payday'
+      return isIn(potId) && !isCounted && (day >= since || isUnseen(document, 'payday', { ...row, byNorth: true })) ? [{ ...row, byNorth: true, whole: true }] : []
+    }
+    if (day < since || isSaid || !UNCOUNTED.has(name) && !learned || move.moves.some(each => each.accepted || isByNorth(each) || !MAYBE_BY_HAND.has(each.label))) return []
+    return steps.some(step => step.potId === (step.back ? row.from : row.to)) ? [row] : []
+  })
+  return { since: [since, ...moves.map(move => localDate(new Date(move.at)))].sort()[0]!, moves, isNew: moves.some(move => move.byNorth && isUnseen(document, 'payday', move)) }
 }

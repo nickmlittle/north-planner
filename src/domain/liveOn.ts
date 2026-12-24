@@ -4,7 +4,7 @@ import { liveOn, liveOnRules, payLandsIn, setLiveOn, type BudgetPot, type Income
 import { confirmPay, payState } from './payConfirmation'
 import { checkPotBalance, potBalance } from './potBalances'
 import { usedOutsidePay } from './potRemoval'
-import { setStepTick, type StepTick } from './transferTicks'
+import { ownTick, setStepTick, type StepTick } from './transferTicks'
 import { sameValue } from './undo'
 
 export { liveOn, setLiveOn, type LiveOnRule } from './monthlyBudget'
@@ -192,8 +192,10 @@ export function tickExtra(document: BudgetDocument, month: string, step: Pick<Ex
 }
 
 /** Put a move's tick back as it was, or take it off. */
-export const restoreExtra = (document: BudgetDocument, month: string, key: string, tick: StepTick | undefined): BudgetDocument =>
-  tick ? { ...document, ticks: { ...document.ticks, [month]: { ...document.ticks?.[month], [key]: tick } } } : setStepTick(document, month, key, null)
+export const restoreExtra = (document: BudgetDocument, month: string, key: string, before: StepTick | undefined): BudgetDocument => {
+  const tick = ownTick(before)
+  return tick ? { ...document, ticks: { ...document.ticks, [month]: { ...document.ticks?.[month], [key]: tick } } } : setStepTick(document, month, key, null)
+}
 
 /**
  * What a month's pay still needs from someone living on a set amount, before their usual moves: how much came in, once
