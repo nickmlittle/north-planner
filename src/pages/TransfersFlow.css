@@ -39,6 +39,7 @@
 .funnel-list :is(.step__text, .pot-group) { min-width: 0; overflow-wrap: anywhere; }
 /* A joint row's marker stays on its first line when the text wraps. */
 .funnel-list .step { align-items: start; }
+.funnel-list .move-press { padding-block: var(--space-2) var(--space-4); }
 /* Each joint account's name above its moves, when there's more than one. */
 .funnel-list .pot-group { padding-block-start: var(--space-3); }
 .funnel-list ul + .pot-group { border-top: var(--hairline) solid var(--divider); }

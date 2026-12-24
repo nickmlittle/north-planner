@@ -38,15 +38,16 @@ async function play(seed: number) {
   world.change(tickSends); Object.assign(server.main, { monzo: 193000, joint: 153000 }); older.push(server.document)
   for (let turn = 0; turn < 30; turn += 1) {
     const at = pick(devices), does = below(100)
+    if (at.own.isStuck && below(100) < 60) { log.push(`${devices.indexOf(at)} opens the latest budget`); act(() => at.openLatest()) }
     if (does < 45) {
       if (below(100) < 80) await act(async () => { void at.read(); await vi.advanceTimersByTimeAsync(40) })
       await world.pass(600)
-      const buttons = [...at.view.container.querySelectorAll<HTMLElement>('.payday-press button')].filter(button => button.getAttribute('aria-disabled') !== 'true')
+      const buttons = [...at.view.container.querySelectorAll<HTMLElement>('.payday-press .button--primary')].filter(button => button.getAttribute('aria-disabled') !== 'true')
       if (buttons.length) {
         server.turns = Array.from({ length: 6 }, () => pick(TURNS)); if (below(100) < 20) world.next(pick(['never', 'unheard']))
         const button = pick(buttons); log.push(`${at.scope.adultId}${devices.indexOf(at)} presses ${button.textContent} [${server.turns}]`); presses += 1
         act(() => { fireEvent.click(button) })
-        const other = pick(devices), also = other.view.container.querySelector<HTMLElement>('.payday-press button')
+        const other = pick(devices), also = other.view.container.querySelector<HTMLElement>('.payday-press .button--primary')
         if (other !== at && also && below(100) < 30) { log.push(`  and ${devices.indexOf(other)} presses ${also.textContent}`); act(() => { fireEvent.click(also) }) }
       }
     } else if (does < 53) { const id = pick(['rent', 'food', 'fun', 'gym']), pence = pick([3000, 40000, 51000, 80000, 6000]); log.push(`${id} is ${pence}`); world.change(items(id, item => { item.entryAmountPence = item.amountPence = pence })) }

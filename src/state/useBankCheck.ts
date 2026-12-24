@@ -75,10 +75,10 @@ export function useBankCheck(document: BudgetDocument, today: string, { asks = f
 }
 
 /** The same for payday's screens. While North's money may be on its way to a pot, or out of one, nobody is asked to move it too. */
-export function usePaydayCheck(document: BudgetDocument, today: string, options?: { asks?: boolean }): BankCheck {
-  const check = useBankCheck(document, today, options), rows = useBank()?.rows
+export function usePaydayCheck(document: BudgetDocument, today: string, options?: { asks?: boolean }): BankCheck & { /** Without North's own. */ unread: BankCheck['stale'] } {
+  const check = useBankCheck(document, today, options), unread = check.stale, rows = useBank()?.rows
   const ends = new Set((rows?.transfers?.list ?? []).filter(row => row.process === 'payday' && isOnItsWay(row)).flatMap(row => [row.from.sourceId, row.to.sourceId]))
   const moving = (rows?.pots ?? []).flatMap(pot => ends.has(pot.id) && pot.northPotId ? [pot.northPotId] : []), line = 'North is moving money'
-  if (!moving.length) return check
-  return { ...check, stale: new Set([...check.stale, ...moving]), line: check.line ?? line, lineFor: potId => check.lineFor(potId) ?? (moving.includes(potId) ? line : undefined) }
+  if (!moving.length) return { ...check, unread }
+  return { ...check, unread, stale: new Set([...check.stale, ...moving]), line: check.line ?? line, lineFor: potId => check.lineFor(potId) ?? (moving.includes(potId) ? line : undefined) }
 }

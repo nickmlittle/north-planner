@@ -37,11 +37,13 @@ const show = (world: World, scope = SCOPE, page?: 'payday') => {
 }
 type Shown = ReturnType<typeof show>
 const part = (at: Shown, name: string) => at.at.getByRole('region', { name })
-const button = (at: Shown, name: string) => part(at, name).querySelector('.payday-press button')?.textContent
+const button = (at: Shown, name: string) => part(at, name).querySelector('.payday-press .button--primary')?.textContent
 const says = (at: Shown, name: string) => part(at, name).querySelector('.move-press__why')?.textContent
 const rowsIn = (at: Shown, name: string) => [...part(at, name).querySelectorAll('.step__text')].map(each => each.textContent)
-const press = (at: Shown, name: string) => act(() => { fireEvent.click(part(at, name).querySelector('.payday-press button')!) })
+const press = (at: Shown, name: string) => act(() => { fireEvent.click(part(at, name).querySelector('.payday-press .button--primary')!) })
 const sentIt = async (world: World, at: Shown, text: string) => { await world.pass(1000); act(() => { fireEvent.click(within(at.at.getByText(text).closest('li')!).getByRole('button', { name: /Sent it/ })) }); await world.pass(1000) }
+/** Coming back to the page, and long enough for a press to count. */
+const look = async (world: World, at: Shown) => { void at.read(); await world.pass(700) }
 /** Both adults' sends made and ticked, with the money there. */
 async function sends(world: World) {
   world.change(document => {
@@ -72,14 +74,14 @@ describe('the order', () => {
     await world.pass(1000)
     world.server.main.monzo = 193000
     for (const text of rowsIn(at, 'Send')) await sentIt(world, at, text!)
-    await act(async () => { void at.read(); await vi.advanceTimersByTimeAsync(100) })
+    await look(world, at)
     expect(button(at, 'Your pots')).toBe('Move all 4 · £1,930.00')
     expect(says(at, 'Joint pots')).toMatch(/^Ready once Ben’s £\d+\.\d\d is sent\.$/)
     expect(button(at, 'Joint pots')).toBeUndefined()
   })
   it('goes through both presses, saves each list before it sends, and ends', async () => {
     const world = start(), at = show(world)
-    await sends(world); await world.pass(1000); await act(async () => { void at.read(); await vi.advanceTimersByTimeAsync(100) })
+    await sends(world); await world.pass(1000); await look(world, at)
     press(at, 'Your pots')
     expect(button(at, 'Your pots')).toBe('Checking Made-up bank…')
     await world.pass(1500)
@@ -103,7 +105,7 @@ describe('the order', () => {
     expect(times(world)).toEqual({ 'out of contractor': 1 })
     // The £1,700 case: the pay is corrected after North has moved it, and that list offers nothing more.
     world.change(document => confirmCame(document, MONTH, 'ada', new Date(), 'ada', 250000))
-    await act(async () => { void at.read(); await vi.advanceTimersByTimeAsync(100) })
+    await look(world, at)
     expect(button(at, 'Make your pay up')).toBeUndefined()
     expect(rowsIn(at, 'Make your pay up')).toEqual(['£300.00 more from Contractor savings'])
     cleanup()
@@ -127,16 +129,16 @@ describe('the money check', () => {
   it('starts nothing for an account that’s short, and offers it once the money is there', async () => {
     const world = start(), at = show(world)
     await sends(world); world.server.main.monzo = 181000
-    await act(async () => { void at.read(); await vi.advanceTimersByTimeAsync(1100) })
-    expect([says(at, 'Your pots'), button(at, 'Your pots')]).toEqual([expect.stringMatching(/ is £120\.00 short\.$/), undefined])
+    await look(world, at)
+    expect([says(at, 'Your pots'), button(at, 'Your pots')]).toEqual([expect.stringMatching(/ is £120\.00 short\.$/), 'Check again'])
     expect(button(at, 'Joint pots')).toBe('Move all 2 · £1,530.00')
     world.server.main.monzo = 193000
-    await act(async () => { void at.read(); await vi.advanceTimersByTimeAsync(1100) })
+    await look(world, at)
     expect(button(at, 'Your pots')).toBe('Move all 4 · £1,930.00')
   })
   it('is made again on the press: money that has gone by hand since moves nothing', async () => {
     const world = start(), at = show(world)
-    await sends(world); await act(async () => { void at.read(); await vi.advanceTimersByTimeAsync(1100) })
+    await sends(world); await look(world, at)
     world.bankMove('fun', 40000, new Date(), false)
     press(at, 'Your pots'); await world.pass(3000)
     expect(api.sendMoves).not.toHaveBeenCalled()
@@ -145,8 +147,34 @@ describe('the money check', () => {
   })
 })
 
+it('a short account can be checked again from the page', async () => {
+  const world = start(), at = show(world)
+  await sends(world); world.server.main.monzo = 181000; await look(world, at)
+  expect(button(at, 'Your pots')).toBe('Check again')
+  world.server.main.monzo = 193000; press(at, 'Your pots'); await world.pass(1000)
+  expect(button(at, 'Your pots')).toBe('Move all 4 · £1,930.00')
+  expect(api.sendMoves).not.toHaveBeenCalled()
+})
+
+it('two moves into one pot are made one after the other, from one press', async () => {
+  const world = start(plan('gym', item => { item.destination = { kind: 'pot', potId: 'course' } })(paydayBudget())), at = show(world)
+  await sends(world); await look(world, at)
+  expect(rowsIn(at, 'Your pots')).toEqual(['£800.00 to Course fees', '£700.00 to Contractor savings', '£400.00 to Spending', '£30.00 to Course fees'])
+  press(at, 'Your pots'); await world.pass(40_000)
+  expect(world.server.done.map(row => [row.key, row.pence])).toEqual([['into course', 80000], ['into contractor', 70000], ['into fun', 40000], ['into course', 3000]])
+  expect(world.server.unlisted).toEqual([])
+})
+it('the second of two into one pot waits while the bank refuses the first, and goes with it', async () => {
+  const world = start(plan('gym', item => { item.destination = { kind: 'pot', potId: 'course' } })(paydayBudget())), at = show(world)
+  await sends(world); await look(world, at); world.server.turns = ['refused']
+  press(at, 'Your pots'); await world.pass(40_000)
+  expect([button(at, 'Your pots'), world.server.done.length]).toEqual(['Try these 2 again', 2])
+  press(at, 'Your pots'); await world.pass(40_000)
+  expect(world.server.done.map(row => row.pence)).toEqual([70000, 40000, 80000, 3000])
+})
+
 describe('never twice', () => {
-  async function ready(document?: BudgetDocument) { const world = start(document), at = show(world); await sends(world); await act(async () => { void at.read(); await vi.advanceTimersByTimeAsync(1100) }); return { world, at } }
+  async function ready(document?: BudgetDocument) { const world = start(document), at = show(world); await sends(world); await look(world, at); return { world, at } }
   it('two devices press first at the same moment', async () => {
     const { world, at } = await ready(), other = show(world)
     await world.pass(1000); press(at, 'Your pots'); press(other, 'Your pots'); await world.pass(60_000)
@@ -188,22 +216,44 @@ describe('never twice', () => {
     const { world, at } = await ready()
     press(at, 'Your pots'); await world.pass(20_000)
     world.change(document => plan('fun', item => { item.destination = { kind: 'pot', potId: 'gym' } })({ ...document, paydayMoves: lists as never })); world.server.main.monzo = 500000
-    await act(async () => { void at.read(); await vi.advanceTimersByTimeAsync(1100) })
+    await look(world, at)
     expect([button(at, 'Your pots'), button(at, 'Joint pots')]).toEqual([undefined, undefined])
   })
   it('a plan changed after the press is the person’s to make', async () => {
     const { world, at } = await ready()
     press(at, 'Your pots'); await world.pass(20_000)
     world.change(plan('fun', item => { item.entryAmountPence = item.amountPence = 80000 })); world.server.main.monzo = 500000
-    await act(async () => { void at.read(); await vi.advanceTimersByTimeAsync(1100) })
+    await look(world, at)
     // Twice as much is planned, so what's left is just what North moved before.
     expect(rowsIn(at, 'Your pots')).toContain('£400.00 more to Spending')
     expect(button(at, 'Your pots')).toBeUndefined()
   })
 })
 
+describe('someone else, meanwhile', () => {
+  async function ready(document?: BudgetDocument) { const world = start(document), at = show(world); await sends(world); await look(world, at); return { world, at } }
+  it('a budget changed on another device since the page opened is read before the press saves', async () => {
+    const { world, at } = await ready()
+    world.change(document => ({ ...document, pins: ['fun'] } as never)); press(at, 'Your pots'); await world.pass(15_000)
+    expect(times(world)).toEqual(ONCE)
+  })
+  it('the other adult’s press leaves yours as they were, with no Copy', async () => {
+    const { world, at } = await ready(), ben = show(world, BEN)
+    await world.pass(1000); press(ben, 'Joint pots'); await world.pass(10_000)
+    await act(async () => { await vi.advanceTimersByTimeAsync(0) }); at.own.rows = world.device(SCOPE).own.rows; act(() => at.redraw()); await world.pass(1000)
+    expect(button(at, 'Your pots')).toBe('Move all 4 · £1,930.00')
+    expect(part(at, 'Your pots').textContent).not.toContain('Copy')
+  })
+  it('your press doesn’t close a move the other adult can still try again', async () => {
+    const { world, at } = await ready(), ben = show(world, BEN)
+    await world.pass(1000); world.server.turns = ['refused']; press(ben, 'Joint pots'); await world.pass(700_000)
+    await look(world, at); press(at, 'Your pots'); await world.pass(20_000); await look(world, ben)
+    expect(button(ben, 'Joint pots')).toBe('Try £1,020.00 again')
+  })
+})
+
 describe('what didn’t go', () => {
-  async function pressed(turns: World['server']['turns']) { const world = start(), at = show(world); await sends(world); await act(async () => { void at.read(); await vi.advanceTimersByTimeAsync(1100) }); world.server.turns = turns; press(at, 'Your pots'); await world.pass(20_000); return { world, at } }
+  async function pressed(turns: World['server']['turns']) { const world = start(), at = show(world); await sends(world); await look(world, at); world.server.turns = turns; press(at, 'Your pots'); await world.pass(20_000); return { world, at } }
   it('is named, and one button tries just those again: the same ID for a refusal, a new saved one for a move that never started', async () => {
     const { world, at } = await pressed(['ok', 'refused', 'stops']), first = world.server.made.map(row => row.id)
     expect(part(at, 'Your pots').textContent).toContain('said no, so nothing moved.')
@@ -234,7 +284,7 @@ describe('what didn’t go', () => {
   it('one refused that nobody asks for any more is closed at the next press, so it can’t hold up the next payday', async () => {
     const { world, at } = await pressed(['ok', 'ok', 'refused', 'refused'])
     world.change(plan('gym', item => { item.entryAmountPence = item.amountPence = 2500 }))
-    await world.pass(700_000); await act(async () => { void at.read(); await vi.advanceTimersByTimeAsync(1100) })
+    await world.pass(700_000); await look(world, at)
     expect(button(at, 'Your pots')).toBe('Try £400.00 again')
     press(at, 'Your pots'); await world.pass(20_000)
     expect(world.server.made.map(row => row.state)).toEqual(['done', 'done', 'done', 'left'])
@@ -250,11 +300,11 @@ it('only the ID the server said never started is given a new one: another device
 })
 
 it('each move North made is for its own step, whatever the day or the plan, so Home never asks about it', async () => {
-  const world = start(), at = show(world); await sends(world); await act(async () => { void at.read(); await vi.advanceTimersByTimeAsync(1100) })
+  const world = start(), at = show(world); await sends(world); await look(world, at)
   press(at, 'Your pots'); await world.pass(20_000)
   for (const row of world.server.moves) row.at = new Date(2027, 0, 14, 9).toISOString()
   world.change(plan('fun', item => { item.entryAmountPence = item.amountPence = 41234 }))
-  await act(async () => { void at.read(); await vi.advanceTimersByTimeAsync(100) })
+  await look(world, at)
   const data = accountDataFor(at.own.rows, at.own.document)
   expect(movesToExplain(applyBank(at.own.document, data, '2027-01-15'), data, '2027-01-15', 'both')).toEqual([])
   const fun = paydayMonth(applyBank(at.own.document, data, '2027-01-15'), MONTH, '2027-01-15').people.find(row => row.person === 'ada')!.steps.find(step => step.to === 'fun')!

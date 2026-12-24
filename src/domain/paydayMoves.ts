@@ -67,20 +67,24 @@ export const isOnItsWay = ({ state, canLeave }: Transfer): boolean => state === 
 /** `todo`: not sent, or never started. `refused`: the bank said no, and it can be tried again. `yours`: made by hand. */
 export type NorthsMove = { step: PaydayMoveStep; list: string; is: 'todo' | 'moving' | 'waiting' | 'refused' | 'yours'; saved?: SavedMove; transfer?: Transfer; from?: MoveEnd; to?: MoveEnd; held?: number }
 
+/** Payday moves of North's that no saved list has: the budget here is an older one, or a list has been lost, and what it was for with it. */
+export function unlisted(document: Pick<BudgetDocument, 'paydayMoves'>, transfers: readonly Transfer[]): string[] {
+  const ids = new Set(Object.values(readPaydayLists(document) ?? {}).flatMap(saved => Object.values(saved).flat().map(row => row.id)))
+  return transfers.flatMap(({ id, process, state }) => process === 'payday' && state !== 'not-moved' && !ids.has(id) ? [id] : [])
+}
+
 const same = (a: MoveEnd | undefined, b: MoveEnd) => a?.kind === b.kind && a.sourceId === b.sourceId
 /** The open pot moves, with what North has done about each. `endsAt` is where the server has the two places. */
 export function northsMoves({ document, month, personId, steps, transfers, isOn, endsAt }: {
   document: BudgetDocument; month: string; personId: string; steps: readonly PaydayMoveStep[]; transfers: Transfers | undefined; /** This viewer can have North move money. */ isOn: boolean
   endsAt: (step: PaydayMoveStep) => Pick<AskedMove, 'from' | 'to' | 'way' | 'held'>
 }): NorthsMove[] {
-  const lists = readPaydayLists(document), payday = (transfers?.list ?? []).filter(row => row.process === 'payday'), ids = new Set(Object.values(lists ?? {}).flatMap(saved => Object.values(saved).flat().map(row => row.id)))
-  // One the saved lists don't know means a list has been lost, and what it was for with it.
-  const isKnown = !!lists && payday.every(row => row.state === 'not-moved' || ids.has(row.id))
+  const lists = readPaydayLists(document), payday = (transfers?.list ?? []).filter(row => row.process === 'payday'), isKnown = !!lists && !unlisted(document, payday).length
   const hub = cardTracker(document).cards.map(card => card.setAside?.potId)
   return steps.filter(step => step.potId && step.open && bankMakesStep(document, { kind: 'move', to: step.potId }) && !hub.includes(step.potId)).map((step): NorthsMove => {
     const list = listOf(step, personId), rows = lists?.[month]?.[list], saved = rows?.find(row => row.key === step.key), transfer = saved && payday.find(row => row.id === saved.id)
     const { from, to, way, held } = endsAt(step), move = { step, list, ...saved ? { saved } : {}, ...transfer ? { transfer } : {}, ...from ? { from } : {}, ...to ? { to } : {}, ...held ? { held: held.pence } : {} }
-    if (transfer?.state === 'moving') return { ...move, is: 'moving' }
+    if (transfer?.state === 'moving' || transfer?.state === 'confirming') return { ...move, is: 'moving' }
     const canGo = isOn && isKnown && way === 'open' && step.pence <= transfers!.perMovePence && (!rows || !!saved && saved.pence === step.pence && same(from, saved.from) && same(to, saved.to))
     if (transfer?.state === 'failed' && transfer.canRetry && canGo) return { ...move, is: 'refused' }
     if (transfer && isOnItsWay(transfer)) return { ...move, is: 'waiting' }

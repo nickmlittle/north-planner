@@ -54,7 +54,9 @@ export function paydayWorld(first: BudgetDocument = paydayBudget()) {
   const isOver = (row: Made) => ['done', 'not-moved', 'left'].includes(row.state)
   const record = () => JSON.stringify([server.moves.filter(row => !row.byNorth).map(row => row.providerId), server.made.map(row => [row.id, row.state])])
   const bankMove = (potId: string, pence: number, at: Date, byNorth: boolean) => { const providerId = `b${count += 1}`, account = first.budget.pots.find(pot => pot.id === potId)!.accountId as Main; server.moves.push({ accountId: MAIN[account], providerId, potId: `at-${potId}`, pence, at: at.toISOString(), label: 'person', fromOtherAccount: false, afterPaymentIn: false, ...byNorth ? { byNorth: true } : {} } as MoveRow); server.pots[potId]! += pence; server.main[account] -= pence; return { sourceAccountId: MAIN[account], providerId } }
-  const goes = (row: Made, at = new Date()) => { row.bankMoves = [bankMove(potOf(row), row.to.kind === 'pot' ? row.pence : -row.pence, at, true)]; server.done.push({ id: row.id, key: row.key, pence: row.pence }); row.state = 'done' }
+  const goes = (row: Made, at = new Date()) => { row.bankMoves = [bankMove(potOf(row), row.to.kind === 'pot' ? row.pence : -row.pence, at, true)]; server.done.push({ id: row.id, key: row.key, pence: row.pence }); row.state = 'confirming' }
+  /** The server reads the bank's record once a list has ended, and only that settles one. */
+  const confirm = () => { for (const row of server.made) if (row.state === 'confirming') row.state = 'done' }
   /** The bank's record settles a move with no answer. */
   const settle = () => { for (const row of server.made) if (row.hides && Date.now() - row.triedAt! > 40_000) { if (row.hides === 'went') goes(row, new Date(row.triedAt!)); else { row.state = 'failed'; row.reason = 'no-answer' } delete row.hides } tell() }
   const work = async (rows: Made[]) => {
@@ -66,6 +68,7 @@ export function paydayWorld(first: BudgetDocument = paydayBudget()) {
       else if (holds < row.pence) { row.state = row.triedAt ? 'failed' : 'not-moved'; row.reason = 'too-little-money' }
       else { row.triedAt = Date.now(); if (turn === 'ok') goes(row); else if (turn === 'refused') { row.state = 'failed'; row.reason = 'bank-refused' } else { row.state = 'unsure'; row.reason = 'no-answer'; row.hides = turn === 'went-unsaid' ? 'went' : 'not'; halted = true } }
     }
+    await new Promise(resolve => { setTimeout(resolve, 700) }); confirm()
   }
   const listed = ({ id, from, to, pence }: MoveToMake) => Object.entries(readPaydayLists(server.document) ?? {}).flatMap(([month, lists]) => Object.entries(lists).flatMap(([list, rows]) => rows.filter(row => row.id === id && JSON.stringify([row.from, row.to, row.pence]) === JSON.stringify([from, to, pence])).map(row => `${month} ${list} ${row.key}`)))[0]
   const isStillSo = (drawn: Pick<DrawnFrom, 'record' | 'revision'>) => drawn.record === record() && drawn.revision === server.revision
@@ -78,6 +81,7 @@ export function paydayWorld(first: BudgetDocument = paydayBudget()) {
       const known = server.made.filter(row => moves.some(move => move.id === row.id))
       if (known.length) return known.length === moves.length && known.every(row => row.adultId === scope.adultId) ? { kind: 'done' } : refused('invalid')
       if (drawn.seen !== server.made.length || !isStillSo(drawn)) return refused('changed')
+      if (moves.some((move, index) => moves.slice(0, index).some(other => other.from.sourceId === move.from.sourceId && other.to.sourceId === move.to.sourceId))) return refused('already-moving')
       if (moves.some(({ from, to, pence }) => !server.linked.has(potOf({ from, to })) || server.made.some(row => !isOver(row) && potOf(row) === potOf({ from, to }) && (row.pence === pence || row.from.kind === from.kind)))) return refused('already-moving')
       for (const move of moves) { const row = listed(move); if (row) server.rowOf.set(move.id, row); else server.unlisted.push(move.id) }
       const rows = moves.map(({ id, from, to, pence }): Made => ({ id, key: `${from.kind === 'pot' ? 'out of' : 'into'} ${potOf({ from, to })}`, process: 'payday', adultId: scope.adultId, from, to, pence, startedAt: new Date().toISOString(), state: 'moving', canRetry: false, canLeave: false, bankMoves: [] }))
@@ -90,7 +94,6 @@ export function paydayWorld(first: BudgetDocument = paydayBudget()) {
   }
 
   const rowsFor = (scope: typeof SCOPE): AccountRows => {
-    settle()
     const at = new Date().toISOString(), reading = (kind: 'account' | 'pot', sourceId: string, pence: number) => ({ kind, sourceId, pence, currency: 'GBP', trueAt: at, confirmedAt: at }), mine = (Object.keys(MAIN) as Main[]).filter(id => id === 'joint' || scope.adultId === 'ada')
     const inMine = server.document.budget.pots.filter(pot => mine.includes(pot.accountId as Main))
     return {
@@ -104,14 +107,22 @@ export function paydayWorld(first: BudgetDocument = paydayBudget()) {
 
   /** One person's North: its own copy of the budget, saved a moment after each change if nobody else saved first. */
   const device = (scope: typeof SCOPE) => {
-    const own = { document: server.document, revision: server.revision, isDirty: false, rows: rowsFor(scope), saves: true, isOnline: true, version: 0 }
+    const own = { document: server.document, revision: server.revision, isDirty: false, isStuck: false, rows: rowsFor(scope), saves: true, isOnline: true, version: 0 }
     const changed = () => { own.version += 1; tell() }
     const bankOver = (budget: BudgetDocument) => applyBank(budget, accountDataFor(own.rows, budget), localDate(new Date()))
-    const read = async () => { await new Promise(resolve => { setTimeout(resolve, 30) }); if (!own.isOnline) return false; if (!own.isDirty) Object.assign(own, { document: server.document, revision: server.revision }); own.rows = rowsFor(scope); changed(); return true }
+    const after = (ms: number, then: () => void) => new Promise<boolean>(resolve => { setTimeout(() => { if (own.isOnline) { then(); changed() } resolve(own.isOnline) }, ms) })
+    // As in the app, these are read apart: the bank's rows never bring the budget with them, nor the other way round.
+    const reload = () => after(30, () => { own.rows = rowsFor(scope) }), update = () => after(60, () => { settle(); own.rows = rowsFor(scope) })
+    const reread = () => after(30, () => { if (!own.isDirty) Object.assign(own, { document: server.document, revision: server.revision }) })
+    /** Coming back to the page. */
+    const read = async () => { await reread(); return update() }
+    /** A save someone else got in before keeps its draft, and nothing more is saved, until this. */
+    const openLatest = () => { Object.assign(own, { document: server.document, revision: server.revision, isDirty: false, isStuck: false }); changed() }
     const save = () => {
-      if (!own.isDirty || !own.saves) return
-      if (own.revision === server.revision) { server.document = own.document; server.revision += 1; own.revision = server.revision } else Object.assign(own, { document: server.document, revision: server.revision })
-      own.isDirty = false; changed()
+      if (!own.isDirty || !own.saves || own.isStuck) return
+      if (own.revision !== server.revision) own.isStuck = true
+      else { server.document = own.document; server.revision += 1; own.revision = server.revision; own.isDirty = false }
+      changed()
     }
     const setDocument: Dispatch<SetStateAction<BudgetDocument>> = change => {
       const before = bankOver(own.document), after = typeof change === 'function' ? change(before) : change
@@ -120,11 +131,11 @@ export function paydayWorld(first: BudgetDocument = paydayBudget()) {
     }
     const Provide = ({ children }: { children: (document: BudgetDocument, setDocument: Dispatch<SetStateAction<BudgetDocument>>) => ReactNode }) => {
       useSyncExternalStore(teller => { tellers.add(teller); return () => { tellers.delete(teller) } }, () => own.version)
-      const editing = { adultId: scope.adultId, scope, activeAdultIds: ['ada', 'ben'], protectedAdultIds: [], ...own.isDirty ? {} : { revision: own.revision }, capture: () => null, reread: async () => { await read() }, apply: () => ({ kind: 'unavailable' }) } as unknown as SharedEditing
-      const bank = { data: accountDataFor(own.rows, own.document), rows: own.rows, refresh: 'idle', outcomes: {}, lastGoodAt: () => new Date().toISOString(), reload: read, update: async () => await read() ? 'good' : 'failed' } as unknown as Bank
+      const editing = { adultId: scope.adultId, scope, activeAdultIds: ['ada', 'ben'], protectedAdultIds: [], ...own.isDirty ? {} : { revision: own.revision }, capture: () => null, reread: async () => { await reread() }, apply: () => ({ kind: 'unavailable' }) } as unknown as SharedEditing
+      const bank = { data: accountDataFor(own.rows, own.document), rows: own.rows, refresh: 'idle', outcomes: {}, lastGoodAt: () => new Date().toISOString(), reload, update: async () => await update() ? 'good' : 'failed' } as unknown as Bank
       return <SharedEditingContext.Provider value={editing}><BankContext.Provider value={bank}>{children(bankOver(own.document), setDocument)}</BankContext.Provider></SharedEditingContext.Provider>
     }
-    return { own, read, save, setDocument, open: (screen: (document: BudgetDocument, setDocument: Dispatch<SetStateAction<BudgetDocument>>) => ReactNode) => render(<Provide>{screen}</Provide>) }
+    return { own, read, save, openLatest, redraw: changed, setDocument, open: (screen: (document: BudgetDocument, setDocument: Dispatch<SetStateAction<BudgetDocument>>) => ReactNode) => render(<Provide>{screen}</Provide>) }
   }
   return {
     server, api, device, bankMove, tell,

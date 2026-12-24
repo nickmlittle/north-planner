@@ -1,7 +1,7 @@
-import { useEffect, useLayoutEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react'
+import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react'
 import type { BudgetDocument } from '../domain/budgetDocument'
 import { sameRun, type Transfer } from '../domain/northMoves'
-import { endsOf, isOnItsWay, isReady, northsMoves, offerFor, offerKey, paydayParts, saveMoves, type NorthsMove, type PaydayMoveStep, type PaydayOffer, type PaydayPart } from '../domain/paydayMoves'
+import { endsOf, isOnItsWay, isReady, northsMoves, offerFor, offerKey, paydayParts, saveMoves, unlisted, type NorthsMove, type PaydayMoveStep, type PaydayOffer, type PaydayPart, type SavedMove } from '../domain/paydayMoves'
 import { leaveMove, retryMove, sendMoves } from './accountsApi'
 import { useBank } from './bank'
 import { moveEnds } from './bankRows'
@@ -16,7 +16,9 @@ export type PaydayMoves = {
   of: (key: string) => NorthsMove | undefined
   /** What the part's button would move. Nothing until its turn. */
   offer: (part: PaydayPart) => PaydayOffer | undefined
-  /** Has North make what was shown, if that's still what there is. */
+  /** What's here may be older than the bank or the budget, so nothing is there to copy yet. */
+  isReading: boolean
+  /** Has North make what was shown, if that's still what there is. With nothing to move, it only looks again. */
   press: (part: PaydayPart, shown: PaydayOffer) => void
   /** The part pressed for, from the press until North's last word on it. */
   pressing?: PaydayPart
@@ -58,33 +60,28 @@ export function usePaydayMoves(document: BudgetDocument, setDocument: Dispatch<S
 
   const make = async (part: PaydayPart, shown: PaydayOffer): Promise<PressOutcome | undefined> => {
     const isStill = () => { const due = drawn.current.offer(part); return !!due && offerKey(due) === offerKey(shown) }
-    if (await bank!.update() !== 'good') return { kind: 'not-reached', some: false }
+    // The bank's rows don't bring the budget with them, and a press from an older one can't be saved.
+    const [read] = await Promise.all([bank!.update(), editing!.reread?.()])
+    if (read !== 'good') return { kind: 'not-reached', some: false }
     await now()
+    if (!shown.moves.length) return undefined
     if (!isStill()) return { kind: 'changed' }
     // One the bank refused that nothing asks for any more would keep its pot from the next payday.
-    const over = drawn.current.transfers!.list.filter(row => row.process === 'payday' && row.state === 'failed' && row.canLeave && !drawn.current.moves.some(move => move.is === 'refused' && move.transfer!.id === row.id))
+    const over = drawn.current.transfers!.list.filter(row => row.process === 'payday' && row.adultId === scope!.adultId && row.state === 'failed' && row.canLeave && !drawn.current.moves.some(move => move.is === 'refused' && move.transfer!.id === row.id))
     for (const row of over) await leaveMove(scope!, row.id)
     if (over.length) await readBack()
 
     const wanted = drawn.current.offer(part)?.moves ?? []
-    setDocument(current => saveMoves(current, month, wanted, () => crypto.randomUUID()))
+    setDocument(current => saveMoves(current, month, wanted, () => crypto.randomUUID())); await now()
     const isSaved = () => drawn.current.revision !== undefined && wanted.every(({ step }) => drawn.current.moves.some(move => move.step.key === step.key && move.saved && (move.is !== 'todo' || !move.transfer)))
     for (let waited = 0; !isSaved() && waited < SAVE_MS; waited += SAVE_LOOK_MS) { await wait(SAVE_LOOK_MS); if (!alive.current) return undefined }
     if (!isSaved()) return { kind: 'unsaved' }
     if (!isStill()) return { kind: 'changed' }
 
-    const { transfers: seen, revision } = drawn.current, due = drawn.current.offer(part)!.moves
-    const sending = due.flatMap(({ is, saved }) => is === 'todo' ? [saved!] : [])
-    if (sending.length) {
-      const answer = await sendMoves(scope!, 'payday', { seen: seen!.seen, record: seen!.record, revision: revision! }, sending)
-      if (answer.kind === 'failed') { await bank!.reload(); return drawn.current.transfers?.list.some(row => sending.some(({ id }) => id === row.id)) ? undefined : { kind: 'no-answer' } }
-      if (answer.kind === 'refused' && answer.reason === 'changed') await editing!.reread?.()
-      await readBack()
-      if (answer.kind === 'refused') return answer.reason === 'changed' ? { kind: 'changed' } : answer.reason === 'already-moving' ? { kind: 'already-moving', wait: true } : told(answer.reason)
-    }
+    const due = drawn.current.offer(part)!.moves, idle = async () => { while (alive.current && drawn.current.transfers!.list.some(row => row.state === 'moving' || row.state === 'confirming')) { await wait(LOOK_MS); await readBack() } }
     // One at a time, each once nothing else is being moved, as the server looks at all of them before it tries one.
     for (const { transfer } of due.filter(move => move.is === 'refused')) {
-      while (alive.current && drawn.current.transfers!.list.some(row => row.state === 'moving')) { await wait(LOOK_MS); await readBack() }
+      await idle()
       const { moves: left, transfers: at, revision: saved } = drawn.current
       if (!alive.current) return undefined
       if (saved === undefined || !left.some(move => move.is === 'refused' && move.transfer!.id === transfer!.id)) continue
@@ -93,10 +90,25 @@ export function usePaydayMoves(document: BudgetDocument, setDocument: Dispatch<S
       if (answer.kind === 'failed') return { kind: 'no-answer' }
       if (answer.kind === 'refused') return answer.reason === 'changed' ? { kind: 'changed' } : told(answer.reason)
     }
+    // All the rest at once, but for a second between the same two places: the server refuses that until the first is settled.
+    for (let left = due.flatMap(({ is, saved }) => is === 'todo' ? [saved!] : []); left.length;) {
+      await idle()
+      const { transfers: at, revision, moves: all } = drawn.current, isSame = (a: SavedMove, b: SavedMove) => a.from.sourceId === b.from.sourceId && a.to.sourceId === b.to.sourceId
+      const isHeld = (row: SavedMove, by: NorthsMove['is']) => all.some(move => move.is === by && isSame(move.saved!, row))
+      left = left.filter(row => all.some(move => move.is === 'todo' && move.saved?.id === row.id))
+      const sending = left.filter((row, index) => !isHeld(row, 'waiting') && !isHeld(row, 'refused') && !left.slice(0, index).some(first => isSame(first, row)))
+      if (!alive.current || revision === undefined || !sending.length) return left.some(row => isHeld(row, 'waiting')) ? { kind: 'already-moving', wait: true } : undefined
+      const answer = await sendMoves(scope!, 'payday', { seen: at!.seen, record: at!.record, revision }, sending)
+      if (answer.kind === 'failed') { await bank!.reload(); return (await now()).transfers?.list.some(row => sending.some(({ id }) => id === row.id)) ? undefined : { kind: 'no-answer' } }
+      if (answer.kind === 'refused' && answer.reason === 'changed') await editing!.reread?.()
+      await readBack()
+      if (answer.kind === 'refused') return answer.reason === 'changed' ? { kind: 'changed' } : answer.reason === 'already-moving' ? { kind: 'already-moving', wait: true } : told(answer.reason)
+      left = left.filter(row => !sending.includes(row))
+    }
     return undefined
   }
   const press = (part: PaydayPart, shown: PaydayOffer) => {
-    if (busy.current || !scope || !bank || !shown.moves.length) return
+    if (busy.current || !scope || !bank) return
     busy.current = true; setPressing(part); setOutcome(undefined)
     void make(part, shown).then(said => { if (alive.current && said) setOutcome({ part, said }) }).finally(() => { busy.current = false; if (alive.current) setPressing(undefined) })
   }
@@ -104,8 +116,11 @@ export function usePaydayMoves(document: BudgetDocument, setDocument: Dispatch<S
   const payday = (transfers?.list ?? []).filter(row => row.process === 'payday'), current = payday.find(row => row.state === 'moving')
   useFollow(payday, row => row.state !== 'moving' && isOnItsWay(row) && !moves.some(move => move.is === 'refused' && move.transfer!.id === row.id))
   const run = current && sameRun(payday, current)
+  // Someone else's press shows in the bank's rows before the budget here has its list.
+  const missing = isOn ? unlisted(document, payday).join() : '', [reread, setReread] = useState(''), readBudget = useEffectEvent(async () => { await editing?.reread?.(); if (alive.current) setReread(missing) })
+  useEffect(() => { if (missing) void readBudget() }, [missing])
   return {
-    steps, of: key => moves.find(move => move.step.key === key), offer, press,
+    steps, of: key => moves.find(move => move.step.key === key), offer, press, isReading: !!transfers?.kept || missing !== reread && !!missing,
     ...pressing ? { pressing } : {}, ...current && run ? { running: { transfer: current, place: run.indexOf(current) + 1, count: run.length } } : {}, ...outcome ? { outcome } : {},
   }
 }

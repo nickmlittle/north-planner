@@ -46,10 +46,12 @@ function whyText({ is, transfer }: NorthsMove, bank: string): string | undefined
  * accounts is sent by hand, with Sent it. North makes each part's pot moves with one button, once it's their turn and the
  * money is there (`usePaydayMoves`). A move it can't make has live's own Copy.
  */
-export function PaydayMoves({ document, setDocument, month, today, person, onPayIn, onClose }: {
+export function PaydayMoves({ document, setDocument, month, today, person, onPayIn, onPayday, onClose }: {
   document: BudgetDocument; setDocument: Dispatch<SetStateAction<BudgetDocument>>; month: string; today: string; person: string
   /** Changes how much came in, for someone who lives on a set amount. */
   onPayIn?: () => void
+  /** Where the other adult's send can be marked as sent. */
+  onPayday: () => void
   onClose: () => void
 }) {
   const by = useSharedEditing()?.adultId ?? person, check = usePaydayCheck(document, today, { asks: true }), moved = check.moved(month)
@@ -63,7 +65,7 @@ export function PaydayMoves({ document, setDocument, month, today, person, onPay
   const potName = (id?: string) => document.budget.pots.find(pot => pot.id === id)?.name ?? 'Pot', account = (id: string) => labels.get(id) ?? 'Account', people = paydayMonth(document, month, today).people
   const parts = PARTS.map(part => ({ part, rows: steps.filter(step => step.part === part) })).filter(({ rows }) => rows.length)
   const left = steps.filter(step => step.open || isCovered(step)), bank = bankName(document, steps.find(step => step.potId && bankMakesStep(document, { kind: 'move', to: step.potId }))?.potId ?? '')
-  const isStale = (step: PaydayMoveStep) => !!step.potId && isStaleStep(document, { kind: 'move', to: step.potId }, check.stale)
+  const isStale = (step: PaydayMoveStep, pots = check.stale) => !!step.potId && isStaleStep(document, { kind: 'move', to: step.potId }, pots)
   const textOf = (step: PaydayMoveStep) => {
     const { part, line, extra } = step, apart = line && movedApart(document, line, moved), more = step.open && (line?.changedFrom ?? extra?.sentPence) !== undefined ? ' more' : ''
     const to = step.potId ? potName(step.potId) : line?.netting ? nameOf(line.netting.personId) : extra?.back ? 'where your pay lands' : account(step.accountId)
@@ -93,7 +95,7 @@ export function PaydayMoves({ document, setDocument, month, today, person, onPay
   const row = (step: PaydayMoveStep) => {
     const { line, extra } = step, move = north.of(step.key), text = textOf(step), isNext = pressing === step.part && !running
     if (move && move.is !== 'yours') {
-      const why = whyText(move, bank), look = move.is === 'moving' && move.transfer !== running?.transfer ? 'held' : move.is === 'moving' || move.is === 'waiting' ? 'moving' : why ? 'stuck' : 'todo'
+      const why = whyText(move, bank), look = move.transfer?.state === 'moving' && move.transfer !== running?.transfer ? 'held' : move.is === 'moving' || move.is === 'waiting' ? 'moving' : why ? 'stuck' : 'todo'
       return <li key={step.key} data-step={step.key} className={`step step--${look}`}>
         <span className="step__marker">{look === 'todo' ? <Circle {...contentIcon}/> : <Marker is={look === 'stuck' ? 'failed' : look}/>}</span>
         <span className="step__line"><span className="step__text">{text}</span>{look === 'moving' && move.is === 'moving' && <span className="supporting">Moving…</span>}{why && !isNext && <span className="step__why">{why}</span>}</span>
@@ -101,7 +103,7 @@ export function PaydayMoves({ document, setDocument, month, today, person, onPay
     }
     const byBank = !!step.potId && bankMakesStep(document, { kind: 'move', to: step.potId }), ticked = extra?.done ?? line?.ticked, part = byBank && step.open && line?.changedFrom !== undefined
     const at = ticked && timeWhen(line && movedApart(document, line, moved)?.at || ticked.at, today), isBanks = !!ticked && isFromBank(ticked)
-    return <MoveStep key={step.key} stepId={step.key} text={text} copyPence={step.pence} done={!step.open && !isCovered(step)} covered={isCovered(step)} early={step.open && !!line?.waitingOn?.length} planOnly={step.open && isStale(step)}
+    return <MoveStep key={step.key} stepId={step.key} text={text} copyPence={step.pence} done={!step.open && !isCovered(step)} covered={isCovered(step)} early={step.open && !!line?.waitingOn?.length} planOnly={step.open && (isStale(step) || !!step.potId && north.isReading)}
       notes={[isCovered(step) ? `${pounds(copyPenceOf(line!))} less is needed now` : part ? partMovedText(line!) : undefined, step.open && isStale(step) ? check.lineFor(step.potId!) : undefined]}
       state={at && (isBanks && line ? movedText(at, line, movedApart(document, line, moved)) : `${step.potId ? 'Moved' : 'Sent'} ${at}${ticked!.by && !isBanks && ticked!.by !== person ? ` by ${nameOf(ticked!.by)}` : ''}`)}
       onSent={byBank && !isCovered(step) ? undefined : () => tick(step)} onUndo={isBanks ? undefined : () => undo(step)} leave={part ? `Leave it at ${pounds(line!.changedFrom!)}` : undefined} onLeave={() => tick(step, true)}/>
@@ -112,13 +114,14 @@ export function PaydayMoves({ document, setDocument, month, today, person, onPay
   const shortText = ({ short }: PaydayOffer) => short.map(({ from, pence }) => { const name = from.kind === 'pot' ? potName(from.potId) : account(from.accountId); return pence === undefined ? `North can’t see what ${name} holds yet.` : `${name} is ${pounds(pence)} short.` }).join(' ')
   const settled = useSettled(PARTS.map(part => { const offer = north.offer(part); return offer ? offerKey(offer) : '' }).join())
   const foot = (part: PaydayPart, rows: readonly PaydayMoveStep[]) => {
-    const isRunning = !!running && rows.some(step => north.of(step.key)?.transfer?.id === running.transfer.id), isBusy = pressing === part || isRunning, offer = north.offer(part), isOld = rows.some(step => step.open && north.of(step.key) && isStale(step) && !['moving', 'waiting', 'refused'].includes(north.of(step.key)!.is))
+    const isRunning = !!running && rows.some(step => north.of(step.key)?.transfer?.id === running.transfer.id), isBusy = pressing === part || isRunning, offer = north.offer(part), isOld = rows.some(step => step.open && north.of(step.key) && isStale(step, check.unread) && !['moving', 'waiting', 'refused'].includes(north.of(step.key)!.is))
     const said = outcome?.part === part && !isBusy ? outcomeText(outcome.said, bank, { viewer: person, left: offer?.moves.length ?? 0, nameOf }) : undefined
-    const line = isBusy ? undefined : said ?? waits(rows) ?? (isOld ? `${check.line}${check.line?.endsWith('…') ? '' : '.'}` : offer && shortText(offer)), again = !!offer?.moves.length && offer.moves.every(move => move.transfer)
+    const line = isBusy ? undefined : said ?? waits(rows) ?? (isOld ? `${check.line}${check.line?.endsWith('…') ? '' : '.'}` : offer && shortText(offer)), again = !!offer?.moves.some(move => move.transfer) && offer.moves.every(move => move.saved)
     const button = isRunning ? running.count > 1 ? `Moving ${running.place} of ${running.count}…` : 'Moving…' : isBusy ? `Checking ${bank}…`
-      : !offer?.moves.length || isOld ? undefined : again ? `Try ${offer.moves.length === 1 ? pounds(offer.pence) : `these ${offer.moves.length}`} again` : offer.moves.length === 1 ? `Move ${pounds(offer.pence)}` : `Move all ${offer.moves.length} · ${pounds(offer.pence)}`
+      : isOld || !offer ? undefined : !offer.moves.length ? 'Check again' : again ? `Try ${offer.moves.length === 1 ? pounds(offer.pence) : `these ${offer.moves.length}`} again` : offer.moves.length === 1 ? `Move ${pounds(offer.pence)}` : `Move all ${offer.moves.length} · ${pounds(offer.pence)}`
     return (line || button) && <div className="move-press payday-press">
       {line && <p className="move-press__why" role="status"><CircleAlert {...contentIcon}/><span>{line}</span></p>}
+      {!isBusy && !said && rows.some(({ open, line }) => open && line?.waitingOn?.some(id => id !== person)) && <button type="button" className="button button--quiet" onClick={onPayday}>Open Payday</button>}
       {button && <button type="button" className="button button--primary" aria-disabled={isBusy || undefined} onClick={() => { if (!isBusy && !pressing && !running && settled()) north.press(part, offer!) }}>{button}</button>}
     </div>
   }
