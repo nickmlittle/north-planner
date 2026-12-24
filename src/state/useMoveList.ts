@@ -48,15 +48,37 @@ const NONE: ReadonlyMap<string, YoursReason> = new Map()
 const isSeen = () => window.document.visibilityState !== 'hidden'
 /** An outcome that can only be told from the rows, read after it. */
 type Told = PressOutcome | { kind: 'changed-since'; ids: string[] } | { kind: 'lost'; ids: string[]; retry?: true }
-const wait = (ms: number) => new Promise(resolve => { setTimeout(resolve, ms) })
+export const wait = (ms: number) => new Promise(resolve => { setTimeout(resolve, ms) })
 
-const told = (reason: string | undefined): PressOutcome => reason === 'over-day-limit' ? { kind: 'over-day' } : reason === 'out-of-date' ? { kind: 'not-reached', some: false } : reason === 'off' || reason === 'stopped' ? { kind: 'off' } : { kind: 'unavailable' }
+export const told = (reason: string | undefined): PressOutcome => reason === 'over-day-limit' ? { kind: 'over-day' } : reason === 'out-of-date' ? { kind: 'not-reached', some: false } : reason === 'off' || reason === 'stopped' ? { kind: 'off' } : { kind: 'unavailable' }
 /** What to say, by what the rows show now. */
 function readOutcome(told: Told | undefined, list: readonly Transfer[]): PressOutcome | undefined {
   if (told?.kind === 'changed-since') { const by = list.filter(row => !told.ids.includes(row.id)).at(-1)?.adultId; return { kind: 'changed', ...by ? { by } : {} } }
   // It had started after all. A retry was there before, so it has to have got further.
   if (told?.kind === 'lost') return list.some(row => told.ids.includes(row.id) && !(told.retry && (row.state === 'failed' || row.state === 'half-made'))) ? undefined : { kind: 'no-answer' }
   return told
+}
+
+/** Follows moves under way: reads while one is being made, then asks the bank about any it hasn't settled, less and less often. */
+export function useFollow(mine: readonly Transfer[], isWaiting: (row: Transfer) => boolean): void {
+  const bank = useBank()
+  const isMoving = mine.some(row => row.state === 'moving')
+  const waiting = isMoving ? '' : mine.filter(isWaiting).map(row => row.id).join(' ')
+  const look = useEffectEvent(() => { if (isSeen()) void bank?.reload() })
+  useEffect(() => {
+    if (!isMoving) return
+    const timer = window.setInterval(look, LOOK_MS)
+    return () => window.clearInterval(timer)
+  }, [isMoving])
+  // Only the bank's record can say what became of these.
+  const askBank = useEffectEvent(() => { if (isSeen()) void bank?.update() })
+  useEffect(() => {
+    if (!waiting) return
+    let timer: number
+    const next = (after: number) => { timer = window.setTimeout(() => { askBank(); next(Math.min(after * 2, MOST_ASK_MS)) }, after) }
+    next(ASK_MS)
+    return () => window.clearTimeout(timer)
+  }, [waiting])
 }
 
 export type MoveListControls = MoveList & {
@@ -212,23 +234,8 @@ export function useMoveList(process: MoveProcess, asked: readonly AskedMove[], t
   }
 
   const mine = transfers?.list.filter(row => row.process === process) ?? []
-  const isMoving = mine.some(row => row.state === 'moving')
-  const waiting = isMoving ? '' : mine.filter(row => row.state === 'confirming' || row.state === 'unsure').map(row => row.id).join(' ')
-  const look = useEffectEvent(() => { if (isSeen()) void bank?.reload() })
-  useEffect(() => {
-    if (!isMoving) return
-    const timer = window.setInterval(look, LOOK_MS)
-    return () => window.clearInterval(timer)
-  }, [isMoving])
-  // Only the bank's record can say what became of these.
+  useFollow(mine, row => row.state === 'confirming' || row.state === 'unsure')
   const askBank = useEffectEvent(() => { if (isSeen()) void bank?.update() })
-  useEffect(() => {
-    if (!waiting) return
-    let timer: number
-    const next = (after: number) => { timer = window.setTimeout(() => { askBank(); next(Math.min(after * 2, MOST_ASK_MS)) }, after) }
-    next(ASK_MS)
-    return () => window.clearTimeout(timer)
-  }, [waiting])
 
   const last = mine.filter(row => run.includes(row.id)), isOver = run.length > 0 && !pressed && last.length === run.length && last.every(row => row.state !== 'moving' && row.state !== 'confirming')
   const wasShort = isOver && last.some(row => row.reason === 'too-little-money')

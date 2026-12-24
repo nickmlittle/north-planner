@@ -49,6 +49,8 @@ export type BankMove = {
   byNorth?: true
   /** North took it out for another pot, and the bank doesn't show it arriving. */
   northHalf?: true
+  /** The payday step someone pressed for it to make. */
+  madeFor?: MoveAnswer
   /** From before `countsFrom`, and agreed when the pot was linked. */
   accepted?: MoveAnswer | true
 }

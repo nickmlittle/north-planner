@@ -11,7 +11,7 @@ import { MoveStep, useStepCopy } from '../components/ui'
 import { useToast } from '../components/ui/useToast'
 import { list } from '../formatting/list'
 import { timeWhen } from '../formatting/time'
-import { useBankCheck } from '../state/useBankCheck'
+import { usePaydayCheck } from '../state/useBankCheck'
 import { useSharedEditing } from '../state/sharedEditing'
 import { movedText, partMovedText, stepsLine } from './bankText'
 import { shortAccountLabels } from './budgetLabels'
@@ -70,7 +70,7 @@ export function JointMoves({ document, setDocument, month, today, viewer, onClos
   onClose: () => void
 }) {
   const signedIn = useSharedEditing()?.adultId
-  const check = useBankCheck(document, today, { asks: true }), moved = check.moved(month)
+  const check = usePaydayCheck(document, today, { asks: true }), moved = check.moved(month)
   const { copy } = useStepCopy()
   const { show: showToast, hide: hideToast, toast } = useToast()
   // The day it opened decides what's in the list; words use `today`.
