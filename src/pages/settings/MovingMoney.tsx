@@ -62,14 +62,15 @@ export function MovingMoney({ rows, document, scope, email, arrived, notify, rer
     top.current?.focus({ preventScroll: true })
   }, [shows, arrived])
   useEffect(() => {
-    if (!arrived || !canTurnOn) return
+    if (!arrived || !canTurnOn) { if (isOn) forgetTurningOn(); return }
     let isHere = true
     void lastSignIn().then(at => { if (isHere && isBackToTurnOn(scope.userId, at)) setTurning({ step: 'terms', signedIn: true, opening: Symbol() }) })
     return () => { isHere = false }
-  }, [arrived, canTurnOn, scope.userId])
+  }, [arrived, canTurnOn, isOn, scope.userId])
 
   // Turned on here, in another tab or on another device.
   if (turning && isOn) setTurning(undefined)
+  if (stuck && moving && !(stuck.everyone ? moving.onAdultIds.length : isOn)) setStuck(undefined) // It's off now, so that's over.
   const wasBusy = useRef(false)
   useEffect(() => {
     // The button pressed has gone, and the focus with it.
@@ -139,12 +140,11 @@ export function MovingMoney({ rows, document, scope, email, arrived, notify, rer
   }
   const own = isOn ? button('Turn off', () => { void turnOff(false) }, true)
     : canTurnOn ? button('Turn on', () => { if (!busy) { setStuck(undefined); setTurning({ step: 'terms', opening: Symbol() }) } }, true) : undefined
-  const isStuck = stuck && (stuck.everyone ? on.length > 0 : isOn)
 
   return <>
     {section(<>
       <p>North can move money between your linked pots, each time you press Move. It can never pay anyone.</p>
-      {isStuck && <FieldError alert>That didn’t go through, so moving money is still on. Try again, or remove North in the {stuck.bank} app.</FieldError>}
+      {stuck && <FieldError alert>That didn’t go through, so moving money is still on. Try again, or remove North in the {stuck.bank} app.</FieldError>}
       <ul className="settings-list card" aria-label="Who can have North move money">{adultIds.map(id => <li key={id}><ListRow title={nameOf(id)} meta={status(id)} trailing={id === scope.adultId ? own : undefined}/></li>)}</ul>
       {on.some(id => id !== scope.adultId) && <div className="settings-toolbar-actions">{button('Turn off for both', () => { if (!busy) setStopping(true) })}</div>}
       {!on.length && !stopped && connected.length > 1 && <p className="settings-lead">Each of you turns it on for yourself, and can turn it off for both.</p>}

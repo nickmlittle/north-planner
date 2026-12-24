@@ -146,6 +146,26 @@ it.each([['nobody signed in again', 'user-ada', 'first'], ['someone else did', '
   expect(api.turnOnMoves).not.toHaveBeenCalled()
 })
 
+it('opens nothing on coming back over an hour later', async () => {
+  const asked = Date.now()
+  rememberTurningOn('user-ada', 'first')
+  auth.getSession.mockResolvedValue({ data: { session: { user: { last_sign_in_at: 'second' } } } })
+  const clock = vi.spyOn(Date, 'now').mockReturnValue(asked + 61 * 60_000)
+  await open(rowsWith([]), { arrive: true })
+  expect(screen.queryByRole('dialog')).toBeNull()
+  clock.mockRestore()
+})
+
+it('has nothing to come back for once it was turned on elsewhere, even when it’s off again', async () => {
+  rememberTurningOn('user-ada', 'first')
+  await open(rowsWith(['ada']))
+  nowOn(); await press('Turn off', section())
+  cleanup()
+  auth.getSession.mockResolvedValue({ data: { session: { user: { last_sign_in_at: 'second' } } } })
+  await open(rowsWith([]), { arrive: true })
+  expect(screen.queryByRole('dialog')).toBeNull()
+})
+
 it.each<[string, AccountRows]>([['it’s already on', rowsWith(['ada'])], ['bank updates are stopped', rowsWith([], { stopped: { at: '2027-03-10T09:20:00Z' } })], ['their own bank isn’t connected', rowsWith([], { connections: [connection('ben')] })]])('opens nothing on coming back when %s', async (_, rows) => {
   rememberTurningOn('user-ada', 'first')
   auth.getSession.mockResolvedValue({ data: { session: { user: { last_sign_in_at: 'second' } } } })
@@ -208,6 +228,17 @@ it('says it’s still on when turning it off didn’t go through', async () => {
   expect(notify).not.toHaveBeenCalled()
   api.turnOffMoves.mockResolvedValue(DONE); nowOn()
   await press('Turn off', section())
+  expect(section().queryByRole('alert')).toBeNull()
+})
+
+it('doesn’t bring an old failure back when the other adult turns theirs on again', async () => {
+  const { hears } = await open(rowsWith(['ben']))
+  api.stopMoves.mockResolvedValue({ kind: 'failed' })
+  await press('Turn off for both', section()); await press('Turn off for both', sheet())
+  expect(section().getByRole('alert')).toBeVisible()
+  await hears(rowsWith([])); expect(section().queryByRole('alert')).toBeNull()
+  await hears(rowsWith(['ben']))
+  expect(adults()[1]).toMatch(/^BenOn/)
   expect(section().queryByRole('alert')).toBeNull()
 })
 
