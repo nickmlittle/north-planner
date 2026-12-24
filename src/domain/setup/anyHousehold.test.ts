@@ -18,7 +18,8 @@ function random(seed: number) {
   const upTo = (max: number) => 1 + Math.floor(next() * max)
   return { chance: (of: number) => next() < of, upTo, pick: <T>(rows: readonly T[]) => rows[upTo(rows.length) - 1]! }
 }
-const BATCHES = [0, 1, 2, 3, 4, 5], EACH = 10, SEEDS = BATCHES.length * EACH
+/** Small batches, so a slow CI runner stays well inside Vitest's 5 seconds for each. */
+const BATCHES = Array.from({ length: 20 }, (_, batch) => batch), EACH = 3, SEEDS = BATCHES.length * EACH
 let asked = 0, blocked = 0
 const POTS = Object.keys(STEPS) as StepPot[]
 const day = (from: number, days: number, r: ReturnType<typeof random>) => new Date(Date.UTC(2026, 10, from + r.upTo(days) - 1, 6 + r.upTo(14), r.upTo(59))).toISOString()

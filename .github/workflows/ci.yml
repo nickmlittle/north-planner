@@ -62,6 +62,9 @@ jobs:
   database:
     runs-on: ubuntu-latest
     steps:
+      # The database's ports (supabase/config.toml) are in the range Linux gives to outgoing connections, so one of those could
+      # already be holding a port when the database starts. This keeps the three out of that range.
+      - run: sudo sysctl -w net.ipv4.ip_local_reserved_ports=55430-55432
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
