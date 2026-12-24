@@ -181,8 +181,9 @@ export function useMoveList(process: MoveProcess, asked: readonly AskedMove[], t
       setRun([]); setPressed({ keys: [row.key], ids: [id], retry: true })
       const now = await dueNow()
       if (!now) return settle({ kind: 'not-reached', some: false })
-      if (now.asks && row.is !== 'half-made') return settle({ kind: 'asks' })
-      if (!now.isListed || ![...now.list.moves, ...now.list.extra].some(each => each.transfer?.id === id && each.canTry && each.pence === row.pence)) return settle({ kind: 'changed-since', ids: seen })
+      const isHalf = row.is === 'half-made'
+      if (now.asks && !isHalf) return settle({ kind: 'asks' })
+      if (!isHalf && !now.isListed || ![...now.list.moves, ...now.list.extra].some(each => each.transfer?.id === id && each.canTry && each.pence === row.pence)) return settle({ kind: 'changed-since', ids: seen })
       if (!now.from) return settle({ kind: 'unsaved' })
       setRun([id])
       const answer = await retryMove(scope!, id, now.from)

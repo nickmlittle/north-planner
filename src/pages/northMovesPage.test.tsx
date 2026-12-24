@@ -800,6 +800,19 @@ it.each(['Move both · £82.39', 'Move'])('moves nothing when something new was 
   expect(main()).toBe('None are done')
 })
 
+it.each(['Move both · £82.39', 'Move'])('moves nothing until a move by hand from before the last answer, which the bank showed late, has been listed: %s', async name => {
+  const { say } = open([], { saved: { ...baselineDocument(), byHandSeen: { amex: dayAt(8, 12) } } })
+  expect(screen.queryByRole('list', { name: /^Moved by hand since/ })).toBeNull()
+  update.mockImplementation(async () => { say([], TOOK); return 'good' as const })
+  await press(name, name === 'Move' ? row(GROCERIES) : undefined)
+  expect(api.sendMoves).not.toHaveBeenCalled()
+  expect(byHand()).toHaveLength(1)
+  expect(line()).toBe('This list has changed, so your press moved nothing. Here’s what’s left.')
+  await later()
+  await press(name, name === 'Move' ? row(GROCERIES) : undefined)
+  expect(api.sendMoves).toHaveBeenCalledOnce()
+})
+
 it('doesn’t try a move again while there’s something new to ask about, but does finish one that left its pot', async () => {
   const failed = open([transfer('g', 'groceries', 6240, 'failed', at(9, 48), { reason: 'bank-refused' })])
   update.mockImplementation(async () => { failed.say([transfer('g', 'groceries', 6240, 'failed', at(9, 48), { reason: 'bank-refused' })], TOOK); return 'good' as const })
