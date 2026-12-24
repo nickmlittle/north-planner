@@ -98,7 +98,7 @@ it('shows each account and pot with its balance, and a closed pot as closed with
   await open(active)
   expect(screen.getByText('Ada’s Monzo · Last checked 09:12 · Approve again by 8 June')).toBeVisible()
   const rows = within(screen.getByRole('list', { name: 'Ada’s Monzo' })).getAllByRole('listitem').map(row => row.textContent)
-  expect(rows).toEqual(['Joint accountMain balance not linked', 'FoodNot linked£42.00', 'Old tripClosed at Monzo · Linked to Trip'])
+  expect(rows).toEqual(['Joint accountMain balance not linked', 'FoodNot linked£42.00', 'Old tripClosed at Monzo · Linked to TripUnlink'])
 })
 
 it('gives the day when the last check wasn’t today', async () => {
@@ -150,8 +150,8 @@ it('looks again on coming back to North', async () => {
 it('names the pot a main balance is linked to, joint accounts first, and opens setup at a pot that isn’t linked', async () => {
   await open({ ...active, accounts: [{ ...active.accounts[0]!, id: 'account-0', joint: false }, { ...active.accounts[0]!, northAccountId: 'joint' }] })
   const list = screen.getByRole('list', { name: 'Ada’s Monzo' })
-  expect(within(list).getAllByRole('listitem').map(row => row.textContent)).toEqual(['Joint accountMain balance linked to Main£1,200.50', 'FoodNot linked£42.00', 'Old tripClosed at Monzo · Linked to Trip', 'Own accountMain balance not linked'])
-  expect(within(list).getAllByRole('button')).toHaveLength(1)
+  expect(within(list).getAllByRole('listitem').map(row => row.textContent)).toEqual(['Joint accountMain balance linked to Main£1,200.50', 'FoodNot linked£42.00', 'Old tripClosed at Monzo · Linked to TripUnlink', 'Own accountMain balance not linked'])
+  expect(within(list).getAllByRole('button')).toHaveLength(2)
   await press(/^Food/, within(list))
   expect(onSetup).toHaveBeenCalledWith({})
 })
@@ -192,10 +192,10 @@ it('deletes when told to, and says when Monzo didn’t confirm', async () => {
   expect(screen.getByRole('button', { name: 'Connect Monzo' })).toBeVisible()
 })
 
-it('lets the other adult see what is shared, check it and stop it, and nothing else', async () => {
+it('lets the other adult see what is shared, check it, stop it and unlink a closed joint pot, and nothing else', async () => {
   await open(active, 'ben')
   expect(screen.getByText(/^Ada’s Monzo/)).toBeVisible()
-  expect(screen.getAllByRole('button').map(row => row.textContent)).toEqual(['Check now', 'Stop everything'])
+  expect(screen.getAllByRole('button').map(row => row.textContent)).toEqual(['Unlink', 'Check now', 'Stop everything'])
   expect(api.readSetup).not.toHaveBeenCalled()
 })
 
@@ -319,6 +319,32 @@ it('ends nothing when the newest rows can’t be read', async () => {
   await disconnectNow()
   expect(page.order).toEqual(['reload'])
   expect(screen.getByRole('alert')).toBeVisible()
+})
+
+it('unlinks a pot closed at the bank by itself, saving what it holds first, and leaves the bank connected', async () => {
+  const page = await openLinked({ ...active, readings: [...active.readings, { kind: 'pot', sourceId: 'pot-2', pence: 84_300, currency: 'GBP', trueAt: at(9, 0), confirmedAt: at(9, 0) }] })
+  // What it held last isn't what it holds.
+  expect(document.body).not.toHaveTextContent('£843.00')
+  await press('Unlink Trip')
+  expect(screen.getByRole('dialog', { name: 'Unlink Trip?' })).toHaveTextContent('It’s closed at Monzo, so it goes back to a balance you type, starting from nothing. Nothing already done is lost.')
+  await press('Unlink', within(screen.getByRole('dialog')))
+  expect(page.keep).toHaveBeenCalledWith('ada', [{ kind: 'pot', sourceId: 'pot-2' }])
+  expect(page.order).toEqual(['reload', 'keep'])
+  await act(async () => page.save({ save: 'saved' }))
+  expect(page.order).toEqual(['reload', 'keep', 'links', 'reload'])
+  expect(api.endLinks.mock.calls[0]![1]).toEqual([{ kind: 'pot', sourceId: 'pot-2' }])
+})
+
+it('unlinks a closed account’s main balance the same way, and offers nobody a personal one that isn’t theirs', async () => {
+  const closed: AccountRows = { ...active, accounts: [{ ...active.accounts[0]!, joint: false, closed: true, northAccountId: 'joint', ownerAdultId: 'ada' }], pots: [] }
+  const page = await openLinked(closed)
+  expect(document.body).not.toHaveTextContent('£1,200.50')
+  await press('Unlink Main')
+  await press('Unlink', within(screen.getByRole('dialog')))
+  expect(page.keep).toHaveBeenCalledWith('ada', [{ kind: 'account', sourceId: 'account-1' }])
+  cleanup()
+  await open(closed, 'ben')
+  expect(screen.queryByRole('button', { name: /^Unlink/ })).toBeNull()
 })
 
 it('has nothing to save first with nothing linked', async () => {

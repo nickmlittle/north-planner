@@ -57,6 +57,7 @@ export function HomeSection({ section, document, person, month, today, stale, on
     </div>
     {section.owes && <OwesLine owes={section.owes} name={section.side === person ? undefined : section.title} account={nameAccount(section.owes.accountId)} onMoves={onMoves}/>}
     {section.pots.length > 0 && <ul className="trackers card" aria-label={`${section.title} pots`}>{listed.map(row => {
+      if (row.closedAt) return <ClosedEntry key={row.potId} name={titled(row)} potId={row.potId} bank={row.closedAt} onOpen={() => onOpenPot(row.potId)}/>
       if (row.kind === 'bills') return <BillEntry key={row.potId} name={titled(row)} line={row.line} old={staleText?.(row.potId)} onOpen={() => onOpenPot(row.potId)}/>
       const { pot } = row
       // A pot waiting on its month says so instead of its plan.
@@ -72,6 +73,12 @@ export function HomeSection({ section, document, person, month, today, stale, on
     {section.planLink && <button type="button" className="button button--quiet home-owner__action" onClick={onPlan}>{section.planLink}<ChevronRight className="chevron" {...contentIcon}/></button>}
     {children}
   </section>
+}
+
+/** A linked pot closed at the bank: it holds nothing, whatever its month was heading for. */
+function ClosedEntry({ name, potId, bank, onOpen }: { name: string; potId: string; bank: string; onOpen: () => void }) {
+  const figure = pounds(0), meta = `Closed at ${bank}`
+  return <li data-pot={potId}><PotTracker dialog name={name} icon={<CircleAlert {...contentIcon}/>} figure={figure} meta={meta} label={['Open ' + name, figure, meta].join(', ')} onOpen={onOpen}/></li>
 }
 
 /** A pot that holds money for bills: covered, short, or what it has spare when nothing is due before payday. */

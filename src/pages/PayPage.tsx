@@ -231,7 +231,7 @@ export function PayPage({ document, setDocument, statementKey, today, now = () =
         <p className="supporting">from {phrase} · {payFrom}</p>
         {!linked ? <button type="button" className="button button--primary" onClick={() => paidIt()}>Paid it</button>
           : late && !lost && <><p>{bankIs} doesn’t show this payment.</p><button type="button" className="button button--outline" onClick={() => paidIt(signedIn ?? (person === 'both' ? adultIds[0] : person))}>Paid another way</button></>}
-        {(!late || lost) && linked ? <p className="supporting">{lost ? `${check.line}${check.checking ? '' : '.'} Check the bill isn’t already paid.` : `North marks this Paid when ${bankIs} shows it.`}</p>
+        {(!late || lost) && linked ? <p className="supporting">{lost ? `${check.lineFor(pot.id)}${check.checking ? '' : '.'} Check the bill isn’t already paid.` : `North marks this Paid when ${bankIs} shows it.`}</p>
           : !linked && <p className="supporting">{payment ? `${card.name} shows a payment of ${pounds(-payment.amountPence)} on ${longDay(payment.date)}.` : 'The next Amex upload marks this Paid by itself.'}</p>}
       </div>
 

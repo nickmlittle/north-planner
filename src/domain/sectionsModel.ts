@@ -534,6 +534,7 @@ export function sectionTarget(task: Pick<HouseholdTask, 'kind' | 'key' | 'title'
     case 'check-pots': return { flow: 'check', ...task.owner.kind === 'person' ? { person: task.owner.personId } : {} }
     case 'renewal': return target.view === 'renewal' ? target : { view: 'plan', month }
     case 'price-rise': return target.view === 'price-rise' ? target : { view: 'plan', month }
+    case 'unlink-pots':
     case 'review-accounts': return { view: 'settings', section: 'accounts' }
     case 'explain': return { view: 'explain' }
   }

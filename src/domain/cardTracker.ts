@@ -308,7 +308,7 @@ export const POT_CHECK_REASONS: readonly PotCheckReason[] = ['spent-outside', 't
  * North had and that it's right anyway: the check is explained, and the pot's figure follows it from then on.
  * `short` comes with 'spent-outside' only. Older checks don't have it, and it isn't validated: read it through `spentOutside`.
  */
-export type PotCheck = { pence: number; at: string; reason?: PotCheckReason; note?: string; /** Who checked it (Check pots' record, C8). */ by?: string; short?: CheckShort; /** ISO, in memory only: when the bank last gave this balance, which can be before `at`. Read through `checkTime`. */ confirmedAt?: string }
+export type PotCheck = { pence: number; at: string; reason?: PotCheckReason; note?: string; /** Who checked it (Check pots' record, C8). */ by?: string; short?: CheckShort; /** ISO, in memory only: when the bank last gave this balance, which can be before `at`. Read through `checkTime`. */ confirmedAt?: string; /** In memory only: the pot was closed at the bank, so it holds nothing. */ closed?: true }
 
 /** When a check's balance was true: the time to show, and to compare days with. What has moved since goes by `at`. */
 export const checkTime = (check: Pick<PotCheck, 'at' | 'confirmedAt'>): string => check.confirmedAt ?? check.at

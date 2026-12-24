@@ -2,7 +2,7 @@ import { FieldError } from '../components/ui/FieldError'
 import { useEffect, useId, useMemo, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from 'react'
 import { Check, ChevronDown, ChevronRight, CircleAlert, Clock } from 'lucide-react'
 import { contentIcon, Sheet, TrendChart, useAmountCopy } from '../components/ui'
-import { bankMakesMove, isLinked } from '../domain/bankMakes'
+import { bankMakesMove, bankName, isClosed, isLinked } from '../domain/bankMakes'
 import { answerMove } from '../domain/bankMoveAnswers'
 import type { NamedMove } from '../domain/bankMoveNames'
 import { isFromBank } from '../domain/bankRecords'
@@ -205,7 +205,7 @@ export function PotSheet({ document, setDocument, potId, month, today, staleThro
   const missing = staleThrough && detail.usesCard ? `${plural(daysBetween(staleThrough, today), 'day')} of ${card} spending ${daysBetween(staleThrough, today) === 1 ? 'isn’t' : 'aren’t'} in yet, so ${name} may have less.` : ''
   const old = state === 'unchecked' ? undefined : oldBalance
   // A linked pot's balance is the bank's, moves and all, so it says when that was read.
-  const checked = lost ?? (old || !detail.checkedAt ? '' : byBank ? `Checked ${timeWhen(detail.checkedAt, today)}` : `Checked ${longDay(localDate(new Date(detail.checkedAt)))}${detail.movedSinceCheck ? ', with moves since' : ''}`)
+  const closed = isClosed(document, potId), checked = closed ? `Closed at ${bankName(document, potId)}` : lost ?? (old || !detail.checkedAt ? '' : byBank ? `Checked ${timeWhen(detail.checkedAt, today)}` : `Checked ${longDay(localDate(new Date(detail.checkedAt)))}${detail.movedSinceCheck ? ', with moves since' : ''}`)
   const names = destinationNames(document.budget, document.household.adults)
   // Two people can each have a "Spending" pot: then the title says whose this is.
   const title = document.budget.pots.filter(pot => pot.name === name).length > 1 ? names({ kind: 'pot', potId }) : name
@@ -378,8 +378,8 @@ export function PotSheet({ document, setDocument, potId, month, today, staleThro
           <button type="button" className="button button--outline" onClick={pin.onToggle}>{pin.pinned ? 'Unpin from Home' : 'Pin to Home'}</button>
           <p className="supporting">{pin.note}</p>
         </div>}
-        {(missing || detail.inSpending || lost && kind === 'paced') && <div className="pot-end">
-          {lost && kind === 'paced' && <p className="supporting">{lost}{lost.endsWith('…') ? '' : `, so ${name} may have less.`}</p>}
+        {(missing || detail.inSpending || lost && (closed || kind === 'paced')) && <div className="pot-end">
+          {lost && (closed || kind === 'paced') && <p className="supporting">{lost}{closed ? '.' : lost.endsWith('…') ? '' : `, so ${name} may have less.`}</p>}
           {missing && <p className="supporting">{missing}</p>}
           {detail.inSpending && <button type="button" className="pot-link" onClick={onTransactions}>{linkLabel}</button>}
         </div>}

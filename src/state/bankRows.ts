@@ -26,16 +26,23 @@ function linkedSources(rows: AccountRows, document: Budget): Source[] {
   return sources.filter((source, index) => sources.findIndex(other => other.potId === source.potId) === index)
 }
 
+/** When a source that's closed at the bank was last seen so: at its last update, which no reading of it can be later than. */
+function closedAt(rows: AccountRows, source: Source): string {
+  const reading = rows.readings.filter(row => row.sourceId === source.row.id).map(row => row.confirmedAt)
+  return [connectionOf(rows, source)?.lastGoodUpdateAt, source.row.countsFrom, ...reading].flatMap(at => at ? [isoTime(at)] : []).sort().at(-1)!
+}
+
 /**
  * The linked pots, their readings and their moves. The database's times come in its own form, and records are compared
  * by their times as text, so each is put in the form North's own records use.
  */
 export function accountDataFor(rows: AccountRows, document: Budget): AccountData {
-  const links = linkedSources(rows, document).flatMap(({ potId, row, account }): PotLink[] => row.countsFrom ? [{
+  const links = linkedSources(rows, document).flatMap((source): PotLink[] => { const { potId, row, account } = source; return row.countsFrom ? [{
     potId, provider: row.provider, sourceId: row.id, countsFrom: isoTime(row.countsFrom), movedBeforePence: row.movedBeforePence ?? 0,
     heldAtStartPence: 'heldAtStartPence' in row ? row.heldAtStartPence ?? 0 : 0, unexplainedPence: 'unexplainedPence' in row ? row.unexplainedPence : 0, ...account?.missingFrom ? { hasGap: true as const } : {},
     ...'uncountedTicks' in row && row.uncountedTicks ? { uncountedTicks: row.uncountedTicks } : {},
-  }] : [])
+    ...row.closed ? { closedAt: closedAt(rows, source) } : {},
+  }] : [] })
   const linked = new Set(links.map(link => link.sourceId))
   return {
     links,

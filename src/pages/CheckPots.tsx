@@ -4,7 +4,7 @@ import { contentIcon, FieldError, MoveStep, PageHeader } from '../components/ui'
 import { useToast } from '../components/ui/useToast'
 import type { BudgetDocument } from '../domain/budgetDocument'
 import { neededInPot } from '../domain/billSum'
-import { bankMakesMove, bankPays, isStaleCardMove } from '../domain/bankMakes'
+import { bankMakesMove, bankPays, isClosed, isStaleCardMove } from '../domain/bankMakes'
 import { notSpentOutside } from '../domain/moveQuestions'
 import { movesAreStale } from '../domain/moves'
 import { shouldHold } from '../domain/setAsideCheck'
@@ -295,7 +295,7 @@ function AccountCheck({ alone, document, setDocument, account, names, by, today,
         const topUp = opened && open?.kind === 'top-up' ? open : null, target = { kind: 'pot' as const, potId: row.potId }
         const back = bankGap > 0 ? extraBack(document, bankGap) : row.kind === 'amex' && gap && gap > 0 ? extraBack(document, extraIn(shows!)) : undefined
         const elseButton = (onClick: () => void) => <button type="button" className="button button--quiet" onClick={onClick}>It’s something else</button>
-        const from = row.bank && (row.since ? <span className="check-ok"><Check aria-hidden="true"/>From {row.bank.name} · {timeWhen(checkTime(row.check!), today)}</span>
+        const from = row.bank && (isClosed(document, row.potId) ? <span className="check-todo">Closed at {row.bank.name} · unlink it in Settings</span> : row.since ? <span className="check-ok"><Check aria-hidden="true"/>From {row.bank.name} · {timeWhen(checkTime(row.check!), today)}</span>
           : <span className="check-todo">From {row.bank.name} · {timeWhen(checkTime(row.check!), today)}</span>)
         const result = from ? row.outsidePence || row.bank!.aheadPence || bankGap ? <span className="check-gap">{from}
             {bankGap ? <strong>{bankGap < 0 ? `${pounds(-bankGap)} short` : `${pounds(bankGap)} more than its bills need`}</strong>

@@ -95,7 +95,7 @@ export function TransferMove({ document, month, today, step, people, last, check
     <div className="funnel-card card">
       <h1 tabIndex={-1}><span className="supporting">{lead}</span>{' '}<span className="funnel-amount">{pounds(pence)}</span>{' '}<span className="funnel-to">to {moveTo(document, step)}</span></h1>
       <dl className="funnel-route">{facts.map(([term, value]) => <Fragment key={term}><dt>{term}</dt><dd>{value}</dd></Fragment>)}</dl>
-      {planOnly && <p className="supporting">{planOnlyText(check, 1)}</p>}
+      {planOnly && <p className="supporting">{planOnlyText({ line: check.lineFor(step.to) ?? check.line }, 1)}</p>}
       {open && !covered && !planOnly && <>
         <button type="button" className="button button--outline" onClick={() => void copy(pence, false).then(done => setCopied(done ? `${pounds(pence)} copied` : 'Couldn’t copy'))}>Copy {pounds(pence)}</button>
         <p className="supporting" aria-live="polite">{copied}</p>

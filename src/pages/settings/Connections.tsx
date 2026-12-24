@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useEffectEvent, useState } from 'react'
+import { useCallback, useEffect, useEffectEvent, useState, type ReactNode } from 'react'
 import { ConfirmDialog } from '../../components/ConfirmDialog'
 import { FieldError, ListRow, Notice, Section } from '../../components/ui'
 import type { BudgetDocument } from '../../domain/budgetDocument'
@@ -44,6 +44,7 @@ export function Connections({ document, scope, offered, notify, onSetup }: Props
   const [rows, setRows] = useState<AccountRowsRead>()
   const [ending, setEnding] = useState<AccountConnection>()
   const [unlinking, setUnlinking] = useState<Leftover>()
+  const [closing, setClosing] = useState<Closed>()
   const [stopping, setStopping] = useState(false)
   const [problem, setProblem] = useState<string>()
   const [unconfirmed, setUnconfirmed] = useState<string>()
@@ -137,7 +138,7 @@ export function Connections({ document, scope, offered, notify, onSetup }: Props
       </Notice>}
       {!live.length && !rows.stopped && <p className="settings-lead">North can read balances and pot moves from your bank, so you don’t have to type them.</p>}
       {live.map(connection => <Connected key={connection.id} connection={connection} rows={rows} document={document} scope={scope} name={name(connection.adultId)} outcome={outcomes[connection.id]} busy={busy}
-        onChanged={load} onCheck={() => { void checkNow() }} onDisconnect={() => setEnding(connection)} onSetup={onSetup}/>)}
+        onChanged={load} onCheck={() => { void checkNow() }} onDisconnect={() => setEnding(connection)} onUnlink={setClosing} onSetup={onSetup}/>)}
       {leftBehind(rows, here).map(left => <LeftBehind key={`${left.adultId}:${left.provider}`} left={left} document={document} scope={scope} name={name(left.adultId)} busy={busy} onUnlink={() => setUnlinking(left)}/>)}
       {(offers.length > 0 || (live.length > 0 && !rows.stopped)) && <div className="settings-toolbar-actions">
         {offers.map(provider => <button key={provider.id} type="button" className="button button--outline" onClick={() => onSetup({ provider: provider.id })}>Connect {provider.name}</button>)}
@@ -150,6 +151,12 @@ export function Connections({ document, scope, offered, notify, onSetup }: Props
       void act(async () => { const failed = await unlink(linksOf(unlinking.accounts, unlinking.pots), 'they’re still linked'); await loadAll(); return failed })
     }}>
       <p>They go back to balances you type and moves you tick, and nothing already done is lost.</p>
+    </ConfirmDialog>}
+    {closing && <ConfirmDialog title={`Unlink ${closing.name}?`} confirmLabel="Unlink" onCancel={() => setClosing(undefined)} onConfirm={() => {
+      setClosing(undefined)
+      void act(async () => { const failed = await unlink([closing.link], `${closing.name} is still linked`); await loadAll(); return failed })
+    }}>
+      <p>It’s closed at {closing.bank}, so it goes back to a balance you type, starting from nothing. Nothing already done is lost.</p>
     </ConfirmDialog>}
     {stopping && <ConfirmDialog title="Stop all bank updates?" confirmLabel="Stop everything" onCancel={() => setStopping(false)} onConfirm={() => { setStopping(false); void change(() => stopEverything(scope)) }}>
       <p>Stops all bank updates for both of you. Links and balances already read are kept.</p>
@@ -169,6 +176,8 @@ function Disconnect({ name, onCancel, onConfirm }: { name: string; onCancel: () 
   </ConfirmDialog>
 }
 
+/** A linked pot or account that's closed at the bank, by its name in North. */
+type Closed = { link: SourceRef; name: string; bank: string }
 type Leftover = { adultId: string; provider: string; accounts: AccountRows['accounts']; pots: AccountRows['pots'] }
 const linksOf = (accounts: AccountRows['accounts'], pots: AccountRows['pots']): SourceRef[] => [
   ...accounts.filter(row => row.northAccountId).map(row => ({ kind: 'account' as const, sourceId: row.id })),
@@ -206,9 +215,9 @@ function LeftBehind({ left, document, scope, name, busy, onUnlink }: { left: Lef
   </div>
 }
 
-function Connected({ connection, rows, document, scope, name, outcome, busy, onChanged, onCheck, onDisconnect, onSetup }: {
+function Connected({ connection, rows, document, scope, name, outcome, busy, onChanged, onCheck, onDisconnect, onUnlink, onSetup }: {
   connection: AccountConnection; rows: AccountRows; document: BudgetDocument; scope: HouseholdBudgetScope; name: string; outcome?: RefreshOutcome; busy: boolean
-  /** Setup has been undone. */ onChanged: () => Promise<void>; onCheck: () => void; onDisconnect: () => void; onSetup: OpenSetup
+  /** Setup has been undone. */ onChanged: () => Promise<void>; onCheck: () => void; onDisconnect: () => void; onUnlink: (closed: Closed) => void; onSetup: OpenSetup
 }) {
   const provider = providerFor(connection.provider).name
   const mine = connection.membershipId === scope.membershipId
@@ -222,17 +231,20 @@ function Connected({ connection, rows, document, scope, name, outcome, busy, onC
   // The account's own row is its main balance, which is a pot in North.
   const mainPot = (accountId?: string) => document.budget.pots.find(pot => pot.main && pot.accountId === accountId)?.name
   const meta = (closed: boolean, link: string) => [closed && `Closed at ${provider}`, link].filter(Boolean).join(' · ')
-  const line = (key: string, title: string, note: string, balance?: string, isPot = false, open?: () => void) => <li key={key} className={isPot ? 'settings-pot-row' : undefined}>
-    <ListRow title={title} meta={note} trailing={balance && <span className="settings-row-note">{balance}</span>} onOpen={open}/>
+  const line = (key: string, title: string, note: string, balance?: ReactNode, isPot = false, open?: () => void) => <li key={key} className={isPot ? 'settings-pot-row' : undefined}>
+    <ListRow title={title} meta={note} trailing={typeof balance === 'string' ? <span className="settings-row-note">{balance}</span> : balance} onOpen={open}/>
   </li>
+  /** One closed at the bank holds nothing, whatever it held last. A joint one is either adult's to unlink, a personal one its owner's. */
+  const unlinkButton = (kind: SourceKind, row: { id: string; closed: boolean }, title: string | undefined, isOurs: boolean) => row.closed && title && isOurs
+    ? <button type="button" className="button button--quiet button--small" disabled={busy} aria-label={`Unlink ${title}`} onClick={() => onUnlink({ link: { kind, sourceId: row.id }, name: title, bank: provider })}>Unlink</button> : undefined
   const potLine = (pot: AccountRows['pots'][number], isPot = false) => {
-    const link = potName(pot.northPotId)
+    const link = potName(pot.northPotId), isJoint = accounts.some(row => row.id === pot.accountId && row.joint)
     // One made at the bank since is set up from here.
-    return line(pot.id, pot.name ?? link ?? 'Pot', meta(pot.closed, link ? `Linked to ${link}` : 'Not linked'), reading('pot', pot.id), isPot, !pot.northPotId && !pot.closed && canSetUp ? () => onSetup({}) : undefined)
+    return line(pot.id, pot.name ?? link ?? 'Pot', meta(pot.closed, link ? `Linked to ${link}` : 'Not linked'), pot.closed ? unlinkButton('pot', pot, link, mine || isJoint) : reading('pot', pot.id), isPot, !pot.northPotId && !pot.closed && canSetUp ? () => onSetup({}) : undefined)
   }
   const lines = [
     ...[...accounts].sort((a, b) => Number(b.joint) - Number(a.joint)).flatMap(account => [
-      line(account.id, accountName(account), meta(account.closed, account.northAccountId ? `Main balance linked to ${mainPot(account.northAccountId) ?? 'a pot'}` : 'Main balance not linked'), account.northAccountId ? reading('account', account.id) : undefined),
+      line(account.id, accountName(account), meta(account.closed, account.northAccountId ? `Main balance linked to ${mainPot(account.northAccountId) ?? 'a pot'}` : 'Main balance not linked'), account.closed ? unlinkButton('account', account, account.northAccountId && (mainPot(account.northAccountId) ?? accountName(account)), mine || account.joint) : account.northAccountId ? reading('account', account.id) : undefined),
       ...pots.filter(pot => pot.accountId === account.id).sort(byName).map(pot => potLine(pot, true)),
     ]),
     ...pots.filter(pot => !accounts.some(row => row.id === pot.accountId)).map(pot => potLine(pot)),

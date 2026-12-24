@@ -21,6 +21,8 @@ export type PotLink = {
   hasGap?: true
   /** Payday steps ticked by hand before then that setup was told not to go by. The bank's moves say instead. */
   uncountedTicks?: UncountedTick[]
+  /** ISO: it was closed at the bank, as last seen then. Its last reading, from before, is kept. */
+  closedAt?: string
 }
 export type UncountedTick = { month: string; stepKey: string }
 
@@ -53,11 +55,26 @@ export const NO_ACCOUNT_DATA: AccountData = { links: [], readings: [], moves: []
 
 export const linkOf = (data: AccountData, potId: string): PotLink | undefined => data.links.find(link => link.potId === potId)
 
-/** A linked pot's latest reading. */
+const lastReading = (data: AccountData, { sourceId }: PotLink): BankReading | undefined => data.readings.filter(row => row.sourceId === sourceId)
+  .reduce<BankReading | undefined>((latest, row) => latest && Date.parse(latest.confirmedAt) >= Date.parse(row.confirmedAt) ? latest : row, undefined)
+
+/** A linked pot's latest reading. One closed at the bank holds nothing: what it held is wherever the bank put it. */
 export function readingOf(data: AccountData, potId: string): BankReading | undefined {
   const link = linkOf(data, potId)
-  return link && data.readings.filter(row => row.sourceId === link.sourceId)
-    .reduce<BankReading | undefined>((latest, row) => latest && Date.parse(latest.confirmedAt) >= Date.parse(row.confirmedAt) ? latest : row, undefined)
+  if (!link?.closedAt) return link && lastReading(data, link)
+  return { sourceId: link.sourceId, pence: 0, trueAt: link.closedAt, confirmedAt: link.closedAt }
+}
+
+/**
+ * The move that emptied a pot as it was closed, which nobody made for a reason of its own: the last money out since the
+ * bank last gave a balance. A pot that was empty by then had none, and a bill the bank names is a bill.
+ */
+export function closingMove(data: AccountData, link: PotLink): BankMove | undefined {
+  const last = link.closedAt ? lastReading(data, link) : undefined
+  if (!last) return undefined
+  const since = data.moves.filter(move => move.sourcePotId === link.sourceId && Date.parse(move.at) > Date.parse(last.confirmedAt)).sort((a, b) => Date.parse(a.at) - Date.parse(b.at))
+  const out = since.at(-1)
+  return out && out.pence < 0 && !out.pairId && out.label !== 'bill' && last.pence + since.reduce((sum, move) => sum + move.pence, 0) === 0 ? out : undefined
 }
 
 /** The adults whose own accounts have a linked pot, each with those accounts. */

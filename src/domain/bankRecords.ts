@@ -191,8 +191,10 @@ export function applyBank(saved: BudgetDocument, data: AccountData, today: strin
   // From the saved moves alone, so what this makes never feeds itself.
   const setAside = allocateSetAside(ticked, data, moves, today, usable, recordId)
   let next = withPotMoves(ticked, data, moves)
-  const isUnexplained = !!hub && named.some(move => move.potId === hub && move.pence < 0 && !move.name && (move.answer || !move.moves.some(row => row.accepted)))
-  const hasQuestions = named.some(move => isPotUnexplained(move, hub))
+  // Nothing is asked of a pot closed at the bank.
+  const asksOfHub = !!hub && !linkOf(data, hub)?.closedAt
+  const isUnexplained = asksOfHub && named.some(move => move.potId === hub && move.pence < 0 && !move.name && (move.answer || !move.moves.some(row => row.accepted)))
+  const hasQuestions = asksOfHub && named.some(move => isPotUnexplained(move, hub))
   if (isUnexplained || hasQuestions) setAside.movedAhead = { cardId: cardTracker(document).cards.find(card => card.setAside)!.id, from: [], people: [], ...setAside.movedAhead, ...isUnexplained ? { isUnexplained } : {}, ...hasQuestions ? { hasQuestions } : {} }
   if (setAside.moves.length || setAside.movedAhead) {
     const tracker = cardTracker(next)
@@ -213,7 +215,7 @@ export function applyBank(saved: BudgetDocument, data: AccountData, today: strin
     const own = card.pots[pot.id]?.checkedBalance
     if (pot.main && own) recorded.push(own.at)
     const at = recorded.reduce((latest, time) => time > latest ? time : latest, confirmedAt)
-    card = withCheck(card, pot, { pence: reading.pence, at, by: `${BANK_MARK}${linkOf(data, pot.id)!.provider}`, confirmedAt, ...explained(next, pot.id, moves, payday, today) })
+    card = withCheck(card, pot, { pence: reading.pence, at, by: `${BANK_MARK}${linkOf(data, pot.id)!.provider}`, confirmedAt, ...linkOf(data, pot.id)!.closedAt ? { closed: true } : {}, ...explained(next, pot.id, moves, payday, today) })
   }
   return { ...next, card }
 }
@@ -376,7 +378,7 @@ export function keepBankRecords(document: BudgetDocument, data: AccountData, lef
     const next = { ...entry }, { movedOut, checkedBalance } = still?.[id] ?? {}
     if (entry.movedOut) next.movedOut = entry.movedOut.map(moved => { const own = { ...moved }; if (goes(moved, movedOut?.find(other => other.id === moved.id))) delete own.id; return own })
     // A pot that stays linked goes on being checked by the bank, whatever else has changed.
-    if (entry.checkedBalance && isFromBank(entry.checkedBalance) && !(checkedBalance && isFromBank(checkedBalance))) { next.checkedBalance = { ...entry.checkedBalance, by }; delete next.checkedBalance.confirmedAt }
+    if (entry.checkedBalance && isFromBank(entry.checkedBalance) && !(checkedBalance && isFromBank(checkedBalance))) { next.checkedBalance = { ...entry.checkedBalance, by }; delete next.checkedBalance.confirmedAt; delete next.checkedBalance.closed }
     return [id, next]
   })) as T
   const moves = byId(later.moves), potMoves = byId(later.potMoves), added = new Map<string, SetAsideMove>()

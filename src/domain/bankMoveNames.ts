@@ -1,4 +1,4 @@
-import { linkedAdults, readingOf, withoutUncounted, type AccountData, type BankMove, type PotLink } from './accountData'
+import { closingMove, linkedAdults, linkOf, readingOf, withoutUncounted, type AccountData, type BankMove, type PotLink } from './accountData'
 import { settleBills, type CouldBe } from './bankBills'
 import { extraLedger, towardsExtra, type ExtraLedger } from './bankExtra'
 import { answerKey, sameAnswer, type MoveAnswer } from './bankMoveAnswers'
@@ -84,15 +84,16 @@ export const senderOf = (move: NamedMove): string | undefined => move.moves.map(
 
 /**
  * The bank's moves that count, oldest first: those on a linked pot since it was linked, and earlier ones agreed then. Each
- * is counted once, however often it was read. Only what someone answered has a name.
+ * is counted once, however often it was read. Only what someone answered has a name. What emptied a pot as it was closed at
+ * the bank isn't one: the balances say where that money is.
  */
 export function listMoves(document: Pick<BudgetDocument, 'budget' | 'bankMoveAnswers'>, data: AccountData): NamedMove[] {
   const pots = new Set(document.budget.pots.map(pot => pot.id))
   const links = new Map<string, PotLink>(data.links.filter(link => pots.has(link.potId)).map(link => [link.sourceId, link]))
-  const seen = new Set<string>(), groups = new Map<string, { link: PotLink; move: BankMove }[]>()
+  const seen = new Set<string>(), groups = new Map<string, { link: PotLink; move: BankMove }[]>(), closing = new Set([...links.values()].map(link => closingMove(data, link)))
   for (const move of data.moves) {
     const link = links.get(move.sourcePotId), id = JSON.stringify([move.sourceAccountId, move.providerId])
-    if (!link || seen.has(id) || !move.accepted && isoTime(move.at) < isoTime(link.countsFrom)) continue
+    if (!link || seen.has(id) || closing.has(move) || !move.accepted && isoTime(move.at) < isoTime(link.countsFrom)) continue
     seen.add(id)
     const key = move.pairId ?? move.providerId, group = JSON.stringify([link.provider, key])
     groups.set(group, [...groups.get(group) ?? [], { link, move }])
@@ -375,7 +376,7 @@ export const nameMoves = (document: BudgetDocument, data: AccountData): NamedMov
  * for either of two steps waits until three days after payday, in case what follows says which. A move just made waits for
  * the bank's next reading, in case its other side is on the way, and money that could go on by way of a main balance waits
  * a day. A bill that can't be told from another is asked about while one of them is due. Money that went in and straight back out is asked about once, by the way out. Nothing from before a pot was linked
- * is asked about.
+ * is asked about, nor anything of a pot closed at the bank.
  */
 export function unnamedMoves(document: BudgetDocument, data: AccountData, today: string): NamedMove[] {
   const { moves, steps, done, ledger, doubted, hub, halves } = work(document, data)
@@ -401,7 +402,8 @@ export function unnamedMoves(document: BudgetDocument, data: AccountData, today:
       return today < step.opens && (date >= step.from || needs === Math.abs(move.pence) && !steps.some(other => other.potId === potId && date < other.from && other.from < step.from))
     })
   }
-  return moves.filter(move => (!move.name || move.couldBe?.some(({ date }) => date > today)) && !doubted.has(answerKey(move)) && (move.answer || !move.moves.some(row => row.accepted) && !waits(move)))
+  const isClosed = (move: NamedMove) => [move.potId, move.otherPotId].some(potId => potId && linkOf(data, potId)?.closedAt)
+  return moves.filter(move => !isClosed(move) && (!move.name || move.couldBe?.some(({ date }) => date > today)) && !doubted.has(answerKey(move)) && (move.answer || !move.moves.some(row => row.accepted) && !waits(move)))
 }
 
 /** The bank's own word for these says enough, so nobody is asked about one, but for a bill that could be more than one of the plan's, or isn't what the plan has. */

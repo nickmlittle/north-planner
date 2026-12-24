@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest'
 import { baselineDocument, baselineWithMainPot } from '../test/baseline'
+import { readingOf } from '../domain/accountData'
 import { accountDataFor, lastGoodFor, linkedOnly, linkedPots, refreshable, undoable, waitingSetup } from './bankRows'
 import type { AccountRows, MoveRow } from './accountsApi'
 
@@ -55,6 +56,17 @@ it('links an account to its main pot, and to nothing while it has none', () => {
   expect(accountDataFor(linked, main).links[0]).toMatchObject({ potId: 'groceries', sourceId: 'joint' })
   expect(accountDataFor(linked, main).readings.map(row => row.pence)).toEqual([41000, 120000])
   expect(accountDataFor(linked, document).links.map(row => row.potId)).toEqual(['bills', 'ben-spend'])
+})
+
+it('gives a source closed at the bank as closed when it was last read, with its last reading kept and holding nothing', () => {
+  const main = baselineWithMainPot('groceries'), pot = main.budget.pots.find(row => row.id === 'groceries')!
+  const shut = (rows: AccountRows): AccountRows => ({ ...rows, accounts: rows.accounts.map(row => ({ ...row, closed: true, ...row.joint ? { northAccountId: pot.accountId, countsFrom: '2026-11-01T09:00:00Z' } : {} })), pots: rows.pots.map(row => ({ ...row, closed: true })) })
+  const later = { ...rows, connections: rows.connections.map(row => ({ ...row, lastGoodUpdateAt: '2026-11-10T11:00:00+00:00' })) }, data = accountDataFor(shut(later), main)
+  expect(data.links.map(row => [row.potId, row.closedAt])).toEqual([['groceries', '2026-11-10T11:00:00.000Z'], ['bills', '2026-11-10T11:00:00.000Z'], ['ben-spend', '2026-11-10T11:00:00.000Z']])
+  expect(['groceries', 'bills'].map(id => readingOf(data, id)?.pence)).toEqual([0, 0])
+  // Never earlier than what it last held, even when nothing says when it was read.
+  expect(accountDataFor(shut({ ...rows, connections: [] }), main).links.map(row => row.closedAt)).toEqual(['2026-11-10T09:00:00.000Z', '2026-11-10T09:00:00.000Z', '2026-11-01T09:00:00.000Z'])
+  expect(accountDataFor(rows, main).links.every(row => row.closedAt === undefined)).toBe(true)
 })
 
 it('leaves out a balance that isn’t in pounds', () => {
