@@ -20,6 +20,8 @@ site_url = "http://127.0.0.1:5174"
 # Signed-in people only. The function checks who they are and that they are still in the household.
 [functions.accounts]
 verify_jwt = true
+[functions.transfers]
+verify_jwt = true
 # A provider's return, a bank's message and the daily schedule have no sign-in. Each path makes its own check.
 [functions.accounts-open]
 verify_jwt = false

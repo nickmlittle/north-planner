@@ -211,3 +211,13 @@ describe('renewing access to Monzo', () => {
     expect(await adapterFor(bank).renew(tokens)).toEqual({ refused: 'failed' })
   })
 })
+
+it('knows North’s own moves by the key at the end of either field, and nobody else’s', async () => {
+  const bank = fakeMonzo(), key = 'north-0b9d1a52-3c4e-4f60-8a7b-112233445566-1', at = daysAgo(1)
+  const given: [Record<string, unknown>, Record<string, unknown>][] = [
+    [{ external_id: `user_ada:${key}` }, {}], [{}, { dedupe_id: `pot_food:acc_joint:deposit:user_ada:${key}` }], [{ external_id: 'user_ada:something-else' }, {}], [{ external_id: `${key}:x` }, {}], [{}, {}],
+  ]
+  for (const [metadata, more] of given) moveToPot(bank, 'pot_food', 100, at, { trigger: 'user', ...metadata }, more)
+  const { moves } = batch(await adapterFor(bank).transactions(JOINT, since, NOW))
+  expect(moves.map(move => move.key)).toEqual([key, key, undefined, undefined, undefined])
+})

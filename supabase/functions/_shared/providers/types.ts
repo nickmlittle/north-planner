@@ -16,6 +16,8 @@ export type BankMove = {
   /** Money that came into the pot from another account, not from this account's main balance. */
   fromOtherAccount: boolean
   byProviderUserId?: string
+  /** North's own key, on a move North made. */
+  key?: string
 }
 export type BankTransaction = {
   providerId: string; listProviderId: string; at: string; pence: number; currency: string; settledAt?: string; declined: boolean
@@ -31,6 +33,9 @@ export type Call = (method: string, path: string, query?: Record<string, string>
  * `signed-out`: the access isn't valid any more, though renewing it may work.
  */
 export type Refusal = 'not-approved' | 'approve-again' | 'signed-out' | 'limited' | 'failed'
+
+/** The key North gives each half of a move it makes. It has no colon, because a bank can put its own words before one. */
+export const OWN_KEY = /^north-[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}-[12]$/
 
 /** Carries only the reason, never the provider's words. */
 export class ProviderRefused extends Error {

@@ -17,6 +17,8 @@ import { PERSONAL, answer, busyMonzo, moveToPot, pay } from '../supabase/functio
 import { monzoProvider } from '../supabase/functions/_shared/providers/monzo/provider.ts';
 import { databaseStore } from '../supabase/functions/_shared/store.ts';
 import { prepareLocalDatabase } from './test-household-db.mjs';
+import { runSequences } from './transfer-sequences.mjs';
+import { atOnce, stories as transferStories } from './transfer-stories.mjs';
 
 const DAY = 86_400_000;
 const daysAgo = days => new Date(Date.now() - days * DAY).toISOString();
@@ -39,12 +41,13 @@ async function story(connection, name, tell, { users = { ada: randomUUID(), ben:
     await db.query('insert into public.household_budgets (household_id, document, revision) values ($1, $2, 1)', [household, { version: 4, budget: { accounts: [], pots: [] } }]);
     await db.query('insert into private.household_persistence_activation (household_id, activated_at) values ($1, now())', [household]);
 
-    const store = databaseStore({ async query(text, values) {
+    const database = { async query(text, values) {
       await db.query('set local role service_role');
       const answered = await db.query(text, values);
       await db.query('reset role');
       return answered;
-    } });
+    } };
+    const store = databaseStore(database);
     const bank = busyMonzo();
     const shift = Date.now() - Date.parse(bank.now);
     const older = by => { for (const list of Object.values(bank.lists)) for (const row of list) { row.created = new Date(Date.parse(row.created) + by).toISOString(); if (row.settled) row.settled = row.created; } };
@@ -70,7 +73,7 @@ async function story(connection, name, tell, { users = { ada: randomUUID(), ben:
     const stored = async id => (await rows('select 1 from private.bank_transactions where provider_id = $1', [id])).length === 1;
     const fed = async id => (await store.fedAccounts(id)).length;
     const leave = member => db.query('update public.household_memberships set revoked_at = clock_timestamp() where id = $1', [member.membershipId]);
-    await tell({ commit, rows, db, bank, deps, store, join, leave, signIn, comeBack, stored, fed, older, logged });
+    await tell({ commit, rows, db, database, bank, deps, store, join, leave, signIn, comeBack, stored, fed, older, logged });
     console.log(`PASS: ${name}`);
   } finally {
     await db.query('rollback');
@@ -175,10 +178,19 @@ await story(connection, 'North’s webhooks are registered once, repaired, and g
   assert.deepEqual(bank.webhooks, []);
 });
 
+for (const [name, tell] of transferStories) await story(connection, name, tell);
+
+// The same few each time, which between them meet the ways a move was once sent twice. A longer run takes a new seed.
+const { NORTH_SEED: seed = '2000', NORTH_SEQUENCES: count = '20' } = process.env;
+await story(connection, `random orders of events, ${count} from seed ${seed}, move no step twice and leave nothing stuck`, async made => {
+  const { tally } = await runSequences(made, { seed: Number(seed), count: Number(count) });
+  if (Number(count) >= 20) for (const met of ['bank no-answer', 'bank accepted listed late', 'bank without key', 'by hand', 'transfer changed', 'send changed', 'retry ok', 'leave ok', 'stop ok', 'transfer turned-off']) assert.ok(tally[met], `never met: ${met}`);
+});
+
 const people = {};
 const line = settings => createClient(status.API_URL, settings.key, { auth: { persistSession: false, autoRefreshToken: false } });
 const admin = line({ key: status.SERVICE_ROLE_KEY });
-for (const name of ['ada', 'ben', 'cal']) {
+for (const name of ['ada', 'ben', 'cal', 'dot', 'eve']) {
   const account = { email: `${name}@example.test`, password: randomUUID() };
   const { data, error } = await admin.auth.admin.createUser({ ...account, email_confirm: true });
   if (error) throw new Error(`Could not create ${name}: ${error.message}`);
@@ -259,6 +271,17 @@ try {
     await people.ben.client.removeAllChannels();
     assert.equal((await listen(people.ben.client, ben.membershipId)).status, 'refused', 'a removed adult was let in again');
   }, { users: { ada: people.ada.id, ben: people.ben.id }, saved: true });
+
+  const [name, tell] = atOnce;
+  await story(connection, name, async made => {
+    const server = new pg.Pool({ connectionString: connection, max: 10 }), pool = new pg.Pool({ connectionString: connection, max: 2 });
+    const apart = async () => {
+      await made.commit();
+      const database = asServer(server);
+      return { database, db: pool, rows: async (text, values) => (await pool.query(text, values)).rows, deps: { ...made.deps, store: databaseStore(database) } };
+    };
+    try { await tell({ ...made, apart }); } finally { await Promise.all([server.end(), pool.end()]); }
+  }, { users: { ada: people.dot.id, ben: people.eve.id }, saved: true });
 } finally {
   await Promise.all([admin, ...Object.values(people).map(person => person.client)].map(client => client.removeAllChannels()));
 }
