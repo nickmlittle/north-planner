@@ -5,7 +5,7 @@ import type { BudgetDocument } from '../domain/budgetDocument'
 import { seeByHand } from '../domain/byHandSeen'
 import { localDate } from '../domain/cardTracker'
 import { cardByHand, type NorthsMove } from '../domain/movedByHand'
-import { isMade, movesModel, tickMove, untickMove } from '../domain/moves'
+import { isMade, lastMovedAt, movesModel, tickMove, untickMove } from '../domain/moves'
 import { baselineDocument, baselineWithMainPot } from './baseline'
 import { bankData, JOINT_POTS } from './linkedHousehold'
 
@@ -30,11 +30,16 @@ export function amexScene(main?: string) {
     half: (pence: number, potId = 'groceries') => made('half-made', [push(potId, -pence, { northHalf: true })]),
     straight: (pence: number, potId = 'groceries') => { const pairId = `p${count += 1}`; push(potId, -pence, { pairId }); push('amex-pot', pence, { pairId }) },
     push, norths,
+    /** The other half of one of North's has arrived. */
+    pair: (id: string, pairId: string) => { const row = bank.find(each => each.providerId === id)!; delete row.northHalf; row.pairId = pairId },
     answer: (id: string, answer: MoveAnswer) => { saved = answerMove(saved, { provider: 'made-up', key: id }, answer) },
     seen: () => { saved = seeByHand(saved, 'amex', listed().moves) },
     byHand: () => { const { since, moves, isNew } = listed(); return [isNew ? 'asks' : 'quiet', since, ...moves.map(move => [move.pence, move.from && `from ${move.from}`, move.to && `to ${move.to}`, move.byNorth && 'North'].filter(Boolean).join(' '))] },
     tick: (potId = 'groceries') => { const row = all().find(each => each.key === `pot:${potId}` && !isMade(each))!; saved = withoutBank(saved, tickMove(doc(), row.key, 'ada', now, today(), row)) },
     untick: () => { saved = withoutBank(saved, untickMove(doc(), saved.card!.moves!.filter(move => move.ticked).at(-1)!.id)) },
+    /** What's still to move, as North would be asked for it. */
+    open: () => { const document = doc(), { accounts, backTo } = movesModel(document, today()); return [...accounts.flatMap(account => account.rows), ...backTo].filter(row => !isMade(row)).map(row => ({ key: row.key, pence: row.pence, isBack: backTo.includes(row), movedAt: lastMovedAt(document, row.key) })) },
+    now: () => now,
     left: () => all().filter(row => !isMade(row)).map(row => `${row.key} ${row.pence}`),
   }
 }

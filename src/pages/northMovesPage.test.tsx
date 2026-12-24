@@ -769,22 +769,21 @@ it('leaves a ticked move out, asks of the rest, and brings it back when it’s u
   expect(main()).toBe('Move both · £82.39')
 })
 
-it('has its answer once the only pot anything left has been ticked, and doesn’t ask again', async () => {
-  const { page } = open([], { moves: TOOK })
+it('has nothing to ask of the rest once the only pot money left has been ticked, until it’s unticked', async () => {
+  open([], { moves: TOOK })
   await tick(GROCERIES)
   expect(main()).toBe('Move £19.99')
-  expect(page.saved.byHandSeen).toEqual({ amex: TOOK[0]!.at })
   await tick(GROCERIES)
   expect(byHand()).toHaveLength(1)
-  expect(main()).toBe('Move both · £82.39')
+  expect(main()).toBe('None are done')
 })
 
 it('asks nothing more once everything has been ticked, and sends nothing', async () => {
-  const { page } = open([], { moves: TOOK })
+  const { page } = open([], { moves: [...TOOK, bankMove('p', 'bills', -500, dayAt(8, 10))] })
   await tick(GROCERIES)
   await tick(BILLS)
   expect(main()).toBeUndefined()
-  expect(page.saved.byHandSeen).toEqual({ amex: TOOK[0]!.at })
+  expect(page.saved.byHandSeen).toEqual({ amex: dayAt(8, 10) })
   expect(api.sendMoves).not.toHaveBeenCalled()
 })
 

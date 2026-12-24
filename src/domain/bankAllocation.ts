@@ -123,11 +123,11 @@ export function allocateSetAside(document: BudgetDocument, data: AccountData, na
   const order = new Map(tracker.transactions.map((row, index) => [row.id, index]))
   const rows = loopMoveRows(before.length ? { ...document, card: { ...tracker, moves: byPerson } } : document, card.id, today).sort((a, b) => a.transaction.date.localeCompare(b.transaction.date) || order.get(a.transaction.id)! - order.get(b.transaction.id)!)
   const pending: Pending[] = rows.flatMap(row => row.lines.filter(line => !isHub(line.destination)).map(line => ({ transactionId: row.transaction.id, line, left: Math.abs(line.amountPence), sortedAt: isoTime(row.transaction.sort!.at) })))
-  /** What a tick on a linked row uses of one source's money, latest first: none that was needed for what else had been sorted by then. */
+  /** What a tick on a linked row uses of one source's money, latest first: none that was needed, after what went the other way, for what else had been sorted by then. North moves nothing a tick was for, so what it moved since is for something else. */
   const takeFor = (key: string, side: 'in' | 'out', at: string, until: string, pence: number) => {
-    const lots = (sources.get(key)?.[side] ?? []).filter(lot => lot.at <= until)
+    const [lots, others] = (side === 'in' ? ['in', 'out'] as const : ['out', 'in'] as const).map(each => (sources.get(key)?.[each] ?? []).filter(lot => lot.at <= (lot.byNorth ? at : until))) as [Lot[], Lot[]]
     const needed = pending.reduce((sum, row) => row.sortedAt <= at && keyOf(row.line.destination) === key ? sum + row.line.amountPence : sum, 0) * (side === 'in' ? 1 : -1)
-    const used = take(lots.filter(lot => !lot.byNorth).reverse(), Math.min(pence, Math.max(0, total(lots) - Math.max(0, needed))))
+    const used = take(lots.filter(lot => !lot.byNorth).reverse(), Math.min(pence, Math.max(0, total(lots) - total(others) - needed)))
     for (const { lot } of used) if (lot.at > at) lot.late = true
     return used.reduce((sum, part) => sum + part.pence, 0)
   }

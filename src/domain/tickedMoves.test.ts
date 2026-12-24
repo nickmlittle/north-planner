@@ -49,3 +49,19 @@ it('ticks money going back, and asks for nothing already moved', () => {
   at.on(3); at.buy(-2000); expect(at.left()).toEqual(['pot:groceries 2000']); at.on(3, 10); at.tick(); expect(at.left()).toEqual([])
   at.untick(); at.on(3, 11); at.straight(-2000); expect(at.left()).toEqual([])
 })
+
+it.each(MADE)('ticks what’s due after %s moved some back out, without using what had gone in', (_, how) => {
+  const at = amexScene(); at.on(1); at.buy(5000); at.on(1, 10); at.straight(5000)
+  at.on(2); at.buy(-3000); at.on(2, 10); at[how](-3000); expect(at.left()).toEqual([])
+  at.on(3); at.buy(1500); at.on(3, 10); at.tick(); expect(at.left()).toEqual([])
+})
+
+it('ticks what’s due back after some moved in, without using what had gone out', () => {
+  const at = amexScene(); at.on(1); at.buy(5000); at.on(1, 10); at.straight(5000); at.on(2); at.buy(-3000); at.on(2, 10); at.straight(-3000)
+  at.on(3); at.buy(4000); at.on(3, 10); at.straight(4000); at.on(4); at.buy(-1000); at.on(4, 10); at.tick(); expect(at.left()).toEqual([])
+})
+
+it('uses nothing moved by hand before the tick when North moves more within the hour after it', () => {
+  const at = amexScene(); at.on(1); at.buy(5000); at.on(1, 10); at.straight(5000)
+  at.on(3); at.buy(1500); at.on(3, 10); at.tick(); at.on(3, 10, 10); at.buy(3500); at.on(3, 10, 20); at.north(3500); expect(at.left()).toEqual([])
+})
