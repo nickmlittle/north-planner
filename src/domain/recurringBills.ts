@@ -2,7 +2,7 @@ import type { BudgetDocument } from './budgetDocument'
 import type { BillPayment } from './cardTracker'
 import { addDays, daysBetween, daysInMonth, monthOf, shiftMonth } from './cardTracker'
 import { itemVersions } from './datedItems'
-import { monthPaydayPlans } from './monthStages'
+import { moneyArrivesDates, monthPaydayPlans } from './monthStages'
 import { payDateOverride } from './payConfirmation'
 import { paydaySteps } from './transferTicks'
 import { sameValue, undoing, type Press } from './undo'
@@ -94,9 +94,11 @@ export function nextPayLands(document: Pick<BudgetDocument, 'budget' | 'payDates
 
 type PaydayDocument = Pick<BudgetDocument, 'budget' | 'card' | 'payDates' | 'ticks'> & Partial<Pick<BudgetDocument, 'household'>>
 
-/** Whether a month's payday move into a pot is still to make. Made in part, it counts as made. */
-function awaitsMove({ household, ...document }: PaydayDocument, potId: string, month: string): boolean {
-  return !!household && paydaySteps(monthPaydayPlans({ ...document, household }, month).plans)
+/** Whether a month's pay is all in but its payday move into a pot is still to make. Made in part, it counts as made. */
+function awaitsMove({ household, ...rest }: PaydayDocument, potId: string, month: string, today: string): boolean {
+  if (!household) return false
+  const document = { ...rest, household }
+  return moneyArrivesDates(document, month).every(date => date <= today) && paydaySteps(monthPaydayPlans(document, month).plans)
     .some(step => step.kind === 'move' && step.potId === potId && !document.ticks?.[month]?.[step.key])
 }
 
@@ -113,7 +115,7 @@ export function billsBeforePayday(document: PaydayDocument, potId: string, today
   const bills = months.flatMap(month => {
     const due = monthBills(document, month, today)
       .filter(bill => bill.state === 'due' && !bill.tracked && bill.destination.kind === 'pot' && bill.destination.potId === potId && (!payday || bill.date < payday))
-    return due.length && month > monthOf(today) && awaitsMove(document, potId, month) ? [] : due
+    return due.length && month > monthOf(today) && awaitsMove(document, potId, month, today) ? [] : due
   })
   return { pence: bills.reduce((total, bill) => total + bill.amountPence, 0), ...payday ? { payday } : {}, bills }
 }

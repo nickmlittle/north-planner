@@ -88,6 +88,12 @@ describe('bills the payday move will pay for', () => {
     expect(billsBeforePayday(document, 'bills', TODAY)).toEqual({ pence: 0, payday: '2026-12-29', bills: [] })
   })
 
+  it('still count when they leave before that month’s pay lands, as its move can’t pay for them', () => {
+    const early = { ...paidNotMoved(), payDates: { [JANUARY]: { ada: '2026-12-23', ben: '2027-01-07' } } }
+    expect(billsBeforePayday(early, 'bills', '2026-12-28')).toMatchObject({ pence: 40000, payday: '2027-01-07' })
+    expect(spare(early, '2026-12-28')).toBe(1000 - 40000)
+  })
+
   it('wait for both moves when two people each move their own part', () => {
     // A month ticked the old way, by person, keeps a move each.
     const one = setStepTick(paidNotMoved(), JANUARY, 'ada:move:bills', 50000, new Date('2026-12-24T12:00:00Z'))
