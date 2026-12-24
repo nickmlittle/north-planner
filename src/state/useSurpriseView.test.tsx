@@ -95,7 +95,7 @@ function editorWith(initial: BudgetDocument) {
     discardDraft: vi.fn(async () => true),
     state(): Inner {
       const { document, drafts, setDocument, captureEditBase, applyFromBase, reviewDraft, refresh, retry, openLatest, discardDraft } = editor
-      return { access: 'ready', document, save: 'saved', localOnly: false, problem: null, drafts, heldDraftId: null, draftsUnreadable: false, setDocument, captureEditBase, applyFromBase, reviewDraft, refresh, retry, openLatest, discardDraft }
+      return { access: 'ready', document, revision: 1, save: 'saved', localOnly: false, problem: null, drafts, heldDraftId: null, draftsUnreadable: false, setDocument, captureEditBase, applyFromBase, reviewDraft, refresh, retry, openLatest, discardDraft }
     },
   }
   return editor

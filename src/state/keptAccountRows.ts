@@ -1,3 +1,4 @@
+import { unsettled } from '../domain/northMoves'
 import type { AccountRows } from './accountsApi'
 import { linkedOnly } from './bankRows'
 import type { HouseholdBudgetScope } from './householdBudgetApi'
@@ -22,9 +23,9 @@ export function readKeptRows(scope: HouseholdBudgetScope): AccountRows | null {
 }
 
 export function keepRows(scope: HouseholdBudgetScope, rows: AccountRows): void {
-  const { connections, accounts, pots, readings, moves, stopped } = linkedOnly(rows)
+  const { connections, accounts, pots, readings, moves, stopped, transfers } = linkedOnly(rows)
   try {
-    window.localStorage.setItem(keyFor(scope), JSON.stringify({ connections, accounts, pots, readings, moves, stopped }))
+    window.localStorage.setItem(keyFor(scope), JSON.stringify({ connections, accounts, pots, readings, moves, stopped, transfers: unsettled(transfers) }))
   } catch {
     // An older copy would open North on balances known to be out of date.
     try { window.localStorage.removeItem(keyFor(scope)) } catch { /* Nothing is kept here at all. */ }

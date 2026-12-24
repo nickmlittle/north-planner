@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest'
 import { baselineDocument, baselineWithMainPot } from '../test/baseline'
 import { readingOf } from '../domain/accountData'
-import { accountDataFor, lastGoodFor, linkedOnly, linkedPots, refreshable, undoable, waitingSetup } from './bankRows'
+import { accountDataFor, lastGoodFor, linkedOnly, linkedPots, moveEnds, placeAt, refreshable, undoable, waitingSetup } from './bankRows'
 import type { AccountRows, MoveRow } from './accountsApi'
 
 const move = (providerId: string, more: Partial<MoveRow> = {}): MoveRow => ({ accountId: 'joint', providerId, potId: 'pot-bills', pence: 2500, at: '2026-11-09T09:00:00+00:00', label: 'person', fromOtherAccount: false, afterPaymentIn: false, ...more })
@@ -144,4 +144,36 @@ it('counts for Undo only the pots the last setup linked', () => {
   expect(undoable({ ...rows, connections: [finished] }, document, finished)?.pots).toBe(1)
   expect(undoable(later, document, finished)?.pots).toBe(1)
   expect(undoable(rows, document, rows.connections[0]!)).toBeUndefined()
+})
+
+it('says between which two sources a move goes, what the first holds, and whether this adult can have North make it', () => {
+  const pot = (id: string, northPotId: string, accountId = 'joint') => ({ ...rows.pots[0]!, id, accountId, northPotId })
+  const linked: AccountRows = {
+    ...rows, pots: [rows.pots[0]!, pot('pot-amex', 'amex-pot'), { ...pot('pot-ada', 'ada-spend', 'own'), ownerAdultId: 'ada' }, rows.pots[1]!], accounts: rows.accounts.map(row => row.id === 'joint' ? { ...row, northAccountId: 'joint' } : row),
+  }
+  const to = (potId: string) => ({ kind: 'pot' as const, potId }), ada = { membershipId: 'membership-ada', adultId: 'ada' }, ben = { membershipId: 'membership-ben', adultId: 'ben' }
+  const ways = (from: AccountRows, who = ada) => moveEnds(from, document, who, to('bills'), to('amex-pot')).way
+  expect(moveEnds(linked, document, ada, to('bills'), to('amex-pot'))).toEqual({ from: { kind: 'pot', sourceId: 'pot-bills' }, to: { kind: 'pot', sourceId: 'pot-amex' }, held: { pence: 41000, at: '2026-11-10T10:00:00+01:00' }, way: 'open' })
+  // A main balance is its account.
+  expect(moveEnds(linked, document, ada, { kind: 'account', accountId: 'joint' }, to('amex-pot'))).toMatchObject({ from: { kind: 'account', sourceId: 'joint' }, held: { pence: 120000 }, way: 'open' })
+  expect(moveEnds(linked, document, ada, to('ada-spend'), to('amex-pot')).way).toBe('across-accounts')
+  expect(moveEnds(linked, document, ada, to('groceries'), to('amex-pot'))).toEqual({ way: 'not-linked' })
+  expect(ways({ ...linked, pots: linked.pots.map(row => ({ ...row, closed: true })) })).toBe('not-linked')
+  // Each goes through their own connection, whoever's feeds the account.
+  expect(ways(linked, ben)).toBe('open')
+  expect(ways({ ...linked, connections: linked.connections.slice(0, 1) }, ben)).toBe('theirs')
+  expect(ways({ ...linked, connections: linked.connections.map(row => ({ ...row, state: 'needs-approval' as const })) })).toBe('approve-again')
+  const own = { ...linked, accounts: linked.accounts.map(row => ({ ...row, joint: false, ownerAdultId: 'ada' })) }
+  expect([ways(own), ways(own, ben)]).toEqual(['open', 'theirs'])
+  expect(placeAt(linked, document, { kind: 'pot', sourceId: 'pot-amex' })).toEqual(to('amex-pot'))
+  expect(placeAt(linked, document, { kind: 'account', sourceId: 'joint' })).toEqual({ kind: 'account', accountId: 'joint' })
+  expect(placeAt(linked, document, { kind: 'pot', sourceId: 'gone' })).toBeUndefined()
+})
+
+it('takes nothing that was paid in just before for a move North made from the main balance', () => {
+  const paidIn = move('n1', { afterPaymentIn: true, paymentInBy: 'ben' })
+  expect(accountDataFor({ ...rows, moves: [paidIn] }, document).moves[0]).toMatchObject({ afterPaymentIn: true, paymentInBy: 'ben' })
+  const [own] = accountDataFor({ ...rows, moves: [{ ...paidIn, byNorth: true }] }, document).moves
+  expect(own).toMatchObject({ byNorth: true, afterPaymentIn: false })
+  expect(own!.paymentInBy).toBeUndefined()
 })

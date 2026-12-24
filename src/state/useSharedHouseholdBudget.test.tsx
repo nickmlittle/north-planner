@@ -1390,3 +1390,20 @@ it('keeps an older North’s draft when its save was overtaken by one in the new
   expect(nameOf(again)).toBe('New format')
   expect(again.result.current.drafts.map(draft => draft.document.household.name)).toEqual(['Old edit'])
 })
+
+it('says which saved budget is on screen, and that none is while a change isn’t saved', async () => {
+  const hook = await open()
+  expect(hook.result.current.revision).toBe(1)
+  edit(hook, 'Mine')
+  expect(hook.result.current.revision).toBeNull()
+  await tick(500)
+  expect(hook.result.current).toMatchObject({ save: 'saved', revision: 2 })
+  otherSave('Theirs')
+  await call(hook.result.current.refresh)
+  expect(hook.result.current.revision).toBe(3)
+  // Held over a newer budget, what's on screen isn't a saved one.
+  otherSave('Theirs again')
+  edit(hook, 'Mine again')
+  await tick(500)
+  expect(hook.result.current).toMatchObject({ save: 'conflict', revision: null })
+})

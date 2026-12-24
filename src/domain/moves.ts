@@ -76,6 +76,9 @@ const movesFor = (document: Pick<BudgetDocument, 'budget' | 'card'>, cardId: str
   ...(cardTracker(document).moves ?? []).filter(move => move.cardId === cardId && move.transactions.some(row => row.lines.some(line => destinationKey(line.destination) === key))),
   ...(cardTracker(document).dismissedMoves ?? []).filter(row => row.cardId === cardId && accountOf(document, row.destination) === accountOf(document, destination)),
 ].map(row => row.id).join(' ')
+/** ISO: when money was last moved for purchases between this pot or account and the Amex pot, however it was. */
+export const lastMovedAt = (document: Pick<BudgetDocument, 'card'>, key: string): string | undefined =>
+  (cardTracker(document).moves ?? []).filter(move => move.transactions.some(row => row.lines.some(line => destinationKey(line.destination) === key))).map(move => move.at).sort((a, b) => Date.parse(a) - Date.parse(b)).at(-1)
 /** The month of a transaction's bill, once it's paid. */
 const paidBill = (tracker: CardTracker, transaction: CardTransaction) => {
   const closeDate = billPaid(tracker, transaction.statementKey) ? parseStatementKey(transaction.statementKey)?.closeDate : undefined
@@ -102,9 +105,9 @@ function toMoveBeside(document: BudgetDocument, cardId: string, today: string, h
 }
 
 const rowsOf = (model: MovesModel) => [...model.accounts.flatMap(account => account.rows), ...model.backTo]
-/** Holds the open rows of what's on screen. The same map comes back when nothing changes. */
-export function holdRows(held: HeldRows, model: MovesModel): HeldRows {
-  const open = rowsOf(model).filter(row => !isMade(row))
+/** Holds the open rows of what's on screen, for someone making them in their bank. `isHeld` leaves out the ones North makes, which must be for what's due now. The same map comes back when nothing changes. */
+export function holdRows(held: HeldRows, model: MovesModel, isHeld: (row: MoveRow) => boolean = () => true): HeldRows {
+  const open = rowsOf(model).filter(row => !isMade(row) && isHeld(row))
   return open.length === held.size && open.every(row => held.get(row.key) === row) ? held : new Map(open.map(row => [row.key, row]))
 }
 

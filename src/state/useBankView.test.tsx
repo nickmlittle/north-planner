@@ -5,6 +5,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { act, cleanup, renderHook } from '@testing-library/react'
 import type { BudgetDocument } from '../domain/budgetDocument'
 import { SURPRISE_LABEL } from '../domain/surprises'
+import { transfer, transfers } from '../test/northMoves'
 import { baselineDocument } from '../test/baseline'
 import type { AccountRows, MoveRow, RefreshOutcome } from './accountsApi'
 import type { HouseholdBudgetScope } from './householdBudgetApi'
@@ -54,7 +55,7 @@ function editorWith(initial: BudgetDocument) {
     refresh: vi.fn(async () => {}), retry: vi.fn(async () => {}), openLatest: vi.fn(async () => 'opened' as const), discardDraft: vi.fn(async () => true),
     state(): ReturnType<typeof useSharedHouseholdBudget> {
       const { access, save, document, drafts, setDocument, captureEditBase, applyFromBase, reviewDraft, refresh, retry, openLatest, discardDraft } = editor
-      return { access, document, save, localOnly: false, problem: null, drafts, heldDraftId: null, draftsUnreadable: false, setDocument, captureEditBase, applyFromBase, reviewDraft, refresh, retry, openLatest, discardDraft }
+      return { access, document, revision: 1, save, localOnly: false, problem: null, drafts, heldDraftId: null, draftsUnreadable: false, setDocument, captureEditBase, applyFromBase, reviewDraft, refresh, retry, openLatest, discardDraft }
     },
   }
   return editor
@@ -561,4 +562,16 @@ it('keeps the edit functions the same from one draw to the next, and stops when 
   const reads = api.readAccountRows.mock.calls.length
   await comeBack()
   expect(api.readAccountRows).toHaveBeenCalledTimes(reads)
+})
+
+it('hands on the moves North was asked to make, and keeps on the device that it can, and which wasn’t settled', async () => {
+  const moving = transfers([transfer('t-1', 'bills', 500, 'moving', NOW.toISOString())])
+  api.readAccountRows.mockResolvedValue(loaded(bank(41000, undefined, { transfers: moving })))
+  const { current } = await open()
+  expect(current().bank!.rows!.transfers).toEqual(moving)
+  expect(readKeptRows(ben)!.transfers).toMatchObject({ kept: true, list: [{ id: 't-1', state: 'unsure', canRetry: false }] })
+  api.readAccountRows.mockResolvedValue(loaded(bank(41000, undefined, { transfers: { ...moving, list: [{ ...moving.list[0]!, state: 'done' }] } })))
+  await act(async () => { await current().bank!.reload() })
+  expect(readKeptRows(ben)!.transfers).toMatchObject({ kept: true, onAdultIds: ['ada', 'ben'], list: [] })
+  expect(current().bank!.rows!.transfers!.kept).toBeUndefined()
 })

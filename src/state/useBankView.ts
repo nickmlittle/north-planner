@@ -85,9 +85,9 @@ export function useBankView<S extends ReturnType<typeof useSharedHouseholdBudget
       if (!reads.rows) setView(before => ({ ...before, firstFailed: true }))
       return false
     }
-    const { connections, accounts, pots, readings, moves, stopped } = read
+    const { connections, accounts, pots, readings, moves, stopped, transfers } = read
     reads.applied = asking
-    reads.rows = { connections, accounts, pots, readings, moves, ...stopped ? { stopped } : {} }
+    reads.rows = { connections, accounts, pots, readings, moves, ...stopped ? { stopped } : {}, ...transfers ? { transfers } : {} }
     keepRows(own, reads.rows)
     const next = reads.rows, at = now()
     setView(before => ({ ...before, rows: next, firstFailed: false, at }))

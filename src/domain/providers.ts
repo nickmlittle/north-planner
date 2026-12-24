@@ -13,7 +13,7 @@ export type ProviderInfo = {
   transactions: boolean
   /** It says what an account is worth, not only what is in it. */
   valuations: boolean
-  /** Its access would also let an app move money between the person's own account and its pots. North doesn't yet. */
+  /** Its access would also let an app move money between the person's own account and its pots. */
   movesPots?: true
   /** How long its access lasts before the person has to approve it again. */
   approvalLastsDays?: number

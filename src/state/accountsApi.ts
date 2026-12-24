@@ -1,4 +1,6 @@
 import type { UncountedTick } from '../domain/accountData'
+import type { MoveProcess } from '../domain/byHandSeen'
+import { TRANSFER_STATES, type MoveEnd, type Transfer, type Transfers } from '../domain/northMoves'
 import type { SetupAnswers } from '../domain/setup/setupData'
 import type { HouseholdBudgetScope } from './householdBudgetApi'
 import { supabase } from './supabase'
@@ -37,12 +39,18 @@ export type ReadingRow = { kind: SourceKind; sourceId: string; pence: number; cu
 export type MoveRow = {
   accountId: string; providerId: string; potId: string; pence: number; at: string; label: typeof MOVE_LABELS[number]; pairId?: string; fromOtherAccount: boolean
   sentBy?: string; afterPaymentIn: boolean; paymentInBy?: string
+  /** North made it, to or from the main balance. */
+  byNorth?: true
+  /** The first half of one of North's between two pots, while the second hasn't been seen. */
+  northHalf?: true
   /** From before the link counts, agreed during setup. */
   accepted?: unknown
 }
 export type AccountRows = {
   connections: AccountConnection[]; accounts: SourceAccountRow[]; pots: SourcePotRow[]; readings: ReadingRow[]; moves: MoveRow[]
   stopped?: { at: string; byAdultId?: string }
+  /** The moves North was asked to make, and who has that turned on. Only the unsettled ones are kept on the device (`unsettled`). */
+  transfers?: Transfers
 }
 export type SetupRows = {
   setup: { id: string; run: number; draft: Record<string, unknown>; lookedBackAt: string }; finished?: { id: string; finishedAt: string }
@@ -53,7 +61,7 @@ export type SetupRows = {
 export type SourceRef = { kind: SourceKind; sourceId: string }
 type Failed = { kind: 'failed' }
 /** `refused`: the household's rules turned it down, so trying again won't help. `failed`: it may not have arrived. */
-type Refused = { kind: 'refused'; reason?: string }
+type Refused = { kind: 'refused'; reason?: string; /** The move it was about. */ id?: string }
 export type AccountRowsRead = ({ kind: 'loaded' } & AccountRows) | Failed
 export type SetupRead = ({ kind: 'loaded' } & SetupRows) | Refused | Failed
 export type AccountChange = { kind: 'done' } | Refused | Failed
@@ -136,8 +144,24 @@ const moveRow = (value: unknown): MoveRow => {
   return set({
     accountId: row.text('source_account_id'), providerId: row.text('provider_id'), potId: row.text('source_pot_id'), pence: row.pence('pence'), at: row.time('at'), label: row.oneOf('label', MOVE_LABELS),
     pairId: row.maybe.text('pair_id'), fromOtherAccount: row.flag('from_other_account'), sentBy: row.maybe.text('sent_by'), afterPaymentIn: row.flag('after_payment_in'),
-    paymentInBy: row.maybe.text('payment_in_by'), accepted: (value as Json).accepted ?? undefined,
+    paymentInBy: row.maybe.text('payment_in_by'), byNorth: (value as Json).by_north === true || undefined, northHalf: (value as Json).north_half === true || undefined, accepted: (value as Json).accepted ?? undefined,
   })
+}
+const endRow = (value: unknown): MoveEnd => ({ kind: fields(value).oneOf('kind', ['account', 'pot']), sourceId: fields(value).text('source_id') })
+const transferRow = (value: unknown): Transfer => {
+  const row = fields(value), { from, to } = value as Json
+  return set({
+    id: row.text('id'), process: row.oneOf('process', ['amex', 'payday']), adultId: row.text('adult_id'), from: endRow(from), to: endRow(to), pence: row.pence('pence'), startedAt: row.time('started_at'),
+    state: row.oneOf('state', TRANSFER_STATES), reason: row.maybe.text('reason'), canRetry: row.flag('can_retry'), canLeave: row.flag('can_leave'),
+    bankMoves: rowsOf((value as Json).bank_moves, move => ({ sourceAccountId: fields(move).text('source_account_id'), providerId: fields(move).text('provider_id') })),
+  })
+}
+const transferRows = (value: unknown): Transfers => {
+  const row = fields(value), { on_adult_ids: on, list } = value as Json
+  return {
+    onAdultIds: rowsOf(on, id => { if (typeof id !== 'string') throw new Unreadable(); return id }), perMovePence: row.pence('per_move_pence'), perDayPence: row.pence('per_day_pence'),
+    usedTodayPence: row.pence('used_today_pence'), seen: row.pence('seen'), record: row.text('record'), list: rowsOf(list, transferRow),
+  }
 }
 
 const membership = (scope: HouseholdBudgetScope) => ({ expected_membership_id: scope.membershipId })
@@ -164,6 +188,7 @@ export async function readAccountRows(scope: HouseholdBudgetScope): Promise<Acco
     return set({
       kind: 'loaded' as const, connections: rowsOf(data.connections, connectionRow), accounts: rowsOf(data.accounts, accountRow), pots: rowsOf(data.pots, potRow),
       readings: rowsOf(data.readings, readingRow), moves: rowsOf(data.moves, moveRow), stopped: stopped && set({ at: stopped.time('at'), byAdultId: stopped.maybe.text('by_adult_id') }),
+      transfers: data.transfers ? transferRows(data.transfers) : undefined,
     })
   })
   return read.kind === 'refused' ? { kind: 'failed' } : read
@@ -204,13 +229,13 @@ export const undoSetup = (scope: HouseholdBudgetScope, setupId: string): Promise
 export const endLinks = (scope: HouseholdBudgetScope, links: SourceRef[]): Promise<AccountChange> =>
   ask('end_links', { ...household(scope), links: links.map(row => ({ source_kind: row.kind, source_id: row.sourceId })) }, done)
 
-/** Asks the function that talks to providers. No provider is ever asked from the browser. */
-async function operate<T extends { kind: string }>(scope: HouseholdBudgetScope, body: Json, read: (data: Json) => T | undefined): Promise<T | Refused | Failed> {
+/** Asks a function that talks to providers. No provider is ever asked from the browser. */
+async function operate<T extends { kind: string }>(scope: HouseholdBudgetScope, body: Json, read: (data: Json) => T | undefined, name: 'accounts' | 'transfers' = 'accounts'): Promise<T | Refused | Failed> {
   if (!supabase) return { kind: 'failed' }
   try {
-    const answer: { data: unknown; error: unknown } = await supabase.functions.invoke('accounts', { body: { ...body, household_id: scope.householdId, membership_id: scope.membershipId } })
+    const answer: { data: unknown; error: unknown } = await supabase.functions.invoke(name, { body: { ...body, household_id: scope.householdId, membership_id: scope.membershipId } })
     if (answer.error || !record(answer.data)) return { kind: 'failed' }
-    if (typeof answer.data.refused === 'string') return { kind: 'refused', reason: answer.data.refused }
+    if (typeof answer.data.refused === 'string') return { kind: 'refused', reason: answer.data.refused, ...typeof answer.data.id === 'string' ? { id: answer.data.id } : {} }
     return read(answer.data) ?? { kind: 'failed' }
   } catch {
     return { kind: 'failed' }
@@ -243,6 +268,22 @@ export const disconnect = (scope: HouseholdBudgetScope, connectionId: string, de
 
 export const stopEverything = (scope: HouseholdBudgetScope): Promise<AccountChange> => operate(scope, { action: 'stop' }, data => data.stopped === true ? done() : undefined)
 export const resumeEverything = (scope: HouseholdBudgetScope): Promise<AccountChange> => operate(scope, { action: 'resume' }, data => data.stopped === false ? done() : undefined)
+
+/** One move to ask for. `id` is the page's own, so the same press sent twice is one move. */
+export type MoveToMake = { id: string; from: MoveEnd; to: MoveEnd; pence: number }
+const endOf = ({ kind, sourceId }: MoveEnd) => ({ kind, source_id: sourceId })
+const started = (data: Json) => data.started === true ? done() : undefined
+/** What a list was worked out from: the rows' own `seen` and `record`, and the saved budget's revision. The server moves nothing once any of it has changed. */
+export type DrawnFrom = { seen: number; record: string; revision: number }
+/** Asks North to make every one of these, or none. They are made after the answer. */
+export const sendMoves = (scope: HouseholdBudgetScope, process: MoveProcess, { seen, record, revision }: DrawnFrom, moves: readonly MoveToMake[]): Promise<AccountChange> =>
+  operate(scope, { action: 'send', process, seen, record, budget_revision: revision, moves: moves.map(({ id, from, to, pence }) => ({ id, from: endOf(from), to: endOf(to), pence })) }, started, 'transfers')
+/** Tries one again with the keys it had, or finishes its second half. */
+export const retryMove = (scope: HouseholdBudgetScope, transferId: string, { record, revision }: DrawnFrom): Promise<AccountChange> => operate(scope, { action: 'retry', transfer_id: transferId, record, budget_revision: revision }, started, 'transfers')
+/** Leaves the money where it is, for the person to see to. */
+export const leaveMove = (scope: HouseholdBudgetScope, transferId: string): Promise<AccountChange> => operate(scope, { action: 'leave', transfer_id: transferId }, data => data.left === true ? done() : undefined, 'transfers')
+/** Finishes the move being made and starts no more of that list, whoever pressed for it. */
+export const pauseMoves = (scope: HouseholdBudgetScope, process: MoveProcess): Promise<AccountChange> => operate(scope, { action: 'pause', process }, data => data.paused === true ? done() : undefined, 'transfers')
 
 /** Whether this person is a household admin, who can unlink what a removed adult left linked. The server decides again when it's done. */
 export async function isHouseholdAdmin(scope: HouseholdBudgetScope): Promise<boolean> {
