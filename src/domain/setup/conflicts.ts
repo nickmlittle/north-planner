@@ -93,6 +93,8 @@ export const bankOf = ({ setup, links }: Pick<Scene, 'setup' | 'links'>, potId: 
 
 /** Money that went in and straight back out isn't there, so it made no step. */
 const BACK_OUT_MS = 24 * 60 * 60_000
+/** A top-up recorded in North is the bank's move of the same amount within this long. */
+const RECORDED_MS = 10 * 60_000
 
 type Step = {
   window: PaydayStepWindow
@@ -136,7 +138,15 @@ export function findPayday(scene: Scene, base: BudgetDocument): Found {
       const out = mine.find(move => move.pence === -into.pence && !cameBack.has(move) && Date.parse(move.at) >= Date.parse(into.at) && Date.parse(move.at) - Date.parse(into.at) <= BACK_OUT_MS)
       if (out) { cameBack.add(out); cameBack.add(into) }
     }
-    const arrived = mine.filter(move => move.pence > 0 && (move.label === 'person' || move.label === 'salary-sorter') && !cameBack.has(move))
+    // Money moved between pots and recorded in North is in the pot's figure already. One record is one move.
+    const recorded = new Set<BankMove>()
+    for (const row of cardTracker(document).potMoves ?? []) {
+      if (row.to.kind !== 'pot' || row.to.potId !== potId) continue
+      const apart = (move: BankMove) => Math.abs(Date.parse(move.at) - Date.parse(row.at))
+      const move = mine.filter(into => into.pence === row.pence && !cameBack.has(into) && !recorded.has(into) && apart(into) <= RECORDED_MS).sort((a, b) => apart(a) - apart(b))[0]
+      if (move) recorded.add(move)
+    }
+    const arrived = mine.filter(move => move.pence > 0 && (move.label === 'person' || move.label === 'salary-sorter') && !cameBack.has(move) && !recorded.has(move))
     const used = new Set<BankMove>()
     const free = (window: PaydayStepWindow) => arrived.filter(move => !used.has(move) && dayOf(move.at) >= window.from && dayOf(move.at) < window.before)
     const steps = windows.filter(row => row.potId === potId).map(stepFor), missing = new Set<Step>()
@@ -184,6 +194,8 @@ export function findPayday(scene: Scene, base: BudgetDocument): Found {
     }
 
     // ——— What went in and wasn't ticked ———
+    // Money from another pot is never payday's, as once the pots are linked. Only a tick made by hand says so.
+    for (const move of arrived) if (move.pairId) used.add(move)
     const open = () => steps.filter(step => step.isAsked && !missing.has(step) && !(step.tick && !isBefore(scene, step.tick.at)) && stillWanted(step) > 0)
     const nameOf = (step: Step, rivals: readonly Step[]) => {
       const month = monthName(step.window.month), person = document.household.adults.find(adult => step.window.stepKey.startsWith(`${adult.id}:`))

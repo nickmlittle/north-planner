@@ -66,6 +66,40 @@ describe('a payday move already made', () => {
     expect(change(checked(answer(first, 'payday-part', 'yes', 1)), 'holidays').after.into).toBe(1000)
   })
 
+  it.each([['exactly what the step needs', 10000], ['less', 4000], ['more', 13175]])('is never one from another pot, for %s', (_, pence) => {
+    const shown = checked(holidays(potPair('bills', 'holidays', pence, '2026-11-27T10:00:00Z'), 51200 + pence))
+    expect([...found(shown, 'payday'), ...found(shown, 'payday-part')]).toEqual([])
+    expect(shown.blocks.balances).toEqual([])
+    expect(shown.answers.acceptedMoves).toEqual([])
+    expect(change(shown, 'holidays').after).toMatchObject({ held: 51200 + pence, into: 10000 })
+  })
+
+  it('stands when it was ticked by hand and came from another pot', () => {
+    const shown = checked({ document: setupHousehold(), found: bankRows({ moves: [...paydayMoves(but('holidays')), ...potPair('bills', 'holidays', 10000, '2026-11-27T10:00:00Z')] }) })
+    expect(found(shown, 'ticked')).toEqual([])
+    expect(change(shown, 'holidays').after.into).toBeUndefined()
+  })
+
+  describe('beside a top-up North has on record', () => {
+    const TOPPED = '2026-12-10T10:00:00Z'
+    /** North has £23.50 moved from Spending to Holidays, and what the bank shows. */
+    const toppedUp = (moves: ReturnType<typeof potMove>[]): Setting => {
+      const setting = holidays(moves), card = setting.document.card!
+      return { ...setting, document: { ...setting.document, card: { ...card, potMoves: [{ id: 'find:holidays:1', at: '2026-12-10T10:00:03.000Z', from: inPot('spending'), to: inPot('holidays'), pence: 2350 }] } } }
+    }
+    it('isn’t asked about: it is counted already', () => {
+      const shown = checked(toppedUp([into(2350, TOPPED)]))
+      expect(shown.conflicts.filter(row => row.potIds.includes('holidays'))).toEqual([])
+      expect(change(shown, 'holidays')).toMatchObject({ now: { held: 53550, into: 10000 }, after: { held: 53550, into: 10000 }, changes: false })
+    })
+    it.each([['another amount', into(2349, TOPPED)], ['another time', into(2350, '2026-12-10T10:10:04Z')]])('asks about %s', (_, move) => {
+      expect(found(checked(toppedUp([move])), 'payday-part')).toHaveLength(1)
+    })
+    it('takes one move of two alike', () => {
+      expect(found(checked(toppedUp([into(2350, TOPPED), into(2350, '2026-12-10T10:01:00Z')])), 'payday-part')).toHaveLength(1)
+    })
+  })
+
   it.each([
     ['three days before payday', '2026-11-24T00:00:00Z', true], ['a minute earlier', '2026-11-23T23:59:00Z', false],
     ['the last minute before the look-back', '2026-12-17T09:11:59Z', true],
