@@ -97,8 +97,8 @@ function homePage() {
       <ul>${NAV.map(([name, path], i) => `<li><a href="#${name}"${i ? '' : ' aria-current="page"'}>${nav24(path, 20)}${name}</a></li>`).join('')}</ul>
       <a class="sidebar-account" href="#account"><span class="avatar" aria-hidden="true">${ME[0]}</span>${ME}</a></nav>
     <main><div class="page m-page phone-layout"><h1 class="visually-hidden">Home</h1><div class="page-head"><div><p class="m-month">December</p><p class="date">Thursday 17 December</p>${basis}</div><a class="account" href="#account" aria-label="Account and settings, ${ME}"><span class="avatar" aria-hidden="true">${ME[0]}</span></a></div>
-    <div class="m-grid" id="home"><div class="m-col1"><div class="section-head m-head1"><h2 class="section-title">Coming up</h2></div><div class="m-line"><div class="m-today">${card}</div><ol class="m-events" aria-label="Coming up">${events}</ol></div></div>
-      <section class="section m-todo-all" aria-labelledby="h-todo"><div class="section-head"><h2 class="section-title" id="h-todo">To do</h2></div><ul class="m-tasks" style="display:block;margin:0">${approve}${move(true)}</ul></section>
+    <div class="m-grid" id="home"><div class="m-col1"><div class="section-head m-head1"><h2 class="section-title">Coming up</h2></div><div class="m-line"><div class="m-today on-computer">${card}</div><ol class="m-events" aria-label="Coming up">${events}</ol></div></div>
+      <section class="section m-todo-all" aria-labelledby="h-todo"><div class="section-head"><h2 class="section-title" id="h-todo">To do</h2></div><div class="on-phone">${card}</div><ul class="m-tasks" style="display:block;margin:0">${approve}${move(true)}</ul></section>
       ${section('household', 'Household', household, BEHIND, '', approve + move(false) + nudge)}${section('ada', 'Yours', yours, false, owes, '')}</div></div></main>
     <nav class="tabbar" aria-label="Main">${NAV.map(([name, path], i) => `<a href="#${name}"${i ? '' : ' aria-current="page"'}><span class="tab-icon">${nav24(path, 22)}</span>${name}</a>`).join('')}</nav>`
   // sections.js moves the date out of the phone's pinned title row as it loads, so it loads once there is a page.
@@ -186,7 +186,7 @@ function flow() {
     const title = lost ? 'Monzo couldn’t be checked' : left ? `${left === 1 ? '1 account is' : `${left} accounts are`} still out of date` : 'All up to date'
     const amexSaid = { skipped: 'Skipped · uploaded 16/12 21:05', nothing: 'Nothing new · 09:16', uploaded: '3 new transactions · 09:16' }[amex]
     const home = `update.html?state=${lost ? 'lost' : left ? amex === 'skipped' && !chase ? 'amex' : 'due' : amex === 'nothing' ? 'nothing-new' : 'fresh'}${SAVED ? `&saved=${SAVED}` : ''}`
-    body = `${left || lost ? '' : SEAL}<div><h1>${title}</h1>${lost ? '<p class="lede">North will keep trying. There’s nothing for you to do.</p>' : ''}</div>
+    body = `<div${left || lost ? '' : ' class="funnel-done-head"'}>${left || lost ? '' : SEAL}<h1>${title}</h1>${lost ? '<p class="lede">North will keep trying. There’s nothing for you to do.</p>' : ''}</div>
       <ul class="funnel-list card" style="padding:var(--space-2) var(--space-5)">${row('Amex', amexSaid, amex !== 'skipped')}${row('Monzo Joint', monzo, !lost)}${row('Monzo Ada', monzo, !lost)}${row('Chase Ada', chase ? 'Skipped · typed 09/11 18:40' : 'Typed · 09:17', !chase)}</ul>
       ${amex === 'uploaded' ? actions('<button type="button" class="button button--primary">Sort 1 transaction</button>', `<a class="button button--quiet" href="${home}">Back to Home</a>`)
         : actions(`<a class="button button--primary" href="${home}">Back to Home</a>`)}`
