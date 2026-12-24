@@ -11,7 +11,7 @@ import type { BudgetDocument } from './budgetDocument'
 import { seeByHand } from './byHandSeen'
 import { paydayByHand } from './movedByHand'
 import { householdState } from './householdState'
-import { canBeNorths, isPaydayOpen, isTicked, keepPayday, paydayFrom, waitsForSends } from './paydayMoves'
+import { canBeNorths, isPaydayOpen, isTicked, keepPayday, northsPayday, paydayFrom, waitsForSends } from './paydayMoves'
 import { setPayDate } from './payConfirmation'
 import { HOUSEHOLD } from './personTransfers'
 import { paydayMonth, paydayMonths } from './sectionsModel'
@@ -94,9 +94,11 @@ describe('when a payday starts', () => {
 describe('what was moved by hand around a payday', () => {
   const at = (day: string, time = '10:00') => `${day}T${time}:00.000Z`, SINCE = '2026-11-24', JOINT = ['bills', 'groceries'].map(potId => ({ potId, accountId: 'joint' }))
   const north = (id: string, potId: string, pence: number, day: string) => bankMove(id, potId, pence, at(day), { byNorth: true })
-  const seen = (moves: BankMove[], { saved = withSpare(paidIn()), steps = JOINT }: { saved?: BudgetDocument; steps?: typeof JOINT } = {}) => {
+  /** The server says North made each of the bank's moves marked as its own. */
+  const listOf = (moves: BankMove[], accountId: string) => moves.filter(move => move.byNorth).map(move => ({ accountId, potId: move.sourcePotId.slice('source-'.length), transfer: { ...transfer(move.providerId, 'bills', move.pence, 'done', move.at, { bankMoves: [move] }), process: 'payday' as const } }))
+  const seen = (moves: BankMove[], { saved = withSpare(paidIn()), steps = JOINT, norths = listOf(moves, steps[0]!.accountId) }: { saved?: BudgetDocument; steps?: typeof JOINT; norths?: ReturnType<typeof listOf> } = {}) => {
     const given = bankData(moves, { at: '2026-12-09T20:00:00.000Z', pots: [...JOINT_POTS, 'spare'] }), data = { ...given, links: given.links.map(link => ({ ...link, countsFrom: '2026-08-01T00:00:00.000Z' })) }
-    const { moves: rows, ...rest } = paydayByHand(withBank(saved, data, TODAY), data, SINCE, steps)
+    const { moves: rows, ...rest } = paydayByHand(withBank(saved, data, TODAY), data, MONTH, SINCE, steps, norths)
     return { ...rest, rows: rows.map(row => `${row.byNorth ? 'North ' : ''}${row.pence} ${row.from ?? 'in'} > ${row.to ?? 'out'}`) }
   }
   it('is each kind the payday doesn’t count, with nothing asked', () => {
@@ -110,19 +112,19 @@ describe('what was moved by hand around a payday', () => {
     const said = answerMove(paidIn(), { provider: 'made-up', key: 'said' }, { kind: 'other' })
     expect(seen([bankMove('old', 'groceries', 5000, at('2026-11-22')), bankMove('away', 'holidays', 5000, at('2026-11-25')), bankMove('out', 'groceries', -5000, at('2026-11-25')), bankMove('bill', 'groceries', 100, at('2026-11-25'), { label: 'round-up' }), bankMove('said', 'groceries', 5000, at('2026-11-25'))], { saved: said }).rows).toEqual([])
   })
-  it('asks about North’s own that no step counts, until it’s answered, however old', () => {
-    for (const [day, since] of [['2026-12-05', SINCE], ['2026-10-10', '2026-10-10']] as const) {
+  it('asks about North’s own that no step counts, until it’s answered, from two weeks before', () => {
+    for (const [day, since] of [['2026-12-05', SINCE], ['2026-11-10', '2026-11-10']] as const) {
       const move = north('n', 'spare', 60000, day), other = north('m', 'spare', 100, '2026-12-06'), answered = (process: 'payday' | 'amex') => seeByHand(withSpare(paidIn()), process, [{ key: 'n', at: at(day), byNorth: true }])
-      expect(seen([move])).toEqual({ since, isNew: true, rows: ['North 60000 in > spare'] })
+      expect(seen([move])).toEqual({ since, isNew: true, rows: ['North 60000 joint > spare'] })
       // It stays as a fact for this payday, and brings the question back only with another.
-      expect(seen([move], { saved: answered('payday') })).toMatchObject({ isNew: false, rows: day > SINCE ? ['North 60000 in > spare'] : [] })
+      expect(seen([move], { saved: answered('payday') })).toMatchObject({ isNew: false, rows: ['North 60000 joint > spare'] })
       expect(seen([move, other], { saved: answered('payday') }).isNew).toBe(true)
       expect(seen([move], { saved: answered('amex') }).isNew).toBe(true)
     }
   })
-  it('isn’t North’s moves a payday counted, for months back, nor one in another account, nor the Amex pot’s', () => {
+  it('isn’t North’s moves this payday counted, nor any from more than two weeks before it', () => {
     const counted = [['a', '2026-09-28'], ['b', '2026-10-28'], ['c', '2026-11-30']].map(([id, day]) => north(id!, 'bills', 96558, day!))
-    expect(seen([...counted, north('hub', 'amex-pot', 5000, '2026-11-30')])).toMatchObject({ isNew: false, rows: [] })
+    expect(seen([...counted, north('d', 'spare', 5000, '2026-11-09')])).toMatchObject({ isNew: false, rows: [] })
     expect(seen([north('x', 'bills', 96558, '2026-11-30'), north('y', 'bills', 4000, '2026-12-08')], { steps: [{ potId: 'ada-spend', accountId: 'ada' }] })).toMatchObject({ isNew: false, rows: [] })
   })
   it('counts North’s own for its own step, never for pay above a set amount that goes to the same pot', () => {
@@ -136,8 +138,19 @@ describe('what was moved by hand around a payday', () => {
   })
 })
 
+describe('North’s payday moves out of an account', () => {
+  const account = (id: string) => ({ kind: 'account' as const, sourceId: id }), pot = (id: string) => ({ kind: 'pot' as const, sourceId: id })
+  const pots = [{ id: 'b-1', accountId: 'one', northPotId: 'bills' }, { id: 'b-2', accountId: 'one' }, { id: 'b-3', accountId: 'two', northPotId: 'ada-spend' }]
+  const move = (id: string, from: { kind: 'account' | 'pot'; sourceId: string }, to: string, process: 'payday' | 'amex' = 'payday') => ({ ...transfer(id, 'bills', 100, 'done', '2026-11-30T09:00:00.000Z'), process, from, to: pot(to) })
+  it('go by the bank’s own account, whichever of its pots are still linked', () => {
+    const list = [move('linked', account('one'), 'b-1'), move('unlinked', account('one'), 'b-2'), move('from-a-pot', pot('b-2'), 'b-1'), move('elsewhere', account('two'), 'b-3'), move('card', account('one'), 'b-1', 'amex')]
+    expect(northsPayday({ pots, transfers: transfers(list) }, [{ potId: 'bills', accountId: 'joint' }]).map(row => [row.transfer.id, row.accountId, row.potId])).toEqual([['linked', 'joint', 'bills'], ['unlinked', 'joint', 'b-2'], ['from-a-pot', 'joint', 'bills']])
+    expect(northsPayday({ pots }, [{ potId: 'bills', accountId: 'joint' }])).toEqual([])
+  })
+})
+
 describe('a payday with something of North’s to see to', () => {
-  const DAY = '2026-12-08', data = bankData([], { at: '2026-12-08T09:00:00.000Z' }), rows = (startedAt: string, state: 'unsure' | 'done' = 'unsure') => ({ transfers: transfers([{ ...transfer('t', 'bills', 100, state, startedAt), process: 'payday' }]) })
+  const DAY = '2026-12-08', data = bankData([], { at: '2026-12-08T09:00:00.000Z' }), rows = (startedAt: string, potId = 'bills') => ({ pots: [{ id: 'source-bills', accountId: 'joint-account', northPotId: 'bills' }, { id: 'source-ben-spend', accountId: 'ben-account', northPotId: 'ben-spend' }], transfers: transfers([{ ...transfer('t', 'bills', 100, 'unsure', startedAt), process: 'payday', from: { kind: 'account', sourceId: potId === 'bills' ? 'joint-account' : 'ben-account' }, to: { kind: 'pot', sourceId: `source-${potId}` } }]) })
   const tasks = (document: BudgetDocument) => householdState(document, DAY, 'ada').tasks.map(task => task.key).filter(key => /^(send|joint):/.test(key))
   it('stays on Home, with its joint moves and your own, and is dropped without it', () => {
     const plain = withBank(sent(), data, DAY), kept = keepPayday(plain, data, rows('2026-12-04T09:00:00.000Z'), DAY)
@@ -145,11 +158,11 @@ describe('a payday with something of North’s to see to', () => {
     expect([paydayMonths(kept, DAY).live.month, tasks(kept)]).toEqual([MONTH, [`send:${MONTH}:ada`, `joint:${MONTH}`]])
   })
   it('is the later one while two have their days, as one of them is paid before the other', () => {
-    const both = [['ada', '2026-12-11'], ['ben', '2026-12-20']].reduce((next, [id, date]) => setPayDate(next, '2027-01', id!, date!), sent()), of = (startedAt: string) => keepPayday(both, data, rows(startedAt), DAY).openPayday
-    expect([of('2026-12-08T09:00:00.000Z'), of('2026-12-04T09:00:00.000Z')]).toEqual(['2027-01', MONTH])
+    const both = [['ada', '2026-12-11'], ['ben', '2026-12-20']].reduce((next, [id, date]) => setPayDate(next, '2027-01', id!, date!), sent()), of = (startedAt: string, potId?: string) => keepPayday(both, data, rows(startedAt, potId), DAY).openPayday
+    expect([of('2026-12-08T09:00:00.000Z'), of('2026-12-04T09:00:00.000Z', 'ben-spend')]).toEqual(['2027-01', MONTH])
   })
   it('is the budget itself when there’s none, or moving money is off', () => {
-    const saved = sent(), { transfers: moving } = rows('2026-12-04T09:00:00.000Z')
-    for (const none of [null, {}, rows('2026-12-04T09:00:00.000Z', 'done'), rows('2026-11-20T09:00:00.000Z'), { transfers: { ...moving, onAdultIds: [] } }, { stopped: { at: DAY }, transfers: moving }]) expect(keepPayday(saved, data, none, DAY)).toBe(saved)
+    const saved = sent(), { pots, transfers: moving } = rows('2026-12-04T09:00:00.000Z')
+    for (const none of [null, { pots }, rows('2026-11-20T09:00:00.000Z'), { pots, transfers: { ...moving, onAdultIds: [] } }, { pots, stopped: { at: DAY }, transfers: moving }]) expect(keepPayday(saved, data, none, DAY)).toBe(saved)
   })
 })

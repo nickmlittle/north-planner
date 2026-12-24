@@ -721,7 +721,7 @@ it('holds only its own row when the bank refused one, and offers the rest', asyn
 
 /** £62.40 out of Groceries and somewhere North can't tell. */
 const TOOK = [bankMove('o', 'groceries', -6240, dayAt(8, 9))]
-const byHand = () => within(screen.getByRole('list', { name: /^Moved by hand since/ })).getAllByRole('listitem').map(each => each.textContent)
+const byHand = () => within(screen.getByRole('list', { name: /^Moved (by hand )?since/ })).getAllByRole('listitem').map(each => each.textContent)
 const box = (text: string) => screen.queryByRole<HTMLInputElement>('checkbox', { name: `Already done: ${text}` })
 const tick = async (text: string) => { await act(async () => { fireEvent.click(box(text)!); await vi.advanceTimersByTimeAsync(0) }); await later() }
 

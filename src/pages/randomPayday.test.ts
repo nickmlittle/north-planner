@@ -17,14 +17,10 @@ import { bankMove } from '../test/bank'
 import { bankData, paidIn, withBank } from '../test/linkedHousehold'
 import { editEveryMonth } from '../test/months'
 import { transfers } from '../test/northMoves'
+import { chooser } from '../test/random'
 import { paydayMove } from './useNorthPayday'
 
 const POTS = ['bills', 'groceries', 'holidays'], MONTH = '2026-12', MAIN = { kind: 'account' as const, sourceId: 'joint-account' }, key = (potId: string) => `household:move:${potId}`
-function chooser(seed: number) {
-  let state = seed * 7919 % 2147483647 || 1
-  const below = (most: number) => { state = state * 48271 % 2147483647; return Math.floor(state / 2147483647 * most) }
-  return { below, chance: (percent: number) => below(100) < percent, pick: <T>(from: readonly T[]) => from[below(from.length)]! }
-}
 
 function play(seed: number, hasHands: boolean) {
   const { below, chance, pick } = chooser(seed), moves: BankMove[] = [], sent: Transfer[] = [], arrives = new Map<string, boolean>(), log: string[] = [], gone: Record<string, number> = { bills: 0, groceries: 0, holidays: 0 }
@@ -37,7 +33,7 @@ function play(seed: number, hasHands: boolean) {
   const look = () => {
     const today = localDate(now), data = bankData(moves, { at: now.toISOString() }), document = withBank(saved, data, today), named = nameMoves(document, data)
     const steps = paydayMonth(document, MONTH, today).joint.steps.filter(step => POTS.includes(step.to)), check = { stale: new Set<string>(), checking: false, lineFor: () => undefined, moved: () => movedByStep(named, MONTH) }
-    const rows = steps.map(step => paydayMove(document, step, check, false)), byHand = paydayByHand(document, data, paydayFrom(document, MONTH, HOUSEHOLD)!, rows), isOpen = isPaydayOpen(document, MONTH, HOUSEHOLD, today)
+    const rows = steps.map(step => paydayMove(document, step, check, false)), byHand = paydayByHand(document, data, MONTH, paydayFrom(document, MONTH, HOUSEHOLD)!, rows, rows.length ? sent.map(transfer => ({ transfer, accountId: 'joint', potId: transfer.to.sourceId })) : []), isOpen = isPaydayOpen(document, MONTH, HOUSEHOLD, today)
     const asked = rows.filter(row => isOpen && row.is === 'todo').map((row): AskedMove => ({ key: row.key, pence: row.pence, way: 'open', from: MAIN, to: { kind: 'pot', sourceId: `source-${row.potId}` } }))
     return { document, steps, rows, byHand, list: moveList({ asked, transfers: transfers(sent), process: 'payday', viewer: 'ada', asks: byHand.isNew, isToday: iso => localDate(new Date(iso)) === today }) }
   }

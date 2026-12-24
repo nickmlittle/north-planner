@@ -51,7 +51,7 @@ export function YourPotMoves({ steps, waits, onDone, onSent, onUndo, onLeave, on
       <h1 tabIndex={-1}>{!inList.length ? 'Your pot moves' : inList.some(stepOpen) ? `Move ${total} into ${pots}` : `${total} moved into ${pots}`}</h1>
       <p className="funnel-lede">{lede}</p>
     </div>
-    <PaydayByHand {...{ document, north }}/>
+    <PaydayByHand north={north}/>
     <div className="funnel-moves" ref={listRef} tabIndex={-1}>
       {inList.length + north.list.extra.length > 0 && <ul className="funnel-list card">{inList.map(row)}<PaydayExtraRows {...{ document, north, settled }}/></ul>}
       {!inList.length && theirs}

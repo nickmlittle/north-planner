@@ -1,7 +1,7 @@
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react'
 import type { MoveProcess } from '../domain/byHandSeen'
 import { localDate } from '../domain/cardTracker'
-import { moveList, type AskedMove, type ListedMove, type MoveList, type Pressed, type Transfer, type YoursReason } from '../domain/northMoves'
+import { isOut, moveList, type AskedMove, type ListedMove, type MoveList, type Pressed, type Transfer, type YoursReason } from '../domain/northMoves'
 import { leaveMove, pauseMoves, retryMove, sendMoves, type AccountChange, type AccountConnection, type MoveToMake } from './accountsApi'
 import { useBank } from './bank'
 import { connectionAt } from './bankRows'
@@ -213,7 +213,7 @@ export function useMoveList(process: MoveProcess, asked: readonly AskedMove[], t
 
   const mine = transfers?.list.filter(row => row.process === process && ours(row)) ?? []
   const isMoving = mine.some(row => row.state === 'moving')
-  const waiting = isMoving ? '' : mine.filter(row => row.state === 'confirming' || row.state === 'unsure').map(row => row.id).join(' ')
+  const waiting = isMoving ? '' : mine.filter(row => isOut(row) && row.state !== 'half-made').map(row => row.id).join(' ')
   const look = useEffectEvent(() => { if (isSeen()) void bank?.reload() })
   useEffect(() => {
     if (!isMoving) return

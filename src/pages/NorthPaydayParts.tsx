@@ -21,14 +21,13 @@ import type { NorthPayday } from './useNorthPayday'
 
 type Given = { document: BudgetDocument; north: NorthPayday }
 const nameIn = (document: BudgetDocument) => (adultId: string) => document.household.adults.find(adult => adult.id === adultId)?.name ?? 'Someone'
-const potIn = (document: BudgetDocument) => (potId: string) => document.budget.pots.find(pot => pot.id === potId)?.name ?? 'a pot'
 /** "£900.00 to Bills", for one the page may no longer ask for. */
-const textIn = ({ document, north }: Given) => (transfer: Transfer) => { const place = north.placeOf({ key: '', transfer }); return `${pounds(transfer.pence)} to ${potIn(document)(place?.potId ?? '')}` }
+const textIn = (north: NorthPayday) => (transfer: Transfer) => `${pounds(transfer.pence)} to ${north.nameOf(north.placeOf({ key: '', transfer })?.potId ?? '')}`
 
 /** Why a move is the person's, or what stopped it. */
 export function PaydayWhy({ document, north, move }: Given & { move: ListedMove }) {
   const perMovePence = useBank()?.rows?.transfers?.perMovePence ?? 0
-  return <MoveWhy move={move} list={north.list} perMovePence={perMovePence} nameOf={nameIn(document)} textOf={textIn({ document, north })} names={paydayNames(document, north.placeOf(move))}/>
+  return <MoveWhy move={move} list={north.list} perMovePence={perMovePence} nameOf={nameIn(document)} textOf={textIn(north)} names={paydayNames(document, north.placeOf(move))}/>
 }
 
 /** One North makes. `note` and `children` are the page's own, while it's still to make: what has moved so far, and Leave it at that. */
@@ -72,11 +71,11 @@ export function PaydayPotRow(props: RowProps) {
 
 /** Those under way that the page no longer asks for. */
 export const PaydayExtraRows = ({ document, north, settled }: Given & { settled: () => boolean }) =>
-  north.list.extra.filter(isNorths).map(move => <PaydayNorthRow key={move.key} {...{ document, north, move, settled }} text={textIn({ document, north })(move.transfer!)} onDone={() => {}}/>)
+  north.list.extra.filter(isNorths).map(move => <PaydayNorthRow key={move.key} {...{ document, north, move, settled }} text={textIn(north)(move.transfer!)} onDone={() => {}}/>)
 
 /** What was moved by hand, in a card over the list. */
-export const PaydayByHand = ({ document, north }: Given) => north.byHand
-  ? <div className="funnel-by-hand card"><MovedByHand since={north.byHand.since!} moves={north.byHand.moves} nameOf={potIn(document)}/></div> : null
+export const PaydayByHand = ({ north }: Pick<Given, 'north'>) => north.byHand
+  ? <div className="funnel-by-hand card"><MovedByHand since={north.byHand.since!} moves={north.byHand.moves} nameOf={north.nameOf}/></div> : null
 
 /** The button under the list, with the line over it. */
 export function PaydayPress({ document, north, potId, done, settled, onAnswer, onSettings }: Given & { /** Any on it, for what its bank is called. */ potId: string; done: boolean; settled: () => boolean; onAnswer: () => void; onSettings?: () => void }) {

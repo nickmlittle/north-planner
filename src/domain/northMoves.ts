@@ -124,8 +124,8 @@ const same = (a: MoveEnd | undefined, b: MoveEnd) => a?.kind === b.kind && a.sou
 const between = (move: Pick<AskedMove, 'from' | 'to'>) => (transfer: Transfer) => same(move.from, transfer.from) && same(move.to, transfer.to)
 /** On its way, or stopped part-way or refused, until someone has tried it again or left it. */
 const isUnfinished = ({ state }: Transfer) => state !== 'done' && state !== 'not-moved' && state !== 'left'
-/** Money may be on its way, or in a main balance. Nothing else on its list is moved until that's over, and it's shown even when nothing asks for it. */
-const isOut = (transfer: Transfer) => isUnfinished(transfer) && transfer.state !== 'failed'
+/** Money may be on its way, or in a main balance. Nothing else on its list is moved until that's over, and it's shown even when nothing asks for it. On payday that's also one that failed while it can still turn up, as its step can have changed pot. */
+export const isOut = (transfer: Transfer) => isUnfinished(transfer) && (transfer.state !== 'failed' || transfer.process === 'payday' && !transfer.canLeave)
 export const sumOf = (moves: readonly { pence: number }[]): number => moves.reduce((sum, move) => sum + move.pence, 0)
 
 /** Moves saved by one press are saved within a moment of each other. */
@@ -200,7 +200,7 @@ export function moveList({ asked, transfers, process, ours = () => true, viewer,
     if (transfer && isUnfinished(transfer)) {
       const state = underWay(transfer)
       // The same key moves the same amount, so it can't be tried again once less is asked for.
-      if (state.is === 'failed' && (transfer.pence > pence || asks || onItsWay)) delete state.canTry
+      if (state.is === 'failed' && (transfer.pence > pence || asks || onItsWay && onItsWay !== transfer)) delete state.canTry
       return { key, pence: transfer.pence, ...state }
     }
     if (!on || unable || way === 'theirs') return { key, pence, is: 'plain' }

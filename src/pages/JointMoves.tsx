@@ -226,7 +226,7 @@ export function JointMoves({ document, setDocument, month, today, viewer, onClos
       <h1 tabIndex={-1}>Joint pot moves</h1>
       {line && <p className="funnel-lede">{line}</p>}
     </div>
-    <PaydayByHand {...{ document, north }}/>
+    <PaydayByHand north={north}/>
     {north.active ? <div className="funnel-moves" ref={listRef} tabIndex={-1}>{moves}</div> : moves}
     {yours.length > 0 && <section className="funnel-yours" aria-labelledby="joint-yours">
       <h2 className="pot-group" id="joint-yours">{yoursTitle(document, yours)}</h2>

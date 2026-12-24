@@ -2,15 +2,16 @@ import { isStaleStep } from '../domain/bankMakes'
 import { seeByHand } from '../domain/byHandSeen'
 import type { BudgetDocument } from '../domain/budgetDocument'
 import { paydayByHand, type MovedByHand } from '../domain/movedByHand'
-import { movedByNorth, type AskedMove, type ListedMove, type Transfer } from '../domain/northMoves'
+import { isOut, movedByNorth, type AskedMove, type ListedMove } from '../domain/northMoves'
 import { copyPenceOf, toMake } from '../domain/paydayFlow'
-import { isPaydayOpen, isTicked, paydayFrom } from '../domain/paydayMoves'
+import { isPaydayOpen, isTicked, northsPayday, paydayFrom } from '../domain/paydayMoves'
 import type { PaydayStepLine } from '../domain/sectionsModel'
 import { useBank } from '../state/bank'
-import { moveEnds, placeAt } from '../state/bankRows'
+import { moveEnds } from '../state/bankRows'
 import { useSharedEditing } from '../state/sharedEditing'
 import type { BankCheck } from '../state/useBankCheck'
 import { useMoveList, type MoveListControls } from '../state/useMoveList'
+import { shortAccountLabels } from './budgetLabels'
 
 /** Where a payday move goes: into a linked pot, from its account. */
 export type PaydayPlace = { accountId: string; potId: string }
@@ -32,9 +33,11 @@ export type NorthPayday = {
   /** How many North can move now, with nothing in the way of any. */
   canMove: number
   placeOf: (move: Pick<ListedMove, 'key' | 'transfer'>) => PaydayPlace | undefined
+  /** What a pot or an account is called, by its ID here or, for one that isn't linked now, at the bank. */
+  nameOf: (id: string) => string
   /** What was moved by hand, to show over the list. */
   byHand?: MovedByHand
-  /** It's asking what's already done, for money of its own that no step counts. */
+  /** It's asking what's already done, for money of its own that this payday doesn't count. */
   isAsking: boolean
   /** Someone has said what's done. */
   answer: (current: BudgetDocument) => BudgetDocument
@@ -71,30 +74,24 @@ export function useNorthPayday(document: BudgetDocument, month: string, today: s
   const bank = useBank(), scope = useSharedEditing()?.scope, rows = bank?.rows, transfers = scope && rows?.transfers, on = useMovesMoney() && !transfers?.kept
   const from = paydayFrom(document, month, person), isOpen = isPaydayOpen(document, month, person, today), moved = check.moved(month)
   const endsOf = ({ accountId, potId }: PaydayPlace) => rows && scope ? moveEnds(rows, document, scope, { kind: 'account', accountId }, { kind: 'pot', potId }) : { way: 'theirs' as const }
-  /** The account one leaves. One with a main pot goes by that pot. */
-  const accountIn = ({ from: end }: Transfer) => { const at = rows && placeAt(rows, document, end); return at?.kind === 'pot' ? document.budget.pots.find(row => row.id === at.potId)?.accountId : at?.accountId }
-  const placeIn = (transfer: Transfer): PaydayPlace | undefined => {
-    const accountId = accountIn(transfer), pot = rows && placeAt(rows, document, transfer.to)
-    return accountId && pot?.kind === 'pot' ? { accountId, potId: pot.potId } : undefined
-  }
-  // By its account, because its pot may have been unlinked since.
-  const accounts = new Set(moves.map(move => move.accountId)), ours = (row: Transfer) => { const accountId = accountIn(row); return accountId ? accounts.has(accountId) : row.adultId === scope?.adultId }
+  const norths = rows ? northsPayday(rows, moves) : []
   /** Shown whatever has changed since, because it may have gone. */
-  const isOut = (ends: Pick<AskedMove, 'from' | 'to'>) => !!transfers?.list.some(row => (['moving', 'confirming', 'half-made', 'unsure'].includes(row.state) || row.state === 'failed' && !row.canLeave) && row.from.sourceId === ends.from?.sourceId && row.to.sourceId === ends.to?.sourceId)
+  const hasOut = (ends: Pick<AskedMove, 'from' | 'to'>) => norths.some(({ transfer: row }) => isOut(row) && row.from.sourceId === ends.from?.sourceId && row.to.sourceId === ends.to?.sourceId)
   const asked = moves.flatMap((move): AskedMove[] => {
     const ends = endsOf(move), at = moved.get(move.key)?.at
     // One left to the person on an earlier payday is asked for again on this one.
     const movedAt = [...at ? [at] : [], ...from ? [new Date(`${from}T00:00`).toISOString()] : []].sort().at(-1)
-    return move.is === 'todo' && isOpen || (move.is === 'todo' || move.is === 'early') && isOut(ends) ? [{ key: move.key, pence: move.pence, ...ends, ...movedAt ? { movedAt } : {} }] : []
+    return move.is === 'todo' && isOpen || (move.is === 'todo' || move.is === 'early') && hasOut(ends) ? [{ key: move.key, pence: move.pence, ...ends, ...movedAt ? { movedAt } : {} }] : []
   })
-  const byHand = on && isOpen && from && bank && moves.length ? paydayByHand(document, bank.data, from, moves) : undefined
-  const list = useMoveList('payday', asked, today, { made: isOpen && moves.some(move => move.is === 'made' || move.is === 'ticked'), asks: !!byHand?.isNew, listed: byHand?.moves.map(move => move.key).join(' ') ?? '', ticked: moves.filter(move => move.is === 'ticked').length, ours })
+  const byHand = on && isOpen && from && bank && moves.length ? paydayByHand(document, bank.data, month, from, moves, norths) : undefined
+  const list = useMoveList('payday', asked, today, { made: isOpen && moves.some(move => move.is === 'made' || move.is === 'ticked'), asks: !!byHand?.isNew, listed: byHand?.moves.map(move => move.key).join(' ') ?? '', ticked: moves.filter(move => move.is === 'ticked').length, ours: transfer => norths.some(move => move.transfer === transfer) })
   const canReach = on && isOpen && moves.some(move => { const { way } = endsOf(move); return way === 'open' || way === 'approve-again' }), active = canReach || list.shown || !!list.unread && moves.length > 0
   const of = (key: string) => active ? list.moves.find(move => move.key === key) : undefined, has = (is: PaydayMove['is'], least = 0) => (key: string) => active && moves.some(move => move.key === key && move.is === is && move.pence >= least)
   const all = [...list.moves, ...list.extra], inTheWay = !!list.notice || all.some(move => !['todo', 'plain', 'yours'].includes(move.is)), ticked = (least?: number) => (key: string) => on && has('ticked', least)(key)
   return {
     active, list, of, hasTick: ticked(), isEarly: key => has('early')(key) && !of(key), isTheirs: key => of(key)?.is === 'yours' || ticked(1)(key), canMove: inTheWay ? 0 : all.filter(move => move.is === 'todo').length,
-    placeOf: move => moves.find(row => row.key === move.key) ?? (move.transfer && placeIn(move.transfer)),
+    placeOf: move => moves.find(row => row.key === move.key) ?? norths.find(({ transfer }) => transfer === move.transfer),
+    nameOf: id => (document.budget.pots.find(row => row.id === id) ?? rows?.pots.find(row => row.id === id))?.name ?? shortAccountLabels(document.budget.accounts, document.household.adults).get(id) ?? 'a pot',
     ...active && byHand?.moves.length ? { byHand } : {}, isAsking: list.button?.kind === 'answer',
     answer: current => byHand ? seeByHand(current, 'payday', byHand.moves) : current,
     isLastAsked: key => list.button?.kind === 'answer' && list.moves.every(move => move.key === key || move.is === 'yours' || move.is === 'plain'),

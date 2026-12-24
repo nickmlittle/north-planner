@@ -58,7 +58,7 @@ function withCheck(card: CardTracker, pot: BudgetDocument['budget']['pots'][numb
 type Planned = Extract<MoveAnswer, { kind: 'planned' }>
 type StepOrStatement = Exclude<Planned, { itemId: string }>
 /** The step or statement a move is for, or the bill someone said it was. */
-const plannedOf = (move: NamedMove): Planned | undefined => move.answer ? move.answer.kind === 'planned' ? move.answer : undefined
+export const plannedOf = (move: NamedMove): Planned | undefined => move.answer ? move.answer.kind === 'planned' ? move.answer : undefined
   : move.name === 'payday' || move.name === 'pay-card' ? move.planned : undefined
 
 /** `upTo`: what they came to after each move. */

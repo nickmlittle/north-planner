@@ -1,18 +1,19 @@
 import { isByNorth, type AccountData, type BankMove } from './accountData'
 import { nameMoves, type NamedMove } from './bankMoveNames'
-import { recordId, recordKey } from './bankRecords'
+import { plannedOf, recordId, recordKey } from './bankRecords'
 import type { BudgetDocument } from './budgetDocument'
 import { isUnseen, type MoveProcess } from './byHandSeen'
-import { cardTracker, localDate } from './cardTracker'
+import { addDays, cardTracker, localDate } from './cardTracker'
 import { isMade, type MovesModel } from './moves'
+import type { Transfer } from './northMoves'
 
 /**
  * What someone moved by hand, as the bank shows it, for the page to list before North moves any money. It's only facts:
  * nothing here says what any of it was for, or takes it off a move.
  */
 
-/** One of them, by the pots it left and reached, as far as the bank shows. `byNorth`: North's own, left part-way, or `whole` but for nothing that's still asked for. `at`: ISO. */
-export type HandMove = { key: string; at: string; pence: number; from?: string; to?: string; byNorth?: true; whole?: true }
+/** One of them, by the pots it left and reached, as far as the bank shows. `byNorth`: North's own, left part-way, or on payday one it made, `from` its account. `at`: ISO. */
+export type HandMove = { key: string; at: string; pence: number; from?: string; to?: string; byNorth?: true }
 /** `since`: the day it starts on, or of an older one still listed, unless there's nothing to move. `isNew`: someone has yet to say whether these did any of the moves. */
 export type MovedByHand = { since?: string; moves: HandMove[]; isNew: boolean }
 /** What's read here of a move North was asked for. */
@@ -66,23 +67,27 @@ export function cardByHand(document: BudgetDocument, data: AccountData, model: M
 /** A name that says who moved it or where it went, and not that a payday step counts it. */
 const UNCOUNTED: ReadonlySet<string | undefined> = new Set([undefined, 'between-pots', 'covered-by-tick'])
 
+/** One of North's payday moves, by the server's list. `potId`: its pot in the budget, or the bank's own ID for one that isn't linked now. */
+export type NorthsPayday = { transfer: Transfer; accountId: string; potId: string }
+/** How long before a payday's first day North's own moves are looked at. Pay said to be in again, or its date changed, can move that day past some it had made. */
+const NORTHS_DAYS = 14
+
 /**
- * For a payday's moves on one screen: what went into their pots by hand since `since`,
- * the first day money counts towards this payday, and that no step counts. It's only shown. North's own move that no step
- * counts, whenever it was made, is asked about before North makes any more in that account, or it could make it twice.
+ * For a payday's moves on one screen: what went into their pots by hand since `since`, the first day money counts towards
+ * this payday, and that no step counts. It's only shown. North's own are what the server says it made (`norths`), because
+ * what the bank shows of them goes with a pot's link, and which payday it counts for can change. Any that this payday
+ * doesn't count is asked about before North makes any more in that account, or it could make it twice.
  */
-export function paydayByHand(document: BudgetDocument, data: AccountData, since: string, steps: readonly { potId: string; accountId: string }[]): MovedByHand {
-  const hub = cardTracker(document).cards.find(card => card.setAside)?.setAside?.potId, accounts = new Set(steps.map(step => step.accountId))
-  const isIn = (potId: string | undefined) => accounts.has(document.budget.pots.find(pot => pot.id === potId)?.accountId ?? '')
-  const moves = nameMoves(document, data).flatMap((move): HandMove[] => {
-    const { name, answer, learned, potId, otherPotId } = move, day = localDate(new Date(move.at)), row = handMove(move), isSaid = !!answer && !learned && answer.kind !== 'ask'
+export function paydayByHand(document: BudgetDocument, data: AccountData, month: string, since: string, steps: readonly { potId: string }[], norths: readonly NorthsPayday[]): MovedByHand {
+  const hub = cardTracker(document).cards.find(card => card.setAside)?.setAside?.potId, named = nameMoves(document, data)
+  const byHand = named.flatMap((move): HandMove[] => {
+    const { name, answer, learned, potId, otherPotId } = move, row = handMove(move), isSaid = !!answer && !learned && answer.kind !== 'ask'
     if (hub && [potId, otherPotId].includes(hub)) return []
-    if (move.moves.every(each => each.byNorth)) {
-      const isCounted = isSaid ? answer.kind === 'planned' && 'stepKey' in answer : name === 'payday'
-      return isIn(potId) && !isCounted && (day >= since || isUnseen(document, 'payday', { ...row, byNorth: true })) ? [{ ...row, byNorth: true, whole: true }] : []
-    }
-    if (day < since || isSaid || !UNCOUNTED.has(name) && !learned || move.moves.some(each => each.accepted || isByNorth(each) || !MAYBE_BY_HAND.has(each.label))) return []
+    if (localDate(new Date(move.at)) < since || isSaid || !UNCOUNTED.has(name) && !learned || move.moves.some(each => each.accepted || isByNorth(each) || !MAYBE_BY_HAND.has(each.label))) return []
     return steps.some(step => step.potId === row.to) ? [row] : []
   })
-  return { since: [since, ...moves.map(move => localDate(new Date(move.at)))].sort()[0]!, moves, isNew: moves.some(move => move.byNorth && isUnseen(document, 'payday', move)) }
+  const counted = new Set(named.flatMap(move => { const planned = plannedOf(move); return planned && 'stepKey' in planned && planned.month === month ? move.moves.map(row => row.providerId) : [] })), first = addDays(since, -NORTHS_DAYS)
+  const own = norths.flatMap(({ transfer: { id, state, startedAt, pence, bankMoves }, accountId, potId }): HandMove[] => state === 'done' && localDate(new Date(startedAt)) >= first && !bankMoves.some(row => counted.has(row.providerId)) ? [{ key: id, at: startedAt, pence, from: accountId, to: potId, byNorth: true }] : [])
+  const moves = [...own, ...byHand].sort((a, b) => Date.parse(a.at) - Date.parse(b.at))
+  return { since: [since, ...moves.map(move => localDate(new Date(move.at)))].sort()[0]!, moves, isNew: own.some(move => isUnseen(document, 'payday', move)) }
 }

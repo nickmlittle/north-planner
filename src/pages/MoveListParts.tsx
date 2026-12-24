@@ -20,9 +20,9 @@ import { pounds } from './spendingFormat'
 /** What the bank shows was moved by hand. Only facts: North doesn't say what any of it was for. */
 export function MovedByHand({ since, moves, nameOf }: { /** A day, YYYY-MM-DD. */ since: string; moves: readonly HandMove[]; nameOf: (potId: string) => string }) {
   return <>
-    <h3 className="moved-by-hand__title" id="moved-by-hand">Moved {moves.some(move => move.whole) ? '' : 'by hand '}since {longDay(since)}</h3>
+    <h3 className="moved-by-hand__title" id="moved-by-hand">Moved {moves.some(move => move.byNorth) ? '' : 'by hand '}since {longDay(since)}</h3>
     <ul className="moved-by-hand" aria-labelledby="moved-by-hand">{moves.map(move => <li key={move.key}>
-      <span className="moved-by-hand__what"><span>{handText(move, nameOf)}</span><span className="supporting">{longDay(localDate(new Date(move.at)))}{move.byNorth && (move.whole ? ', not counted in these moves' : ', not seen to arrive')}</span></span><span>{pounds(move.pence)}</span></li>)}</ul>
+      <span className="moved-by-hand__what"><span>{handText(move, nameOf)}</span><span className="supporting">{longDay(localDate(new Date(move.at)))}{move.byNorth && !move.to && ', not seen to arrive'}</span></span><span>{pounds(move.pence)}</span></li>)}</ul>
   </>
 }
 
