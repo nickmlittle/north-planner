@@ -109,10 +109,10 @@ export function matchPayday<T extends PaydayMove>(steps: readonly PaydayStepWind
     return step && move.label === 'person' && move.date > step.settledAfter ? step : undefined
   }
   const norths = (move: T) => move.byNorth ? only(steps.filter(step => !step.extra && isFor(step, move) && move.date >= step.from && move.date < step.before)) : undefined
-  /** The oldest that can be known: North's own first, as they leave less for the rest. Late ones wait until the payday's own have been. */
+  /** The oldest that can be known: Late ones wait until the payday's own have been, and North's until last, as they'd leave the exact amount matching nothing. */
   const next = () => {
     const left = moves.filter(move => !made.has(move) && (move.byNorth || move.label === 'person' || move.label === 'salary-sorter'))
-    for (const find of [norths, onPayday, late]) for (const move of left) {
+    for (const find of [onPayday, late, norths]) for (const move of left) {
       const step = find(move)
       if (step) return { move, step }
     }

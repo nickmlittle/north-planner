@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { bankMove, bankPair } from '../test/bank'
 import { transfer, transfers } from '../test/northMoves'
 import { baselineDocument } from '../test/baseline'
+import { LIVE_ON_RULE, liveOnExample } from '../test/liveOnExample'
 import { bankData, JOINT_POTS, paidIn, saidFor, withBank, withSpare } from '../test/linkedHousehold'
 import type { BankMove } from './accountData'
 import { answerMove } from './bankMoveAnswers'
@@ -122,6 +123,10 @@ describe('what was moved by hand around a payday', () => {
     const counted = [['a', '2026-09-28'], ['b', '2026-10-28'], ['c', '2026-11-30']].map(([id, day]) => north(id!, 'bills', 96558, day!))
     expect(seen([...counted, north('hub', 'amex-pot', 5000, '2026-11-30')])).toMatchObject({ isNew: false, rows: [] })
     expect(seen([north('x', 'bills', 96558, '2026-11-30'), north('y', 'bills', 4000, '2026-12-08')], { steps: [{ potId: 'ada-spend', accountId: 'ada' }] })).toMatchObject({ isNew: false, rows: [] })
+  })
+  it('counts North’s own for its own step, never for pay above a set amount that goes to the same pot', () => {
+    const document = liveOnExample({ ...LIVE_ON_RULE, restPotId: 'fun' }), data = bankData([north('n', 'fun', 40000, '2026-12-29')], { at: '2026-12-29T20:00:00.000Z', pots: ['fun'] })
+    expect(nameMoves(document, data)[0]!.planned).toMatchObject({ month: '2027-01', stepKey: 'ada:move:fun' })
   })
   it('still is North’s own when someone has said it was for something else', () => {
     const said = answerMove(paidIn(), { provider: 'made-up', key: 'n' }, { kind: 'other' })

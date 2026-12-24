@@ -226,13 +226,17 @@ describe('one North made after payday’s own days', () => {
     expect(row('£965.58 to Bills')).toHaveTextContent('£5.00 more than planned')
     expect(actions()).toEqual(['Move the other 2 · £1,911.83'])
   })
-  it('counts for the rest of what a person moved in time, and before what they moved late', () => {
+  it('counts for the rest of what a person moved, in time or late, and beside the whole amount', () => {
     const hand = (pence: number, day: number) => bankMove('hand', 'bills', pence, at(9, 30, day))
     const { say } = open(sentAllBut(), { ...LATE, moves: [hand(90000, 30), late('own', 6558)] })
     expect(row(BILLS)).toHaveTextContent('Moved')
-    // The exact rest by hand counts only once North's own has.
+    // Late, the exact rest by hand counts once North’s own has.
     say({ moves: [hand(90000, 34), late('own', 6558)] })
     expect(row(BILLS)).toHaveTextContent('Moved')
+    expect(actions()).toEqual(['Move the other 2 · £1,911.83'])
+    // All of it by hand on top of some of North’s: neither is offered again.
+    say({ moves: [late('own', 500, 20), hand(96558, 34)] })
+    expect(row('£970.58 to Bills')).toHaveTextContent('£5.00 more than planned')
     expect(actions()).toEqual(['Move the other 2 · £1,911.83'])
   })
   it('is counted once beside a tick on the same move, and North offers no more until that’s undone', async () => {
