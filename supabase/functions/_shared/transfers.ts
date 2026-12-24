@@ -97,7 +97,7 @@ async function makeMove(deps: TransferDeps, held: Holder, bank: Bank, job: Job):
     try {
       enough = await hasEnough(bank.adapter, job, half)
       // Read last, so as little as possible can happen between it and the call.
-      if (enough) shown = await listed(deps, bank.adapter, job, job.halves.slice(index))
+      if (enough) shown = await listed(deps, bank.adapter, job, index ? half.potProviderId : undefined)
     } catch (error) {
       if (error instanceof ProviderRefused) return { reason: refusalReason(error), halt: true }
       throw error
@@ -106,20 +106,24 @@ async function makeMove(deps: TransferDeps, held: Holder, bank: Bank, job: Job):
     const claimed = await deps.transfers.claim(held, job.id, half.half, shown)
     if ('refused' in claimed) return { reason: claimed.refused, halt: second || claimed.refused !== 'not-linked' }
     const answer = await bank.move({ direction: half.direction, potProviderId: half.potProviderId, accountProviderId: job.accountProviderId, pence: job.pence, key: claimed.key })
-    await deps.transfers.noteAnswer(job.id, half.half, answer === 'turned-away' ? 'refused' : answer)
+    await deps.transfers.noteAnswer(job.id, half.half, claimed.attempt, answer === 'turned-away' ? 'refused' : answer)
     if (answer === 'accepted') continue
     return answer === 'no-answer' ? { reason: 'no-answer', halt: true } : { reason: 'bank-refused', halt: second || answer === 'turned-away' }
   }
   return {}
 }
 
-/** What the bank now lists on the pots still to be reached. Someone may have moved the money by hand since the list was drawn. */
-async function listed(deps: TransferDeps, adapter: ProviderAdapter, job: Job, halves: Half[]): Promise<Shown[]> {
+/**
+ * What the bank now lists on the account's pots. Someone may have moved the money by hand since the list was drawn, or put it
+ * back in a pot this move doesn't touch. Half-way between two pots, only two things can still say no: a move on the pot it's going
+ * to, and the money going back where it came from.
+ */
+async function listed(deps: TransferDeps, adapter: ProviderAdapter, job: Job, goingTo?: string): Promise<Shown[]> {
   const asked = deps.now().getTime()
   const list = await readList(adapter, job.accountProviderId, addDaysTo(deps.now().toISOString(), -1), tomorrow(deps), deps.now())
   if (list.refused || list.missing) throw new ProviderRefused(list.refused ?? 'failed')
   if (deps.now().getTime() - asked > SLOWEST_READ_MS) throw new ProviderRefused('failed')
-  return list.moves.filter(move => halves.some(half => half.potProviderId === move.potProviderId))
+  return list.moves.filter(move => !goingTo || move.potProviderId === goingTo || move.pence === job.pence)
 }
 
 /** Asked of the bank just before each half. */

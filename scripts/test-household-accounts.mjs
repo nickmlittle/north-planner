@@ -17,6 +17,7 @@ import { PERSONAL, answer, busyMonzo, moveToPot, pay } from '../supabase/functio
 import { monzoProvider } from '../supabase/functions/_shared/providers/monzo/provider.ts';
 import { databaseStore } from '../supabase/functions/_shared/store.ts';
 import { prepareLocalDatabase } from './test-household-db.mjs';
+import { runSequences } from './transfer-sequences.mjs';
 import { atOnce, stories as transferStories } from './transfer-stories.mjs';
 
 const DAY = 86_400_000;
@@ -178,6 +179,10 @@ await story(connection, 'North’s webhooks are registered once, repaired, and g
 });
 
 for (const [name, tell] of transferStories) await story(connection, name, tell);
+
+// The same few each time, which between them meet the ways a move was once sent twice. A longer run takes a new seed.
+const { NORTH_SEED: seed = '2000', NORTH_SEQUENCES: count = '20' } = process.env;
+await story(connection, `random orders of events, ${count} from seed ${seed}, move no step twice and leave nothing stuck`, made => runSequences(made, { seed: Number(seed), count: Number(count) }));
 
 const people = {};
 const line = settings => createClient(status.API_URL, settings.key, { auth: { persistSession: false, autoRefreshToken: false } });

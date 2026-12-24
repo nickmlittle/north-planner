@@ -23,7 +23,7 @@ reset role;
 
 create temporary table made_functions as
   select oid, proname::text as name from pg_proc where pronamespace = 'private'::regnamespace
-    and (proname like '%transfer%' or proname in ('half_is_clear', 'half_settles_at', 'bank_record', 'drawn_from_now', 'made_by_hand', 'note_known_moves', 'north_record', 'north_marks', 'is_out_of_date', 'try_refresh_lock', 'is_unfinished', 'moved_today', 'tell_household', 'ends_are_linked', 'note_own_moves', 'save_bank_rows', 'bank_rows', 'account_rows'));
+    and (proname like '%transfer%' or proname in ('half_is_clear', 'half_settles_at', 'half_is_settled', 'bank_record', 'drawn_from_now', 'made_by_hand', 'note_known_moves', 'north_record', 'north_marks', 'is_out_of_date', 'try_refresh_lock', 'is_unfinished', 'moved_today', 'tell_household', 'ends_are_linked', 'note_own_moves', 'save_bank_rows', 'bank_rows', 'account_rows'));
 select is((select count(*) from made_functions where has_function_privilege('anon', oid, 'execute') or has_function_privilege('authenticated', oid, 'execute')), 0::bigint,
   'no browser can run any of the functions');
 select is((select count(*) from pg_proc where pronamespace = 'public'::regnamespace and proname like '%transfer%'), 0::bigint, 'and none of them is in the public schema');
