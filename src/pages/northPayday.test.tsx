@@ -361,6 +361,20 @@ describe('money moved by hand that no move counts', () => {
     expect(screen.getByRole('list', { name: 'Moved by hand since 24 November' })).toHaveTextContent('Into Bills25 November£500.00')
     expect(actions()).toEqual(['Move all 3 · £2,877.41'])
   })
+  it.each([['Move all 3 · £2,877.41', 'for them all'], ['Move', 'for one']])('moves nothing on a press (%s) when more shows once the bank is asked, and lists it first', async name => {
+    // Too late for any amount to count, so what's due is the same.
+    const late = (id: string) => bankMove(id, 'groceries', 20000, at(9, 41, 34)), options = { joint: true, today: '2026-12-04', readAt: at(9, 40, 34) }
+    vi.setSystemTime(new Date(2026, 11, 4, 9, 45))
+    const { whenAsked } = open(sentAllBut(), options), pressIt = () => press(name, name === 'Move' ? row(GROCERIES) : undefined)
+    whenAsked({ moves: [late('hand')] })
+    await pressIt()
+    expect(api.sendMoves).not.toHaveBeenCalled()
+    expect(line()).toBe('This list has changed, so your press moved nothing. Here’s what’s left.')
+    expect(screen.getByRole('list', { name: /^Moved by hand/ })).toHaveTextContent('Into Groceries4 December£200.00')
+    // Now it's been seen, the same press goes.
+    await pressIt()
+    expect(api.sendMoves).toHaveBeenCalledTimes(1)
+  })
   // North made it for a step that has since gone, so its pot has none.
   const own = bankMove('own', 'spare', 4000, at(9, 0, 25), { byNorth: true }), SPARE = { joint: true, pots: [...JOINT_POTS, 'spare'] }, spare = () => withSpare(sentAllBut())
   const ALREADY = 'Tick any that are already done. If only part of one is, move the rest yourself first.'

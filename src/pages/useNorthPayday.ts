@@ -88,7 +88,7 @@ export function useNorthPayday(document: BudgetDocument, month: string, today: s
     return move.is === 'todo' && isOpen || (move.is === 'todo' || move.is === 'early') && isOut(ends) ? [{ key: move.key, pence: move.pence, ...ends, ...movedAt ? { movedAt } : {} }] : []
   })
   const byHand = on && isOpen && from && bank && moves.length ? paydayByHand(document, bank.data, from, moves) : undefined
-  const list = useMoveList('payday', asked, today, { made: isOpen && moves.some(move => move.is === 'made' || move.is === 'ticked'), asks: !!byHand?.isNew, ticked: moves.filter(move => move.is === 'ticked').length, ours })
+  const list = useMoveList('payday', asked, today, { made: isOpen && moves.some(move => move.is === 'made' || move.is === 'ticked'), asks: !!byHand?.isNew, listed: byHand?.moves.map(move => move.key).join(' ') ?? '', ticked: moves.filter(move => move.is === 'ticked').length, ours })
   const canReach = on && isOpen && moves.some(move => { const { way } = endsOf(move); return way === 'open' || way === 'approve-again' }), active = canReach || list.shown || !!list.unread && moves.length > 0
   const of = (key: string) => active ? list.moves.find(move => move.key === key) : undefined, has = (is: PaydayMove['is'], least = 0) => (key: string) => active && moves.some(move => move.key === key && move.is === is && move.pence >= least)
   const all = [...list.moves, ...list.extra], inTheWay = !!list.notice || all.some(move => !['todo', 'plain', 'yours'].includes(move.is)), ticked = (least?: number) => (key: string) => on && has('ticked', least)(key)

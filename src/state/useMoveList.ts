@@ -86,11 +86,12 @@ export type MoveListControls = MoveList & {
  * was drawn from goes with it, and the server moves nothing once the budget or the bank has moved on from that.
  *
  * If the bank now shows something new moved by hand (`asks`), nothing is sent until someone has said whether it was one of these.
+ * Where that's listed with nothing asked, `listed` stands for it, and nothing is sent until the page has shown it.
  *
  * A press with no answer may have arrived. It isn't sent again by itself, because by then it may no longer be due. The next
  * press for the same moves uses the same IDs, which can't start them twice.
  */
-export function useMoveList(process: MoveProcess, asked: readonly AskedMove[], today: string, { made = false, asks = false, ticked = 0, ours = () => true }: { made?: boolean; asks?: boolean; ticked?: number; ours?: (transfer: Transfer) => boolean } = {}): MoveListControls {
+export function useMoveList(process: MoveProcess, asked: readonly AskedMove[], today: string, { made = false, asks = false, listed = '', ticked = 0, ours = () => true }: { made?: boolean; asks?: boolean; listed?: string; ticked?: number; ours?: (transfer: Transfer) => boolean } = {}): MoveListControls {
   const bank = useBank(), editing = useSharedEditing(), scope = editing?.scope
   const rows = bank?.rows, transfers = scope ? rows?.transfers : undefined, viewer = scope?.adultId ?? ''
   const [pressed, setPressed] = useState<Pressed | null>(null)
@@ -105,7 +106,7 @@ export function useMoveList(process: MoveProcess, asked: readonly AskedMove[], t
 
   const own = scope && rows ? connectionAt(rows, scope.membershipId, asked.map(row => row.from)) : undefined
   const given = {
-    asked, transfers, revision: editing?.revision, process, viewer, stopped: !!rows?.stopped, refused, unable: outcome?.kind === 'unavailable', made, asks, ticked, ours,
+    asked, transfers, revision: editing?.revision, process, viewer, stopped: !!rows?.stopped, refused, unable: outcome?.kind === 'unavailable', made, asks, listed, ticked, ours,
     isToday: (iso: string) => localDate(new Date(iso)) === today, ...own?.lastGoodUpdateAt ? { workedAt: own.lastGoodUpdateAt } : {},
   }
   const list = moveList({ ...given, pressed })
@@ -127,7 +128,7 @@ export function useMoveList(process: MoveProcess, asked: readonly AskedMove[], t
     if (await bank!.update() !== 'good') return undefined
     await new Promise<void>(resolve => { setRedraw(() => resolve) })
     const { asked: due, transfers: now, revision } = drawn.current
-    return now && { due, from: revision === undefined ? undefined : { seen: now.seen, record: now.record, revision }, sent: now.list, asks: drawn.current.asks, list: moveList(drawn.current) }
+    return now && { due, from: revision === undefined ? undefined : { seen: now.seen, record: now.record, revision }, sent: now.list, asks: drawn.current.asks, isListed: drawn.current.listed === listed, list: moveList(drawn.current) }
   }
 
   const ask = async (task: () => Promise<void>) => {
@@ -145,11 +146,11 @@ export function useMoveList(process: MoveProcess, asked: readonly AskedMove[], t
     const now = await dueNow()
     if (!now) return settle({ kind: 'not-reached', some: false })
     const isStill = ({ key, pence }: ListedMove, index: number) => {
-      const row = now.due.find(each => each.key === key), listed = now.list.moves.find(each => each.key === key), is = listed?.is
+      const row = now.due.find(each => each.key === key), is = now.list.moves.find(each => each.key === key)?.is
       return !!row?.from && !!row.to && row.pence === pence && JSON.stringify({ from: row.from, to: row.to, pence }) === JSON.stringify(wanted[index]) && (is === 'todo' || is === 'short')
     }
     if (now.asks) return settle({ kind: 'asks' })
-    if (!moves.every(isStill)) return settle({ kind: 'changed-since', ids: seen })
+    if (!now.isListed || !moves.every(isStill)) return settle({ kind: 'changed-since', ids: seen })
     if (!now.from) return settle({ kind: 'unsaved' })
     const ids = unanswered.current?.moves === same && !now.sent.some(row => unanswered.current!.ids.includes(row.id)) ? unanswered.current.ids : wanted.map(() => crypto.randomUUID())
     const sending = wanted.map((row, index): MoveToMake => ({ id: ids[index]!, ...row }))
@@ -181,7 +182,7 @@ export function useMoveList(process: MoveProcess, asked: readonly AskedMove[], t
       const now = await dueNow()
       if (!now) return settle({ kind: 'not-reached', some: false })
       if (now.asks && row.is !== 'half-made') return settle({ kind: 'asks' })
-      if (![...now.list.moves, ...now.list.extra].some(each => each.transfer?.id === id && each.canTry && each.pence === row.pence)) return settle({ kind: 'changed-since', ids: seen })
+      if (!now.isListed || ![...now.list.moves, ...now.list.extra].some(each => each.transfer?.id === id && each.canTry && each.pence === row.pence)) return settle({ kind: 'changed-since', ids: seen })
       if (!now.from) return settle({ kind: 'unsaved' })
       setRun([id])
       const answer = await retryMove(scope!, id, now.from)
