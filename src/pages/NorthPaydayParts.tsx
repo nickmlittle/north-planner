@@ -65,7 +65,7 @@ export function PaydayPotRow(props: RowProps) {
   return <MoveStep {...copy} text={text} copyPence={copyPenceOf(step)} done={!stepOpen(step)} state={stateText(props)} early={!covered && (isEarly || early)} covered={covered}
     notes={[note, covered ? `${pounds(copyPenceOf(step))} less is needed now` : isRest ? undefined : part ? partMovedText(step) : step.changedFrom !== undefined ? `Changed, ${had} already moved` : undefined]}
     why={isRest ? <span className="step__why">{tickedText(step)}</span> : move?.is === 'yours' ? <PaydayWhy {...{ document, north, move }}/> : north.active && !byBank && stepOpen(step) ? <span className="step__why">This pot isn’t linked, so North can’t move money into it.</span> : undefined}
-    tick={hasTick && !stepOpen(step) ? <DoneTick text={text} done disabled={isBusy} onChange={press(onUndo)}/> : undefined}
+    tick={hasTick && !stepOpen(step) ? <DoneTick row={id} text={text} done disabled={isBusy} onChange={press(onUndo)}/> : undefined}
     planOnly={stepOpen(step) && isStaleStep(document, step, check.stale) || byBank && !!north.list.unread || isEarly && !part} onSent={byBank && !covered ? undefined : press(onSent)}
     onUndo={step.ticked && isFromBank(step.ticked) || hasTick && !isRest ? undefined : press(onUndo)} undo={isRest ? `Undo ${had}` : undefined} leave={leave} onLeave={press(onLeave)}/>
 }

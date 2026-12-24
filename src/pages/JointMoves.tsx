@@ -18,7 +18,7 @@ import { stepsLine } from './bankText'
 import { shortAccountLabels } from './budgetLabels'
 import { copyText } from './copyHint'
 import { MonthEnd } from './MonthEnd'
-import { spokenText, TICK_DONE, useListFocus, useListSettled } from './moveListWords'
+import { focusTick, spokenText, TICK_DONE, useListFocus, useListSettled } from './moveListWords'
 import { PaydayByHand, PaydayExtraRows, PaydayPotRow, PaydayPress } from './NorthPaydayParts'
 import { focusStep, startAtTop, useHeldHeading, useOnePress, useParkedFocus, useScreenChange } from './onePress'
 import { endFrame, movePence, potMoveText, readyText, sendsText, yoursTitle } from './paydayText'
@@ -144,7 +144,7 @@ export function JointMoves({ document, setDocument, month, today, viewer, onClos
   /** Leaves a move at what the bank shows: the step is done at the plan's amount, and no money is recorded. */
   const leave = (step: PaydayStepLine) => {
     const { press, row } = send([step], marks ? tickLinked : leaveSteps)
-    focusStep(row)
+    if (!focusTick(step.id)) focusStep(row)
     if (press.ticked.length) offerUndo(press, `Left at ${pounds(step.changedFrom!)}`)
   }
   /** Says one of North's is already done. The last one leaves nothing to ask about. */
@@ -156,10 +156,11 @@ export function JointMoves({ document, setDocument, month, today, viewer, onClos
   const undo = (step: PaydayStepLine) => {
     const at = step.ticked!.at, press = recorded.current.get(step.id)
     let undone = false
-    focusStep(record(() => setDocument(current => {
+    const row = record(() => setDocument(current => {
       undone = current.ticks?.[month]?.[step.id]?.at === at
       return !undone ? current : press?.at === at ? undoSteps(current, month, [step.id], at, press.before) : setStepTick(current, month, step.id, null)
-    })))
+    }))
+    if (!focusTick(step.id)) focusStep(row)
     if (undone) say(`${textOf(step)}: back to do. No money was moved.`)
     if (toasted.current.includes(step.id)) hideToast()
   }

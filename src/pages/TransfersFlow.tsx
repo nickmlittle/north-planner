@@ -14,7 +14,7 @@ import { useViewerPerson } from '../state/transferPerson'
 import { JointMoves } from './JointMoves'
 import { MonthEnd } from './MonthEnd'
 import { parkFocus, useParkedFocus, useScreenChange } from './onePress'
-import { spokenText, useListSettled } from './moveListWords'
+import { focusTick, spokenText, useListSettled } from './moveListWords'
 import { endFrame, movePence, potMoveText } from './paydayText'
 import { pounds } from './spendingFormat'
 import { TransferMove } from './TransferMove'
@@ -130,7 +130,8 @@ function YourMoves({ document, setDocument, month, today, viewer, onClose, onJoi
   const takeBack = (current: BudgetDocument, id: string, press: { at: string; before?: StepTick }) => undoSteps(current, month, [id], press.at, press.before ? { [id]: press.before } : {})
   const undo = (id: string) => {
     const press = recorded.current.get(id)
-    setDocument(current => press && current.ticks?.[month]?.[id]?.at === press.at ? takeBack(current, id, press) : setStepTick(current, month, id, null))
+    flushSync(() => setDocument(current => press && current.ticks?.[month]?.[id]?.at === press.at ? takeBack(current, id, press) : setStepTick(current, month, id, null)))
+    focusTick(id)
     if (toasted.current === id) hideToast()
   }
   /** `left`: keeps it at what the bank shows, with the step done at the plan's amount. */
@@ -160,7 +161,7 @@ function YourMoves({ document, setDocument, month, today, viewer, onClose, onJoi
       setAt(row.id)
     } })
     // It's still on the list, with the others.
-    if (isListed(row)) return
+    if (isListed(row)) return void focusTick(row.id)
     // The plan changed while it was open, so this one isn't done: it now asks for the rest, or for its Got it.
     if (stepOpen(sent)) return setAt(row.id)
     // With none of yours open, the rest are only moves already sent.

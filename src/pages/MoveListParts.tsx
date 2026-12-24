@@ -20,15 +20,15 @@ import { pounds } from './spendingFormat'
 /** What the bank shows was moved by hand. Only facts: North doesn't say what any of it was for. */
 export function MovedByHand({ since, moves, nameOf }: { /** A day, YYYY-MM-DD. */ since: string; moves: readonly HandMove[]; nameOf: (potId: string) => string }) {
   return <>
-    <h3 className="moved-by-hand__title" id="moved-by-hand">Moved by hand since {longDay(since)}</h3>
+    <h3 className="moved-by-hand__title" id="moved-by-hand">Moved {moves.some(move => move.whole) ? '' : 'by hand '}since {longDay(since)}</h3>
     <ul className="moved-by-hand" aria-labelledby="moved-by-hand">{moves.map(move => <li key={move.key}>
       <span className="moved-by-hand__what"><span>{handText(move, nameOf)}</span><span className="supporting">{longDay(localDate(new Date(move.at)))}{move.byNorth && (move.whole ? ', not counted in these moves' : ', not seen to arrive')}</span></span><span>{pounds(move.pence)}</span></li>)}</ul>
   </>
 }
 
 /** The person's own tick, that a move is done. A circle only says where one stands. */
-export function DoneTick({ text, done, disabled, onChange }: { text: string; done: boolean; disabled?: boolean; onChange: () => void }) {
-  return <label className="step__marker step__tick"><input type="checkbox" aria-label={`Already done: ${text}`} checked={done} disabled={disabled} onChange={onChange}/></label>
+export function DoneTick({ row, text, done, disabled, onChange }: { /** Its move, so the keyboard can stay on it (`focusTick`). */ row?: string; text: string; done: boolean; disabled?: boolean; onChange: () => void }) {
+  return <label className="step__marker step__tick"><input type="checkbox" data-tick={row} aria-label={`Already done: ${text}`} checked={done} disabled={disabled} onChange={onChange}/></label>
 }
 
 export function MoveWhy({ move, names, list, ...words }: { move: ListedMove; names: MoveNames; list: Pick<MoveListControls, 'viewer'>; perMovePence: number; nameOf: (adultId: string) => string; textOf: (transfer: Transfer) => string }) {
@@ -50,7 +50,7 @@ export function NorthMoveRow({ id, move, text, why, list, settled, short, onDone
   const actions = move.is === 'todo' ? children : move.is === 'short' ? short
     : (move.is === 'failed' || move.is === 'unsure' || move.is === 'half-made') && move.transfer?.canLeave && <button type="button" className="button button--quiet" aria-describedby={id} disabled={busy} onClick={() => { if (settled()) list.leave(move) }}>{LEAVE}</button>
   return <li className={`step step--${LOOKS[move.is]}`} ref={ref}>
-    {move.is === 'todo' ? <DoneTick text={text} done={false} disabled={busy} onChange={onDone}/> : <span className="step__marker"><Marker is={move.is}/></span>}
+    {move.is === 'todo' ? <DoneTick row={move.key} text={text} done={false} disabled={busy} onChange={onDone}/> : <span className="step__marker"><Marker is={move.is}/></span>}
     <span className="step__line"><span className="step__text" id={id}>{text}</span>{move.is === 'moving' && <span className="supporting">Moving…</span>}{why}</span>
     {actions && <span className="step__actions">{actions}</span>}
     {move.ownButton && <button type="button" className="button button--outline button--small step__sent" aria-describedby={id} disabled={busy} onClick={press}>{move.is === 'todo' ? 'Move' : move.is === 'half-made' ? 'Finish' : 'Try again'}</button>}

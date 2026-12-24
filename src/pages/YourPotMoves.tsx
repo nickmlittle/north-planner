@@ -41,6 +41,10 @@ export function YourPotMoves({ steps, waits, onDone, onSent, onUndo, onLeave, on
   const lede = north.isAsking ? TICK_DONE : [waits.length ? readyText(document, waits, viewer) : `From ${list(from)}.${north.canMove ? ` North can move ${north.canMove === 1 ? 'this' : 'these'} for you.` : ''}`, stepsLine(document, steps.filter(step => check.stale.has(step.to)), check)].filter(Boolean).join(' ')
   // What the list comes to, made or not.
   const total = pounds(sumOf(inList.map(step => ({ pence: north.of(step.id)?.pence ?? movedApart(document, step, check.moved(month))?.pence ?? movePence(step) })))), pots = inList.length === 1 ? 'your pot' : 'your pots'
+  const theirs = yours.length > 0 && <section className="funnel-yours" aria-labelledby="your-own">
+    <h2 className="pot-group" id="your-own">{yoursTitle(document, yours)}</h2>
+    <ul className="funnel-list card" aria-labelledby="your-own">{yours.map(row)}</ul>
+  </section>
   return <>
     <div className="funnel-back">{onBack && <button type="button" className="button button--quiet" onClick={press(onBack)}>Back</button>}</div>
     <div>
@@ -50,14 +54,12 @@ export function YourPotMoves({ steps, waits, onDone, onSent, onUndo, onLeave, on
     <PaydayByHand {...{ document, north }}/>
     <div className="funnel-moves" ref={listRef} tabIndex={-1}>
       {inList.length + north.list.extra.length > 0 && <ul className="funnel-list card">{inList.map(row)}<PaydayExtraRows {...{ document, north, settled }}/></ul>}
+      {!inList.length && theirs}
       <div className="funnel-actions">
         <PaydayPress {...{ document, north, settled, onAnswer }} potId={steps[0]!.to} done={steps.some(step => !stepOpen(step))} {...onSettings ? { onSettings } : {}}/>
         {north.list.button?.kind !== 'moving' && <button type="button" className={`button button--${north.hasPress ? 'quiet' : 'primary'}`} onClick={press(onNext)}>{open.length ? 'Skip for now' : 'Next'}</button>}
       </div>
     </div>
-    {yours.length > 0 && <section className="funnel-yours" aria-labelledby="your-own">
-      <h2 className="pot-group" id="your-own">{yoursTitle(document, yours)}</h2>
-      <ul className="funnel-list card" aria-labelledby="your-own">{yours.map(row)}</ul>
-    </section>}
+    {inList.length > 0 && theirs}
   </>
 }

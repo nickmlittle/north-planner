@@ -56,6 +56,9 @@
 .funnel-moves .step:not(:has(.step__actions)):has(.step__sent) { align-items: center; }
 .funnel-moves .step:not(:has(.step__actions)) .step__sent { grid-row: 1; }
 .funnel-yours { display: grid; gap: var(--space-2); }
+/* Copy, Leave it at and Undo take more than one line on a phone. Each keeps its own 44px target, and Copied moves none of them. */
+.funnel-yours .step__actions { row-gap: calc(var(--target) - var(--small-line)); }
+@media (max-width: 767px) { .funnel-yours .step__copy-state { order: 1; } }
 /* Back sits above the move it leaves, close to the card. An empty one keeps the card where it is on the first move. */
 .funnel-back { display: flex; min-height: var(--body-line); margin-block-end: calc(var(--space-3) - var(--space-5)); }
 }

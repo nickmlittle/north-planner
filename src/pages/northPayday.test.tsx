@@ -354,6 +354,31 @@ describe('one that’s already done', () => {
   })
 })
 
+describe('the keyboard', () => {
+  const box = (text: string) => within(row(text)).getByRole('checkbox')
+  it.each([['the joint moves', { joint: true }, BILLS], ['your own', OWN, SPENDING]] as [string, Options, string][])('stays on a row’s box as it’s ticked and unticked, never on the button that moves money, on %s', async (_, options, text) => {
+    open(sentAllBut(), options)
+    act(() => box(text).focus())
+    await tick(text)
+    expect(box(text)).toBeChecked()
+    expect(document.activeElement).toBe(box(text))
+    await tick(text)
+    expect(box(text)).not.toBeChecked()
+    expect(document.activeElement).toBe(box(text))
+  })
+  it.each([['the joint moves', { joint: true }, BILLS, 'Undo £965.58', 'Leave it at £965.58', 'bills'], ['your own', OWN, SPENDING, 'Undo £1,135.42', 'Leave it at £1,135.42', 'ada-spend']] as [string, Options, string, string, string, string][])('goes to the box of one undone or left, on %s', async (_, options, text, undo, leave, potId) => {
+    for (const name of [undo, leave]) {
+      open(sentAllBut(), options)
+      await tick(text)
+      shift({ [potId]: 500 })
+      act(() => screen.getByRole('button', { name }).focus())
+      await press(name)
+      expect(document.activeElement).toHaveAttribute('type', 'checkbox')
+      cleanup()
+    }
+  })
+})
+
 describe('money moved by hand that no move counts', () => {
   it('is listed over them, with nothing asked', () => {
     open(sentAllBut(), { joint: true, moves: [bankMove('early', 'bills', 50000, at(9, 0, 25), { label: 'other' })], today: TODAY })
@@ -380,7 +405,7 @@ describe('money moved by hand that no move counts', () => {
   const ALREADY = 'Tick any that are already done. If only part of one is, move the rest yourself first.'
   it('holds every Move when it was North’s own, until someone says none are done', async () => {
     const { say } = open(spare(), { ...SPARE, moves: [own] })
-    expect(screen.getByRole('list', { name: /^Moved by hand/ })).toHaveTextContent('Into Spare, by North25 November, not counted in these moves£40.00')
+    expect(screen.getByRole('list', { name: /^Moved since/ })).toHaveTextContent('Into Spare, by North25 November, not counted in these moves£40.00')
     expect(screen.getByText(ALREADY)).toBeInTheDocument()
     expect([BILLS, GROCERIES, HOLIDAYS].map(buttons)).toEqual([[], [], []])
     expect(actions()).toEqual(['None are done'])
@@ -417,7 +442,7 @@ describe('one North made for a step that now uses another pot', () => {
     const own = move('bills')
     open(sentAllBut(), { joint: true, moves: [own] })
     act(() => change(document => { editEveryMonth(document.budget, items => items.map(item => item.destination.kind === 'pot' && item.destination.potId === 'bills' ? { ...item, destination: { kind: 'pot', potId: 'groceries' } } : item)); return { ...document } }))
-    expect(screen.getByRole('list', { name: /^Moved by hand/ })).toHaveTextContent('Into Bills, by North30 November, not counted in these moves£965.58')
+    expect(screen.getByRole('list', { name: /^Moved since/ })).toHaveTextContent('Into Bills, by North30 November, not counted in these moves£965.58')
     expect(buttons('£1,291.05 to Groceries')).toEqual([])
     expect(actions()).toEqual(['None are done'])
   })
@@ -604,7 +629,7 @@ describe('your own pot moves', () => {
   it('hold for North’s own money that no move counts, however old, until someone answers', async () => {
     const own = bankMove('own', 'spare', 4000, new Date(2026, 9, 10, 9).toISOString(), { byNorth: true })
     open(withSpare(sentAllBut(), 'ada'), { ...OWN, pots: ['ada-spend', 'spare'], moves: [own], countsFrom: '2026-08-01T00:00:00.000Z' })
-    expect(screen.getByRole('list', { name: /^Moved by hand/ })).toHaveTextContent('Into Spare, by North10 October, not counted in these moves£40.00')
+    expect(screen.getByRole('list', { name: /^Moved since/ })).toHaveTextContent('Into Spare, by North10 October, not counted in these moves£40.00')
     expect(buttons(SPENDING)).toEqual([])
     expect(actions()).toEqual(['It isn’t done', 'Skip for now'])
     await press('It isn’t done')

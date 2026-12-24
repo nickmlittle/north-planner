@@ -92,7 +92,14 @@ export const spokenText = (list: MoveListControls, textOf: (move: ListedMove) =>
  */
 export const useListSettled = (list: MoveListControls, byHand: readonly HandMove[]) => useSettled([list.button?.kind ?? '', ...byHand.map(move => move.key), ...[...list.moves, ...list.extra].map(move => `${move.key} ${move.is} ${move.pence}`)].join('|'))
 
-/** A press takes its own button away. Focus then goes to the list's button, or whatever has taken its place, or else the list itself (`tabIndex={-1}`), not to the top of the page. */
+/** Focus on a move's box, which is drawn again as it's ticked, or its row moves to another part. False if it has none to press. */
+export function focusTick(row: string): boolean {
+  const box = [...window.document.querySelectorAll<HTMLInputElement>('[data-tick]')].find(each => each.dataset.tick === row && !each.disabled)
+  box?.focus({ preventScroll: true })
+  return !!box
+}
+
+/** A press takes its own button away. Focus then goes to the list's button, or whatever has taken its place, or else the list itself (`tabIndex={-1}`), not to the top of the page. From a box it stays on that move's, and never goes to the button, which another Space would press. */
 export function useListFocus(list: RefObject<HTMLElement | null>) {
   const focused = useRef<Element | null>(null)
   useEffect(() => {
@@ -104,6 +111,8 @@ export function useListFocus(list: RefObject<HTMLElement | null>) {
     const was = focused.current
     if (!was || was.isConnected && !(was as HTMLButtonElement).disabled || window.document.activeElement !== window.document.body && window.document.activeElement !== was) return
     focused.current = null
-    ;(list.current?.querySelector<HTMLElement>('.move-press button, .moves-all button') ?? list.current)?.focus({ preventScroll: true })
+    const { tick } = (was as HTMLElement).dataset
+    if (tick && focusTick(tick)) return
+    ;(!tick && list.current?.querySelector<HTMLElement>('.move-press button, .moves-all button') || list.current)?.focus({ preventScroll: true })
   })
 }
