@@ -84,10 +84,26 @@ describe('what was moved by hand', () => {
     at.seen(); expect(at.byHand()[0]).toBe('quiet')
   })
 
-  it('asks about North’s own money that was left half-way when it’s first listed, though something newer has been answered for', () => {
+  it('has North’s own money that was left half-way though its purchase is now for another pot, until someone has answered', () => {
+    const at = amexScene(); at.on(1); at.buy(2000, 'holidays'); const half = at.half(2000, 'holidays'); half.state = 'left'; at.on(1, 11); at.sortAgain(() => 0, 'groceries')
+    expect(at.left()).toEqual(['pot:groceries 2000']); expect(at.byHand()).toEqual(['asks', '2026-12-01', '2000 from holidays North'])
+    at.seen(); expect(at.byHand()).toEqual(['quiet', '2026-12-01'])
+  })
+
+  it('asks again about North’s own money once its pot has something to move, if it had nothing to tick when that was answered', () => {
     const at = amexScene(); at.on(1); at.buy(1000, 'holidays'); const half = at.half(1000, 'holidays'); half.state = 'left'
-    at.on(2); at.buy(-1000, 'holidays'); at.buy(3000); at.push('groceries', -500); expect(at.byHand()).toEqual(['asks', '2026-12-01', '500 from groceries'])
-    at.seen(); at.on(3); at.buy(3500, 'holidays'); expect(at.byHand()[0]).toBe('asks'); expect(at.byHand()).toContain('1000 from holidays North')
+    at.on(2); at.buy(-1000, 'holidays'); at.buy(3000); expect(at.byHand()).toEqual(['asks', '2026-12-01', '1000 from holidays North'])
+    at.seen(); expect(at.byHand()[0]).toBe('quiet')
+    at.on(3); at.buy(3500, 'holidays'); expect(at.byHand()).toEqual(['asks', '2026-12-01', '1000 from holidays North'])
+    at.seen(); expect(at.byHand()[0]).toBe('quiet')
+    // Its pot has nothing to move again, and that was already answered.
+    at.on(4); at.north(3500, 'holidays'); expect(at.byHand()[0]).toBe('quiet')
+  })
+
+  it('asks about North’s own money once it’s left half-way, though something newer has been answered for', () => {
+    const at = amexScene(); at.on(1); at.buy(1000, 'holidays'); const half = at.half(1000, 'holidays')
+    at.on(2); at.buy(3000); at.push('groceries', -500); expect(at.byHand()).toEqual(['asks', '2026-12-01', '500 from groceries']); at.seen()
+    half.state = 'left'; expect(at.byHand()).toEqual(['asks', '2026-12-01', '1000 from holidays North', '500 from groceries'])
     at.seen(); expect(at.byHand()[0]).toBe('quiet')
     at.on(4); at.push('groceries', -700); expect(at.byHand()[0]).toBe('asks')
   })

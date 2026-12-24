@@ -8,7 +8,7 @@ import { seeByHand } from '../domain/byHandSeen'
 import { cardTracker, destinationKey, localDate } from '../domain/cardTracker'
 import { freshness } from '../domain/householdState'
 import type { BudgetDestination } from '../domain/monthlyBudget'
-import { cardByHand } from '../domain/movedByHand'
+import { cardByHand, type MovedByHand as ByHand } from '../domain/movedByHand'
 import { movedByNorth, type ListedMove, type Transfer } from '../domain/northMoves'
 import { dismissedMoves, dismissMove, holdRows, isMade, movesModel, tickAllMoves, tickMove, undoDismissal, untickMove, type Dismissed, type HeldRows, type MoveItem, type MoveRow, type MovesModel } from '../domain/moves'
 import { reviewFlow } from '../domain/reviewFlow'
@@ -121,7 +121,7 @@ export function MovesPage({ document, setDocument, onDone, onOpenMonth, onSettin
   // With the bank ticking some, only yours are sent together, and a lone one has its own Sent it.
   const shared = rows.some(byBank), toSend = shared ? unmade.filter(row => !byBank(row)) : unmade
   const ids = [...new Set((model.leftOnly ? unmade : rows).flatMap(row => row.items.map(item => item.transaction.id)))]
-  const { amount, why } = lead(model, ids.length, !left)
+  const nowLeads = lead(model, ids.length, !left)
   // Only the pots the moves come from or go back to: Sort's watched pot isn't part of them unless it is one.
   const moving = new Set(rows.map(row => row.destination.kind === 'pot' ? row.destination.potId : ''))
   const pots = sortPots(document, { placements: [], placed: [], moving: ids, person: me, today }).filter(pot => moving.has(pot.potId))
@@ -132,6 +132,10 @@ export function MovesPage({ document, setDocument, onDone, onOpenMonth, onSettin
   const asked = bankRows && theBank && scope ? askedCardMoves(document, model, bankRows, scope) : []
   const byHand = theBank && scope ? cardByHand(document, theBank.data, model, bankRows?.transfers?.list ?? []) : { moves: [], isNew: false }
   const list = useMoveList('amex', asked, today, { made: home.some(isMade), asks: byHand.isNew, ticked: home.filter(row => row.tickId).length }), settled = useListSettled(list, byHand.moves)
+  // Ticking changes none of what's over the boxes, or a second tap could land on another one. It holds until an answer, North's next move, something new by hand or another amount to move.
+  const [kept, setKept] = useState<{ leads: typeof nowLeads; byHand: ByHand; isAsking: boolean; basis: string } | null>(null), basis = [rows.reduce((sum, row) => row.ahead ? sum : sum + row.pence, 0), ...bankRows?.transfers?.list.map(row => `${row.id} ${row.state}`) ?? []].join()
+  const holds = kept?.basis === basis && byHand.moves.every(move => kept.byHand.moves.some(row => row.key === move.key)) ? kept : undefined
+  const shownByHand = holds?.byHand ?? byHand, isAsking = holds?.isAsking || list.button?.kind === 'answer', { amount, why } = left && holds ? holds.leads : nowLeads
   const listed = new Map(list.shown ? list.moves.map(move => [move.key, move]) : [])
   // A pot can have sent some today and be due some back: two rows with one key, and only the open one is on the list.
   const listedFor = (row: MoveRow) => isMade(row) ? undefined : listed.get(row.key), openRow = (key: string) => home.find(row => row.key === key && !isMade(row))
@@ -145,6 +149,7 @@ export function MovesPage({ document, setDocument, onDone, onOpenMonth, onSettin
     if (!move.tickId && again.tail(move.key)) return
     // The last one leaves nothing to ask about.
     const isLast = list.button?.kind === 'answer' && list.moves.every(row => row.key === move.key || row.is === 'yours' || row.is === 'plain')
+    if (isHome(move) && list.shown) setKept(holds ?? { leads: nowLeads, byHand, isAsking, basis })
     setDocument(current => { const next = move.tickId ? untickMove(current, move.tickId) : tickMove(current, move.key, by, now(), today, move); return isLast ? seeByHand(next, 'amex', byHand.moves) : next })
     if (move.tickId) again.undone()
     else again.sent(move.key)
@@ -152,6 +157,7 @@ export function MovesPage({ document, setDocument, onDone, onOpenMonth, onSettin
     focusStep.current = move.key
   }
   const answer = () => {
+    setKept(null)
     setDocument(current => seeByHand(current, 'amex', byHand.moves))
     setSaid('North can move the rest now.')
   }
@@ -262,7 +268,6 @@ export function MovesPage({ document, setDocument, onDone, onOpenMonth, onSettin
   const extra = (goesBack: boolean) => list.shown ? list.extra.filter(move => placeOf(move).isBack === goesBack).map(north) : []
 
   /** How a group's money gets there, and who ticks it. */
-  const isAsking = list.button?.kind === 'answer'
   const metaOf = (id: string, moves: MoveRow[]) => {
     if (id === model.homeAccountId) {
       if (isAsking) return TICK_DONE
@@ -292,7 +297,7 @@ export function MovesPage({ document, setDocument, onDone, onOpenMonth, onSettin
     {...editing?.scope ? { scope: editing.scope } : {}} nameOf={adultName} settled={settled} onAnswer={answer} {...onSettings ? { onSettings } : {}}/>
   const hasPress = !!press && !!(list.button || list.notice || list.outcome)
 
-  const showByHand = list.shown && list.on && byHand.since && byHand.moves.length > 0
+  const showByHand = list.shown && list.on && shownByHand.since && shownByHand.moves.length > 0
 
   const covered = dismissedMoves(document, today), showCovered = open.has(COVERED)
   const coveredRows = covered.length > 0 && <div className="moves-covered" ref={node => { if (node) steps.current.set(COVERED, node); else steps.current.delete(COVERED) }}>
@@ -313,7 +318,7 @@ export function MovesPage({ document, setDocument, onDone, onOpenMonth, onSettin
             <p className="supporting">{why}</p></>}
             {model.isStale && <p className="supporting">{check.line}{check.checking ? '' : '.'}</p>}
           </li>}
-          {showByHand && <li className="moves-by-hand"><MovedByHand since={byHand.since!} moves={byHand.moves} nameOf={potId => potId === hub ? HUB : names.name({ kind: 'pot', potId })}/></li>}
+          {showByHand && <li className="moves-by-hand"><MovedByHand since={shownByHand.since!} moves={shownByHand.moves} nameOf={potId => potId === hub ? HUB : names.name({ kind: 'pot', potId })}/></li>}
           {model.homeAccountId && group(model.homeAccountId, account, homeRows)}
           {list.shown && backPart}
           {hasPress && <li className={`moves-press${backPart ? ' moves-press--both' : ''}`}>{press}</li>}

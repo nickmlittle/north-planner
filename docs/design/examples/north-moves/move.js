@@ -87,7 +87,7 @@ function row(m) {
   const kind = { todo: 'todo', early: 'todo step--early', moved: 'done', ticked: 'done', moving: 'moving', held: 'held', half: 'stuck', refused: 'stuck', failed: 'stuck', unsure: 'moving' }[m.is]
   const marker = { todo: CIRCLE, early: WAIT, moved: DONE, moving: ARC, held: WAIT, half: ALERT, refused: ALERT, failed: ALERT, unsure: ARC }[m.is]
   // A box is for the person to tick; a circle only says where a move stands.
-  const box = (m.is === 'todo' || m.is === 'ticked') && !OFF() && !busy() && state !== 'approve'
+  const box = (m.is === 'todo' || m.is === 'ticked') && !OFF() && !busy()
   const word = { ticked: 'Already done', moved: state === 'changed' && !m.inRun ? 'Moved by Ben 09:41' : 'Moved 09:41', moving: 'Moving…' }[m.is]
   const why = WHY[m.is]?.(m)
   const line = `${box ? `<label class="step__marker step__tick"><input type="checkbox" data-tick="${i}" aria-label="Already done: ${text(m)}"${m.is === 'ticked' ? ' checked' : ''}></label>` : `<span class="step__marker">${marker ?? DONE}</span>`}<span class="step__line"><span class="step__text" id="${id}">${text(m)}</span>${word ? `<span class="supporting">${word}</span>` : ''}${why ? `<span class="step__why">${why}</span>` : ''}</span>`

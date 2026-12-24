@@ -42,9 +42,12 @@ export function cardByHand(document: BudgetDocument, data: AccountData, model: M
   const since = last ? localDate(new Date(last)) : [...dates.values()].sort()[0]!
   const seen = document.byHandSeen?.amex
   const uncounted = new Set(tracker.movedAhead?.uncounted), settling = new Set(norths.filter(({ state }) => state !== 'left').flatMap(move => move.bankMoves.map(row => row.providerId)))
+  const isHalf = ({ moves }: NamedMove) => moves.length === 1 && !!moves[0]!.northHalf
+  // An answer given while its pot had nothing to tick doesn't settle North's own once it has.
+  const keyOf = (move: NamedMove) => !isHalf(move) || dates.has(move.potId!) || !isUnseen(document, 'amex', { ...move, byNorth: true }) ? move.key : `${move.key}:nothing-to-tick`
   const isListed = (move: NamedMove): boolean => {
     const [first] = move.moves, { answer, name } = move, isOpen = !name || !!move.learned, day = localDate(new Date(move.at))
-    if (first!.northHalf && move.moves.length === 1) return !settling.has(first!.providerId) && dates.has(move.potId!) && (dates.get(move.potId!)! <= day || isUnseen(document, 'amex', { ...move, byNorth: true }))
+    if (isHalf(move)) return !settling.has(first!.providerId) && (dates.get(move.potId!)! <= day || isUnseen(document, 'amex', { ...move, key: keyOf(move), byNorth: true }))
     if (day < since && !(seen && move.at > seen) || move.moves.every(isByNorth) || move.moves.some(row => row.accepted || !MAYBE_BY_HAND.has(row.label))) return false
     if (move.potId === hub && move.pence < 0) return name !== 'pay-card' && !(answer?.kind === 'planned' && 'statementKey' in answer)
     if (answer && !move.learned && answer.kind !== 'ask') return false
@@ -53,7 +56,7 @@ export function cardByHand(document: BudgetDocument, data: AccountData, model: M
   }
   const moves = nameMoves(document, data).filter(isListed).map((move): HandMove => {
     const [from, to] = move.pence < 0 ? [move.potId, move.otherPotId] : [undefined, move.potId]
-    return { key: move.key, at: move.at, pence: Math.abs(move.pence), ...from ? { from } : {}, ...to ? { to } : {}, ...move.moves.length === 1 && move.moves[0]!.northHalf ? { byNorth: true as const } : {} }
+    return { key: keyOf(move), at: move.at, pence: Math.abs(move.pence), ...from ? { from } : {}, ...to ? { to } : {}, ...isHalf(move) ? { byNorth: true as const } : {} }
   })
   return { since: [since, ...moves.map(move => localDate(new Date(move.at)))].sort()[0]!, moves, isNew: moves.some(move => isUnseen(document, 'amex', move)) }
 }

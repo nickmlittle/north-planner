@@ -864,3 +864,46 @@ it.each(['unsure', 'half-made'] as const)('asks nothing and tries nothing again 
   say([refused, { ...out, state: 'left', canLeave: false }], [half, hand])
   expect(main()).toBe('None are done')
 })
+
+/** What's over the boxes, which mustn't move while someone ticks. */
+const overBoxes = () => [window.document.querySelector('.moves-lead')!.textContent, ...byHand(), group('Monzo Joint').querySelector('.pay-row__meta')?.textContent]
+
+it('keeps it as it was after the last box too, in any order, and once one is unticked', async () => {
+  open([], { moves: TOOK })
+  const before = overBoxes()
+  expect(before.at(-1)).toContain('Tick any that are already done')
+  for (const text of [BILLS, GROCERIES, GROCERIES]) { await tick(text); expect(overBoxes()).toEqual(before) }
+  expect(main()).toBeDefined()
+})
+
+it('keeps it when North has already moved one, and lets it go once the question is answered', async () => {
+  const back = transfer('h', 'holidays', 3000, 'done', at(9, 1), { back: true, bankMoves: [{ sourceAccountId: 'account', providerId: 'h-out' }, { sourceAccountId: 'account', providerId: 'h-in' }] })
+  const saved = refunded(), pair = bankPair('h', 'amex-pot', 'holidays', 3000, at(9, 1)).map(each => ({ ...each, pairId: 'north-h' }))
+  open([back], { saved, moves: [...pair, bankMove('o', 'groceries', -6240, at(9, 30)), bankMove('p', 'bills', -500, at(9, 31))] })
+  const before = overBoxes()
+  expect(before[0]).toContain('£140.59')
+  await tick(GROCERIES)
+  expect(overBoxes()).toEqual(before)
+  await press('The other one isn’t done')
+  expect(overBoxes()[0]).toContain('£78.19')
+})
+
+it('keeps an older line after it’s been answered by a tick, so there’s something to go by if that’s undone', async () => {
+  const north = transfer('b', 'bills', 1999, 'done', at(9, 41), { bankMoves: [{ sourceAccountId: 'account', providerId: 'b-out' }, { sourceAccountId: 'account', providerId: 'b-in' }] })
+  const pair = bankPair('b', 'bills', 'amex-pot', 1999, at(9, 41)).map(each => ({ ...each, pairId: 'north-b' }))
+  open([north], { saved: { ...baselineDocument(), byHandSeen: { amex: dayAt(1, 10) } }, moves: [...pair, TOOK[0]!] })
+  const before = byHand()
+  expect(before).toHaveLength(1)
+  await tick(GROCERIES)
+  expect(byHand()).toEqual(before)
+  await tick(GROCERIES)
+  expect(byHand()).toEqual(before)
+})
+
+it('lets the amount go once what there is to move has changed', async () => {
+  const { say } = open([], { moves: TOOK })
+  await tick(BILLS)
+  expect(overBoxes()[0]).toContain('£140.59')
+  say([], [...TOOK, ...bankPair('q', 'groceries', 'amex-pot', 2000, at(9, 45))])
+  expect(overBoxes()[0]).toContain('£100.60')
+})

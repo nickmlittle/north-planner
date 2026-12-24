@@ -126,10 +126,10 @@ function play(seed: number, hasHands: boolean) {
 }
 
 /**
- * More can be played with RUNS and FROM. About one in 300 with hands goes further than this allows, none by repeating a
- * move of North's: a refund moved back by hand that nobody says on Home went to its pot, money from another pot of the same
- * amount as someone puts in to finish a move North left part-way, or, before anyone has ever answered, a line the list no
- * longer reaches back to.
+ * More can be played with RUNS and FROM. About one in 400 with hands goes further than this allows, none of those seen by
+ * repeating a move of North's: a refund moved back by hand that nobody says on Home went to its pot, money from another pot
+ * of the same amount as someone puts in to finish a move North left part-way, or, before anyone has ever answered, a line
+ * the list no longer reaches back to.
  */
 const RUNS = Number(process.env.RUNS ?? 20), FROM = Number(process.env.FROM ?? 1)
 it.each([

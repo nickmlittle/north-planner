@@ -86,3 +86,13 @@ it('counts one ticked while its pot was being linked as it always has, from the 
   const at = amexScene(); at.on(1); at.buy(3000); at.on(1, 10); at.straight(3000); at.on(2); at.tickUnlinked(); at.on(3); at.buy(3000)
   expect(at.left()).toEqual(['pot:groceries 3000'])
 })
+
+it.each(MADE)('uses nothing for an earlier purchase, moved by %s, once the pot is unlinked', (_, how) => {
+  const at = amexScene(); at.on(1); at.buy(5000); at.on(1, 10); at[how](5000); at.on(2); at.buy(3000); at.on(2, 10); at.tick(); expect(at.left()).toEqual([])
+  at.on(3); at.unlink('groceries'); expect(at.left()).toEqual([])
+})
+
+it('leaves an older purchase to move that’s first sorted after the tick', () => {
+  const at = amexScene(); at.on(3); at.buy(3000); at.on(3, 10); at.tick(); at.on(3, 10, 20); at.straight(3000); expect(at.left()).toEqual([])
+  at.on(5); at.buy(3000, 'groceries', '2026-12-01'); expect(at.left()).toEqual(['pot:groceries 3000'])
+})

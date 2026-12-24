@@ -40,7 +40,6 @@ export type MoveRow = {
   transfer: boolean
   tickedBy?: string
   tickedAt?: string
-  onLinked?: true
   /** The move a tick recorded, for unticking it. */
   tickId?: string
   /** On an open row, the moves that pot or account has had so far, and what its account had covered another way: a change since means someone else has dealt with it. */
@@ -147,7 +146,7 @@ export function movesModel(document: BudgetDocument, today: string, held: HeldRo
     // A pot ticked twice in a round (more sorted to it in between) is one row: the sum, with the latest tick.
     const earlier = ticked.get(move.ticked!)
     const signed = pence + (earlier ? (earlier.pence * (backTo.includes(earlier) ? -1 : 1)) : 0)
-    const row: MoveRow = { key: move.ticked!, destination, label: nameOf(destination), pence: Math.abs(signed), items: [...earlier?.items ?? [], ...items], transfer: accountOf(document, destination) !== home, tickedAt: move.at, tickId: move.id, ...move.by ? { tickedBy: move.by } : {}, ...move.onLinked ? { onLinked: true } : {} }
+    const row: MoveRow = { key: move.ticked!, destination, label: nameOf(destination), pence: Math.abs(signed), items: [...earlier?.items ?? [], ...items], transfer: accountOf(document, destination) !== home, tickedAt: move.at, tickId: move.id, ...move.by ? { tickedBy: move.by } : {} }
     for (const list of [into, backTo]) { const at = earlier ? list.indexOf(earlier) : -1; if (at >= 0) list.splice(at, 1) }
     ;(signed < 0 ? backTo : into).push(row)
     ticked.set(row.key, row)
@@ -168,7 +167,7 @@ export function movesModel(document: BudgetDocument, today: string, held: HeldRo
     else list.push({ key, destination, label: nameOf(destination), pence: Math.abs(pence), items, transfer: accountOf(document, destination) !== home, fromBank: true, tickedAt: at })
   }
   const early = tracker.movedAhead?.cardId === card.id ? tracker.movedAhead.from.map((row): MoveRow => ({ key: `ahead:${destinationKey(row.source)}`, destination: row.source, label: nameOf(row.source), pence: row.pence, items: [], transfer: accountOf(document, row.source) !== home, fromBank: true, tickedAt: row.at, ahead: true })) : []
-  const both = [...into, ...backTo], leftOnly = bankPays(document) && both.some(row => isMade(row) && !row.onLinked) && !both.every(isMade)
+  const both = [...into, ...backTo], leftOnly = bankPays(document) && both.some(isMade) && !both.every(isMade)
   const sumOf = (list: readonly MoveRow[]) => list.reduce((sum, row) => leftOnly && isMade(row) ? sum : sum + row.pence, 0)
   const intoPence = sumOf(into), backPence = sumOf(backTo)
   // Only beside something else: by itself it leaves nothing to move.
