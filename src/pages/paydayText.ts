@@ -62,7 +62,7 @@ export function readyText(document: BudgetDocument, waits: readonly AwaitedSend[
 /** What the places of a move North makes are called. */
 export function paydayNames(document: BudgetDocument, place: PaydayPlace | undefined): MoveNames {
   const account = shortAccountLabels(document.budget.accounts, document.household.adults).get(place?.accountId ?? '') ?? 'the account', pot = document.budget.pots.find(row => row.id === place?.potId)?.name ?? 'the pot'
-  return { from: place?.back ? pot : account, to: place?.back ? account : pot, account, bank: place ? bankName(document, place.potId) : 'The bank' }
+  return { from: account, to: pot, account, bank: place ? bankName(document, place.potId) : 'The bank' }
 }
 
 /** Why the rest of a move someone ticked stays with them. */

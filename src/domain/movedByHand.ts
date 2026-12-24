@@ -67,11 +67,11 @@ export function cardByHand(document: BudgetDocument, data: AccountData, model: M
 const UNCOUNTED: ReadonlySet<string | undefined> = new Set([undefined, 'between-pots', 'covered-by-tick'])
 
 /**
- * For a payday's moves on one screen: what went into their pots by hand, or out of one that gives money back, since `since`,
+ * For a payday's moves on one screen: what went into their pots by hand since `since`,
  * the first day money counts towards this payday, and that no step counts. It's only shown. North's own move that no step
  * counts, whenever it was made, is asked about before North makes any more in that account, or it could make it twice.
  */
-export function paydayByHand(document: BudgetDocument, data: AccountData, since: string, steps: readonly { potId: string; accountId: string; back?: boolean }[]): MovedByHand {
+export function paydayByHand(document: BudgetDocument, data: AccountData, since: string, steps: readonly { potId: string; accountId: string }[]): MovedByHand {
   const hub = cardTracker(document).cards.find(card => card.setAside)?.setAside?.potId, accounts = new Set(steps.map(step => step.accountId))
   const isIn = (potId: string | undefined) => accounts.has(document.budget.pots.find(pot => pot.id === potId)?.accountId ?? '')
   const moves = nameMoves(document, data).flatMap((move): HandMove[] => {
@@ -82,7 +82,7 @@ export function paydayByHand(document: BudgetDocument, data: AccountData, since:
       return isIn(potId) && !isCounted && (day >= since || isUnseen(document, 'payday', { ...row, byNorth: true })) ? [{ ...row, byNorth: true, whole: true }] : []
     }
     if (day < since || isSaid || !UNCOUNTED.has(name) && !learned || move.moves.some(each => each.accepted || isByNorth(each) || !MAYBE_BY_HAND.has(each.label))) return []
-    return steps.some(step => step.potId === (step.back ? row.from : row.to)) ? [row] : []
+    return steps.some(step => step.potId === row.to) ? [row] : []
   })
   return { since: [since, ...moves.map(move => localDate(new Date(move.at)))].sort()[0]!, moves, isNew: moves.some(move => move.byNorth && isUnseen(document, 'payday', move)) }
 }

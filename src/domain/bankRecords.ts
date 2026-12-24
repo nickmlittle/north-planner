@@ -1,4 +1,4 @@
-import { linkOf, readingOf, withoutUncounted, type AccountData, type BankMove, type PotLink } from './accountData'
+import { linkOf, readingOf, withoutUncounted, type AccountData, type BankMove } from './accountData'
 import { allocateSetAside } from './bankAllocation'
 import { settleBills } from './bankBills'
 import { goneBefore, towardsExtra } from './bankExtra'
@@ -96,32 +96,29 @@ function isRaisedSince(document: BudgetDocument, data: AccountData, { month, ste
 /** Marks money that makes pay up in part, when the pot still held some after it, so the rest can come out. Otherwise it gave all it had. */
 function withPart(document: BudgetDocument, data: AccountData, { month, stepKey }: { month: string; stepKey: string }): BudgetDocument {
   const extra = extraPot(stepKey), steps = document.ticks?.[month], tick = steps?.[stepKey]
-  if (extra?.way !== 'back' || !steps || !tick || !isFromBank(tick) && !tick.onLinked) return document
+  if (extra?.way !== 'back' || !steps || !tick || !isFromBank(tick)) return document
   const { personId, potId } = extra, reading = readingOf(data, potId), link = linkOf(data, potId)
   if (!reading || !link || (extraNeeds(document, month, personId)?.rest.get(potId) ?? 0) >= 0) return document
   const since = data.moves.filter(move => move.sourcePotId === link.sourceId && Date.parse(move.at) > Date.parse(tick.at)).reduce((sum, move) => sum + move.pence, 0)
-  return reading.pence - since > 0 ? { ...document, ticks: { ...document.ticks, [month]: { ...steps, [stepKey]: { ...isFromBank(tick) ? tick : addedTo(tick, link), partMade: true } } } } : document
+  return reading.pence - since > 0 ? { ...document, ticks: { ...document.ticks, [month]: { ...steps, [stepKey]: { ...tick, partMade: true } } } } : document
 }
 
-/** A person's tick with something of the bank's added, which goes again before it's saved. */
-const addedTo = (tick: StepTick, { provider }: Pick<PotLink, 'provider'>): StepTick => ({ ...tick, by: `${BANK_MARK}${provider}`, byHand: tick })
 /**
  * What a tick made on a linked pot's step comes to with what the bank has moved since: the money it was for counts once,
- * whenever the bank shows it, and anything more adds to it. `gone`: from before the pot was linked.
+ * whenever the bank shows it, and anything more adds to it.
  */
-function withSince(tick: StepTick, { pence, upTo }: PlannedTotal, gone: number): number {
-  if (upTo.some(row => row.pence + gone === tick.amountPence)) return Math.max(tick.amountPence, pence + gone)
+function withSince(tick: StepTick, { pence, upTo }: PlannedTotal): number {
+  if (upTo.some(row => row.pence === tick.amountPence)) return Math.max(tick.amountPence, pence)
   return tick.amountPence + Math.max(0, pence - (upTo.filter(row => Date.parse(row.at) <= Date.parse(tick.at)).at(-1)?.pence ?? 0))
 }
 /** The ticks made on linked pots' steps, each with what the bank has moved since. */
 function withOnLinked(document: BudgetDocument, data: AccountData, totals: ReadonlyMap<string, PlannedTotal>): BudgetDocument {
   const rows = Object.entries(document.ticks ?? {}).flatMap(([month, steps]) => Object.entries(steps).flatMap(([stepKey, tick]) => tick.onLinked ? [{ month, stepKey, tick }] : []))
   return rows.reduce((next, { month, stepKey, tick }) => {
-    const link = linkOf(data, extraPot(stepKey)?.potId ?? stepKey.slice(stepKey.lastIndexOf(':') + 1)), total = totals.get(plannedKey({ kind: 'planned', month, stepKey }))
-    if (!link) return next
-    const amountPence = total ? withSince(tick, total, goneBefore(tick, stepKey, data)) : tick.amountPence
-    const added = amountPence === tick.amountPence ? next : { ...next, ticks: { ...next.ticks, [month]: { ...next.ticks![month], [stepKey]: { ...addedTo(tick, link), amountPence } } } }
-    return withPart(added, data, { month, stepKey })
+    const link = linkOf(data, stepKey.slice(stepKey.lastIndexOf(':') + 1)), total = totals.get(plannedKey({ kind: 'planned', month, stepKey }))
+    const amountPence = total ? withSince(tick, total) : tick.amountPence
+    // In memory only: the tick goes back as it was before it's saved.
+    return !link || amountPence === tick.amountPence ? next : { ...next, ticks: { ...next.ticks, [month]: { ...next.ticks![month], [stepKey]: { ...tick, by: `${BANK_MARK}${link.provider}`, byHand: tick, amountPence } } } }
   }, document)
 }
 

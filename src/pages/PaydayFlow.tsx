@@ -8,10 +8,11 @@ import { localDate, shiftMonth } from '../domain/cardTracker'
 import { liveOn } from '../domain/liveOn'
 import { householdState } from '../domain/householdState'
 import { paydayArrivals } from '../domain/paydayCard'
-import { alreadyCovered, copyPenceOf, fundedSummary, monthFundedState, nextStepOf, paydayChanges, paySitting, stepGroups, stepOpen, stepState, type PaydayChanges, type StepGroup } from '../domain/paydayFlow'
+import { alreadyCovered, copyPenceOf, fundedSummary, monthFundedState, nextStepOf, paydayChanges, paySitting, stepGroups, stepOpen, stepState, toMake, type PaydayChanges, type StepGroup } from '../domain/paydayFlow'
 import { paydayMonths, planState, type PaydayPerson, type PaydayStepLine } from '../domain/sectionsModel'
+import { canBeNorths } from '../domain/paydayMoves'
 import { HOUSEHOLD } from '../domain/personTransfers'
-import { restoreStepTick, setStepTick } from '../domain/transferTicks'
+import { restoreStepTick, setStepTick, tickedOnLinked } from '../domain/transferTicks'
 import { tickSteps } from '../domain/transfersRun'
 import { noting, undoing, type Press } from '../domain/undo'
 import type { NeedsReviewReason } from '../domain/personTransfers'
@@ -30,12 +31,15 @@ import { PayCameIn } from './PayCameIn'
 import { MonthHeading } from './MonthHeading'
 import { planChangeRows } from './planRows'
 import { copyText } from './copyHint'
+import { isNorths, useListSettled } from './moveListWords'
+import { PaydayNorthRow } from './NorthPaydayParts'
 import { CHANGED_SINCE, madeUndo } from './placing'
 import { useAskedAgain, useOthersChanges } from './onePress'
 import { movePence, nettingText, waitsText } from './paydayText'
 import { plural, pounds } from './spendingFormat'
 import { useSharedEditing } from '../state/sharedEditing'
 import { useHeldMonth } from './useHeldMoves'
+import { paydayMove, useMarksTicks, useNorthPayday } from './useNorthPayday'
 
 type Props = {
   document: BudgetDocument
@@ -62,7 +66,7 @@ function reviewReasonText(reason: NeedsReviewReason) {
 
 /**
  * Payday: one card with every move. Yours first, each with its own Copy and Sent it and the next amount already copied;
- * a move the bank shows is ticked by it, so it has only Copy;
+ * a move the bank shows is ticked by it, so it has only Copy, and one North has under way has neither (Do my transfers offers those);
  * the other person as one line; then the moves out of each joint account, dashed until the money they need has arrived.
  * Once every move is ticked the card is the month's receipt, with Check your pots and each person's moves folded.
  */
@@ -108,8 +112,12 @@ export function PaydayFlow({ document, setDocument, month, person: routePerson, 
   const ownSteps = mine?.steps ?? []
   // Nothing is on screen until someone is sending.
   hold(viewer ? [...ownSteps, ...state.joint.steps].map(step => step.id) : [])
+  // Only what North has under way is asked about here, so nobody makes one of them again by hand.
+  const north = useNorthPayday(document, month, today, check, HOUSEHOLD, [...state.people.flatMap(row => row.steps), ...state.joint.steps].filter(step => canBeNorths(document, step)).map(step => paydayMove(document, step, check, true))), listSettled = useListSettled(north.list, []), marks = useMarksTicks()
+  /** It may be on its way, or North can't say yet. */
+  const isTaken = (step: PaydayStepLine) => isNorths(north.of(step.id)) || !!north.list.unread && toMake(step) && canBeNorths(document, step)
   // Nobody's run until someone is sending: Start never copies someone else's step, nor one with nothing left to send.
-  const run = viewer ? [...ownSteps, ...state.joint.ready ? state.joint.steps : []].filter(step => !behindIds.has(step.id) && !alreadyCovered(step) && !isStaleStep(document, step, check.stale)) : []
+  const run = viewer ? [...ownSteps, ...state.joint.ready ? state.joint.steps : []].filter(step => !behindIds.has(step.id) && !isTaken(step) && !alreadyCovered(step) && !isStaleStep(document, step, check.stale)) : []
   const next = nextStepOf(run)
   /** What the clipboard holds, and the step it was copied for. */
   const [copied, setCopied] = useState<{ id: string; pence: number } | null>(null)
@@ -149,7 +157,7 @@ export function PaydayFlow({ document, setDocument, month, person: routePerson, 
   const leave = (step: PaydayStepLine) => {
     if (again.tail(step.id)) return
     const press: Press = {}, now = new Date(), tickIn = (current: BudgetDocument) => current.ticks?.[month]?.[step.id]
-    own(() => setDocument(noting(press, current => tickSteps(current, month, [{ id: step.id, amount: step.amount }], now, signedIn ?? deviceId ?? viewer ?? undefined).document)))
+    own(() => setDocument(noting(press, current => { const { document: next, ticked } = tickSteps(current, month, [{ id: step.id, amount: step.amount }], now, signedIn ?? deviceId ?? viewer ?? undefined); return marks ? tickedOnLinked(next, month, ticked) : next })))
     again.sent(step.id)
     const takeBack = undoing(press, tickIn, (current, before) => restoreStepTick(current, month, step.id, tickIn(before)))
     showToast(`${stepName(step)} left at ${pounds(step.changedFrom!)}`, { label: 'Undo', onClick: () => own(() => { again.undone(); if (!madeUndo(setDocument, takeBack)) showToast(CHANGED_SINCE) }) })
@@ -202,7 +210,9 @@ export function PaydayFlow({ document, setDocument, month, person: routePerson, 
     const byBank = bankMakesStep(document, step), part = byBank && open && step.changedFrom !== undefined && !covered
     const notes = [nettingText(step, name, ownerOf(step) === deviceId), !joint && early ? waitingText(step) : undefined, affected.includes(step.to) && step.kind === 'send' ? 'Changed by recent edit' : undefined,
       covered ? `${pounds(copyPenceOf(step))} less is needed now` : part ? partMovedText(step) : step.changedFrom !== undefined ? `Changed, ${pounds(step.changedFrom)} already sent` : was !== undefined && sitting && open ? `Changed, was ${pounds(was)}` : undefined]
-    return <MoveStep key={step.id} stepId={step.id} text={stepText(step)} notes={notes} copyPence={copyPenceOf(step)} done={!open} state={tickedText(step, joint)} early={early} covered={covered} copied={copied?.id === step.id && copied.pence === copyPenceOf(step)} onCopy={() => void copyStep(step)} planOnly={isPlanOnly(step)} onSent={byBank && !covered ? undefined : () => tick(step, step.amount)} onUndo={step.ticked && isFromBank(step.ticked) ? undefined : () => tick(step, null)}
+    const move = north.of(step.id)
+    if (isNorths(move)) return <PaydayNorthRow key={step.id} {...{ document, north, move }} text={`Move ${pounds(move.pence)} to ${potName(step.to)}`} settled={listSettled} onDone={() => {}}/>
+    return <MoveStep key={step.id} stepId={step.id} text={stepText(step)} notes={notes} copyPence={copyPenceOf(step)} done={!open} state={tickedText(step, joint)} early={early} covered={covered} copied={copied?.id === step.id && copied.pence === copyPenceOf(step)} onCopy={() => void copyStep(step)} planOnly={isPlanOnly(step) || isTaken(step)} onSent={byBank && !covered ? undefined : () => tick(step, step.amount)} onUndo={step.ticked && isFromBank(step.ticked) ? undefined : () => tick(step, null)}
       leave={part ? `Leave it at ${pounds(step.changedFrom!)}` : undefined} onLeave={() => leave(step)}/>
   }
   const doneOf = (steps: readonly PaydayStepLine[]) => steps.filter(step => !stepOpen(step)).length

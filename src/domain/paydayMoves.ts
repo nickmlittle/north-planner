@@ -3,7 +3,6 @@ import { NEAR_DAYS } from './bankPayday'
 import { isFromBank } from './bankRecords'
 import type { BudgetDocument } from './budgetDocument'
 import { addDays, cardTracker, localDate, shiftMonth } from './cardTracker'
-import type { ExtraStep } from './liveOn'
 import { arrivalDate } from './payConfirmation'
 import { stepOpen, toMake, type PaydayMonthState } from './paydayFlow'
 import { HOUSEHOLD } from './personTransfers'
@@ -29,14 +28,6 @@ export function waitsForSends(state: PaydayMonthState, step: PaydayStepLine): Aw
   const joint = new Set(state.joint.steps.map(row => row.from))
   if (owner === HOUSEHOLD) return all.filter(row => joint.has(row.step.to) && stepOpen(row.step))
   return all.filter(row => row.personId === owner ? row.step.to === step.from && toMake(row.step) : step.waitingOn?.includes(row.step.id))
-}
-/**
- * The step to make first, for pay above or below a set amount. Money into a pot waits for its send, and for what's to come
- * out of another pot in its account. Money sent back waits for the pot it comes out of. Money out of a pot waits for nothing.
- */
-export function extraFirst(steps: readonly ExtraStep[], step: ExtraStep): ExtraStep | undefined {
-  const isOut = (row: ExtraStep) => row.kind === 'move' && row.back, isSend = (row: ExtraStep) => row.kind === 'send' && !row.back
-  return isOut(step) || isSend(step) ? undefined : steps.find(row => row.accountId === step.accountId && row.amountPence > 0 && (isOut(row) || step.kind === 'move' && isSend(row)))
 }
 
 const payers = (document: BudgetDocument, personId: string) => personId === HOUSEHOLD ? document.household.adults.map(adult => adult.id) : [personId]

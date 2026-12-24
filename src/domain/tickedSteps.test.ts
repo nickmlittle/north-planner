@@ -2,14 +2,12 @@ import { describe, expect, it } from 'vitest'
 import { bankMove, without } from '../test/bank'
 import { baselineDocument } from '../test/baseline'
 import { bankData, paidIn, withBank } from '../test/linkedHousehold'
-import { liveOnExample } from '../test/liveOnExample'
 import { editEveryMonth } from '../test/months'
 import type { BankMove } from './accountData'
 import { movedApart, movedByStep } from './bankMakes'
 import { nameMoves } from './bankMoveNames'
 import { keepBankRecords, withoutBank } from './bankRecords'
 import { decodeBudgetDocument, type BudgetDocument } from './budgetDocument'
-import { confirmCame, extraSteps, restoreExtra, tickExtra } from './liveOn'
 import { stepOpen } from './paydayFlow'
 import { paydayMonth } from './sectionsModel'
 import { tickLinked, undoSteps } from './transfersRun'
@@ -83,35 +81,5 @@ describe('a joint move into a linked pot, ticked by hand', () => {
     const old = setStepTick(base, MONTH, KEY, PENCE, new Date(at(DAY, '09:10')), 'ada')
     expect(left(old, [move('own', PENCE, '09:05')])).toBe(0)
     expect(left(raised(old, 5000), [move('rest', 5000, '09:20')])).toBe(PENCE)
-  })
-})
-
-describe('a move for pay above or below a set amount, ticked by hand', () => {
-  const DAY = '2026-12-23', MONTH = '2027-01', REST = 'ada:move:extra:rest:contractor', BACK = 'ada:move:extra:back:contractor'
-  const paid = (pence: number, saved = liveOnExample()) => confirmCame(saved, MONTH, 'ada', new Date(at(DAY, '09:30')), 'ada', pence)
-  const read = (saved: BudgetDocument, moves: BankMove[]) => withBank(saved, bankData(moves, { at: at(DAY, '20:00'), pots: ['course', 'contractor'], pence: 190000 }), DAY)
-  const stepIn = (document: BudgetDocument, key: string) => extraSteps(document, MONTH, 'ada', DAY).find(step => step.key === key)
-  const tick = (saved: BudgetDocument, key: string, time = '09:40') => tickedOnLinked(tickExtra(saved, MONTH, stepIn(saved, key)!, new Date(at(DAY, time)), 'ada'), MONTH, [key])
-  const left = (saved: BudgetDocument, key: string, moves: BankMove[] = []) => stepIn(read(saved, moves), key)?.amountPence
-  const move = (id: string, pence: number, time: string) => bankMove(id, 'contractor', pence, at(DAY, time))
-
-  it('asks only for the rest once more pay is said, and for nothing once that’s moved', () => {
-    const saved = tick(paid(560000), REST), more = paid(580000, saved)
-    expect(left(saved, REST)).toBe(0)
-    expect(left(more, REST)).toBe(20000)
-    expect(left(more, REST, [move('rest', 20000, '10:00')])).toBe(0)
-    expect(left(more, REST, [move('own', 170000, '09:35')])).toBe(20000)
-    expect(left(more, REST, [move('own', 170000, '09:35'), move('rest', 20000, '10:00')])).toBe(0)
-  })
-  it('asks for the rest out of a pot that makes pay up, once less pay is said', () => {
-    const saved = tick(paid(250000), BACK), less = paid(230000, saved)
-    expect(left(saved, BACK)).toBe(0)
-    expect(left(less, BACK, [move('own', -60000, '09:35')])).toBe(20000)
-    expect(left(less, BACK, [move('own', -60000, '09:35'), move('rest', -20000, '10:00')])).toBe(0)
-  })
-  it('goes back to the first tick when a second is undone', () => {
-    const saved = paid(590000, paid(580000, tick(paid(560000), REST))), seen = read(saved, [move('rest', 20000, '10:00')])
-    const before = seen.ticks![MONTH]![REST], again = tickExtra(seen, MONTH, stepIn(seen, REST)!, new Date(at(DAY, '11:00')), 'ada')
-    expect(withoutBank(saved, restoreExtra(again, MONTH, REST, before))).toEqual(saved)
   })
 })

@@ -23,7 +23,7 @@ type Given = { document: BudgetDocument; north: NorthPayday }
 const nameIn = (document: BudgetDocument) => (adultId: string) => document.household.adults.find(adult => adult.id === adultId)?.name ?? 'Someone'
 const potIn = (document: BudgetDocument) => (potId: string) => document.budget.pots.find(pot => pot.id === potId)?.name ?? 'a pot'
 /** "£900.00 to Bills", for one the page may no longer ask for. */
-const textIn = ({ document, north }: Given) => (transfer: Transfer) => { const place = north.placeOf({ key: '', transfer }); return `${pounds(transfer.pence)} ${place?.back ? 'from' : 'to'} ${potIn(document)(place?.potId ?? '')}` }
+const textIn = ({ document, north }: Given) => (transfer: Transfer) => { const place = north.placeOf({ key: '', transfer }); return `${pounds(transfer.pence)} to ${potIn(document)(place?.potId ?? '')}` }
 
 /** Why a move is the person's, or what stopped it. */
 export function PaydayWhy({ document, north, move }: Given & { move: ListedMove }) {
@@ -78,9 +78,9 @@ export const PaydayExtraRows = ({ document, north, settled }: Given & { settled:
 export const PaydayByHand = ({ document, north }: Given) => north.byHand
   ? <div className="funnel-by-hand card"><MovedByHand since={north.byHand.since!} moves={north.byHand.moves} nameOf={potIn(document)}/></div> : null
 
-/** The button under the list, with the line over it. `bothWays`: some go in and some come out, so there's no one total. */
-export function PaydayPress({ document, north, potId, done, bothWays = false, settled, onAnswer, onSettings }: Given & { /** Any on it, for what its bank is called. */ potId: string; done: boolean; bothWays?: boolean; settled: () => boolean; onAnswer: () => void; onSettings?: () => void }) {
+/** The button under the list, with the line over it. */
+export function PaydayPress({ document, north, potId, done, settled, onAnswer, onSettings }: Given & { /** Any on it, for what its bank is called. */ potId: string; done: boolean; settled: () => boolean; onAnswer: () => void; onSettings?: () => void }) {
   const scope = useSharedEditing()?.scope, { list } = north
-  return list.shown && <MoveListPress list={list} bank={bankName(document, potId)} total={!bothWays} left={list.moves.filter(move => move.is === 'todo' || move.is === 'plain').length} done={done} couple={document.household.adults.length > 1}
+  return list.shown && <MoveListPress list={list} bank={bankName(document, potId)} total left={list.moves.filter(move => move.is === 'todo' || move.is === 'plain').length} done={done} couple={document.household.adults.length > 1}
     {...scope ? { scope } : {}} nameOf={nameIn(document)} settled={settled} onAnswer={onAnswer} {...onSettings ? { onSettings } : {}}/>
 }

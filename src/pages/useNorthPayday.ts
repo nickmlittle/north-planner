@@ -1,7 +1,6 @@
 import { isStaleStep } from '../domain/bankMakes'
 import { seeByHand } from '../domain/byHandSeen'
 import type { BudgetDocument } from '../domain/budgetDocument'
-import type { BudgetDestination } from '../domain/monthlyBudget'
 import { paydayByHand, type MovedByHand } from '../domain/movedByHand'
 import { movedByNorth, type AskedMove, type ListedMove, type Transfer } from '../domain/northMoves'
 import { copyPenceOf, toMake } from '../domain/paydayFlow'
@@ -13,8 +12,8 @@ import { useSharedEditing } from '../state/sharedEditing'
 import type { BankCheck } from '../state/useBankCheck'
 import { useMoveList, type MoveListControls } from '../state/useMoveList'
 
-/** Where a payday move goes: into a linked pot from its account, or `back` out of one. */
-export type PaydayPlace = { accountId: string; potId: string; back?: boolean }
+/** Where a payday move goes: into a linked pot, from its account. */
+export type PaydayPlace = { accountId: string; potId: string }
 /** One North could make. `early`: its money hasn't arrived, or it can't be asked for now. `ticked`: by a person, so any more is theirs to make. */
 export type PaydayMove = PaydayPlace & { key: string; /** What's left of it. */ pence: number; is: 'todo' | 'early' | 'ticked' | 'made' }
 
@@ -71,19 +70,17 @@ export const paydayMove = (document: BudgetDocument, step: PaydayStepLine, check
 export function useNorthPayday(document: BudgetDocument, month: string, today: string, check: BankCheck, person: string, moves: readonly PaydayMove[]): NorthPayday {
   const bank = useBank(), scope = useSharedEditing()?.scope, rows = bank?.rows, transfers = scope && rows?.transfers, on = useMovesMoney() && !transfers?.kept
   const from = paydayFrom(document, month, person), isOpen = isPaydayOpen(document, month, person, today), moved = check.moved(month)
-  const endsOf = ({ accountId, potId, back }: PaydayPlace) => {
-    const account: BudgetDestination = { kind: 'account', accountId }, pot: BudgetDestination = { kind: 'pot', potId }
-    return rows && scope ? moveEnds(rows, document, scope, back ? pot : account, back ? account : pot) : { way: 'theirs' as const }
+  const endsOf = ({ accountId, potId }: PaydayPlace) => rows && scope ? moveEnds(rows, document, scope, { kind: 'account', accountId }, { kind: 'pot', potId }) : { way: 'theirs' as const }
+  /** The account one leaves. One with a main pot goes by that pot. */
+  const accountIn = ({ from: end }: Transfer) => { const at = rows && placeAt(rows, document, end); return at?.kind === 'pot' ? document.budget.pots.find(row => row.id === at.potId)?.accountId : at?.accountId }
+  const placeIn = (transfer: Transfer): PaydayPlace | undefined => {
+    const accountId = accountIn(transfer), pot = rows && placeAt(rows, document, transfer.to)
+    return accountId && pot?.kind === 'pot' ? { accountId, potId: pot.potId } : undefined
   }
-  const placeIn = ({ from: out, to }: Transfer): PaydayPlace | undefined => {
-    const [pot, account] = (out.kind === 'pot' ? [out, to] : [to, out]).map(end => rows && placeAt(rows, document, end))
-    // An account with a main pot goes by that pot.
-    const accountId = account?.kind === 'pot' ? document.budget.pots.find(row => row.id === account.potId)?.accountId : account?.accountId
-    return pot?.kind === 'pot' && accountId ? { accountId, potId: pot.potId, ...out.kind === 'pot' ? { back: true } : {} } : undefined
-  }
-  const accounts = new Set(moves.map(move => move.accountId)), ours = (row: Transfer) => { const place = placeIn(row); return place ? accounts.has(place.accountId) : row.adultId === scope?.adultId }
-  /** Shown whatever has changed since. */
-  const isOut = (ends: Pick<AskedMove, 'from' | 'to'>) => !!transfers?.list.some(row => ['moving', 'confirming', 'half-made', 'unsure'].includes(row.state) && row.from.sourceId === ends.from?.sourceId && row.to.sourceId === ends.to?.sourceId)
+  // By its account, because its pot may have been unlinked since.
+  const accounts = new Set(moves.map(move => move.accountId)), ours = (row: Transfer) => { const accountId = accountIn(row); return accountId ? accounts.has(accountId) : row.adultId === scope?.adultId }
+  /** Shown whatever has changed since, because it may have gone. */
+  const isOut = (ends: Pick<AskedMove, 'from' | 'to'>) => !!transfers?.list.some(row => (['moving', 'confirming', 'half-made', 'unsure'].includes(row.state) || row.state === 'failed' && !row.canLeave) && row.from.sourceId === ends.from?.sourceId && row.to.sourceId === ends.to?.sourceId)
   const asked = moves.flatMap((move): AskedMove[] => {
     const ends = endsOf(move), at = moved.get(move.key)?.at
     // One left to the person on an earlier payday is asked for again on this one.
