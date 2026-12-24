@@ -25,6 +25,8 @@ export const LEFT_OUT = {
   accountsChanging: 'a person’s own account, two accounts in a list, disconnecting, deleting, leaving, unlinking and closed pots',
   unreadableConnection: 'a bank not read for an hour, an approval that has run out and reads that are slow',
   equalAmounts: 'two steps due at the same amount',
+  otherAmountMeanwhile: 'a different amount into the same pot while an earlier move there is unclear, after the budget changed: the page mustn’t offer it',
+  faultsNorthLogs: 'a fault North catches and logs, unless it came from the database',
   slowWaysOn: 'something stuck for up to two hours and then free',
 };
 const MINUTE = 60_000, LATEST_RECORD = 9 * MINUTE;
@@ -96,7 +98,7 @@ async function sequence({ bank, db, deps }, { ada, ben, ids, connections, seed, 
     return true;
   };
   const drain = async () => { for (let steps = 0; await step(); steps += 1) if (steps > 20_000) fail('stuck: a request never ends'); };
-  const begin = async (name, work) => { const actor = { name }; who.run(actor, () => { work().catch(error => { actor.failed = error; note(`${name} threw ${error.message}`); }); }); await quiet(); return actor; };
+  const begin = async (name, work) => { const actor = { name }; who.run(actor, () => { work().catch(error => { if (!wrong && error.code !== '55000' && error.message !== 'The lock was lost') try { fail(`the request to ${name} broke: ${error.message}`); } catch { /* Raised at the next step. */ } }); }); await quiet(); return actor; };
 
   const busy = async work => { running += 1; try { return await work(); } finally { running -= 1; } };
   const database = { query: async (text, values) => {
