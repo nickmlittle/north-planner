@@ -29,7 +29,7 @@ export function aboutWords({ name, movesPots }: Pick<ProviderInfo, 'name' | 'mov
     terms: [
       ['What North reads', `Your accounts and pots, their balances, and the last ${READS_DAYS} days of transactions.`],
       ['Who can see it', others.length ? `${all} ${both} see the joint account and its pots. Only you see your own account and pots, until you link one to North. Then you ${both} see its balance, and a linked pot’s moves.` : 'Only you, until someone else joins your household.'],
-      ['What North can do', movesPots ? `For now, North only reads. ${name}’s access would also let an app move money between your account and its pots, but never pay anyone else. Those moves are planned for later. They’ll be off until you turn them on, and nothing will move unless you press a button.` : 'North only reads.'],
+      ['What North can do', movesPots ? 'North reads your balances and pot moves. If you turn on moving money, it can also move money between your pots, each time you press Move. It’s off until you turn it on, and North can never pay anyone.' : 'North only reads.'],
       ['How to stop', `Disconnect in Settings whenever you like. ${LEAVING}`],
     ],
     note: 'Your figures in North stay as they are until you press Finish at the end.',

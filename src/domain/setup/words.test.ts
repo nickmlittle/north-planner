@@ -12,7 +12,7 @@ it('says what connecting does before anything is asked of the bank, and names wh
   expect(terms).toEqual([
     ['What North reads', 'Your accounts and pots, their balances, and the last 89 days of transactions.'],
     ['Who can see it', 'You and Ben both see the joint account and its pots. Only you see your own account and pots, until you link one to North. Then you both see its balance, and a linked pot’s moves.'],
-    ['What North can do', 'For now, North only reads. Monzo’s access would also let an app move money between your account and its pots, but never pay anyone else. Those moves are planned for later. They’ll be off until you turn them on, and nothing will move unless you press a button.'],
+    ['What North can do', 'North reads your balances and pot moves. If you turn on moving money, it can also move money between your pots, each time you press Move. It’s off until you turn it on, and North can never pay anyone.'],
     ['How to stop', 'Disconnect in Settings whenever you like. Your pots go back to balances you type and moves you tick, and nothing already done is lost.'],
   ])
   expect(aboutWords(monzo, []).terms[1]![1]).toBe('Only you, until someone else joins your household.')

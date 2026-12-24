@@ -273,3 +273,8 @@ it('keeps a sorting rule’s edit open when the budget changed under it', async 
   expect(screen.getByLabelText('Matching text')).toHaveValue('CAFE')
   expect(screen.getByRole('alert')).toHaveTextContent('didn’t save it to the shared budget')
 })
+
+it('opens Accounts & pots for an address that names Moving money', () => {
+  render(<SettingsPage document={household()} setDocument={() => {}} section="moving-money" setupComplete status="Saved" warning=""/>)
+  expect(screen.getByRole('navigation', { name: 'Breadcrumb' })).toHaveTextContent('Accounts & pots')
+})

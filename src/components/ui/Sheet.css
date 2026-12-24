@@ -92,6 +92,7 @@
 .north-foundation.sheet .sheet-header { border-bottom-color: var(--divider); }
 /* Plan's sheets and the confirmations. The item and income editors open beside the list, at the page's right edge, or from the bottom. */
 .plan-sheet .sheet-body, .confirm-dialog .sheet-body { padding-block: var(--space-4); }
+.confirm-dialog-body { display: grid; gap: var(--space-3); }
 .sheet-overlay[data-placement=edge] > .plan-sheet { width: min(400px, 100%); }
 .plan-sheet.sheet--panel { position: sticky; inset-block-start: var(--space-5); max-height: calc(100dvh - 8.5rem); border-radius: var(--radius-card); }
 .plan-sheet.sheet--panel .form-pair--words { grid-template-columns: minmax(0, 1fr); gap: var(--space-4); }

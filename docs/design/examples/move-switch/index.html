@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Turning on moving money · North design example</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="../fonts/fonts.css">
+<link rel="stylesheet" href="../tokens.css">
+<link rel="stylesheet" href="../shell.css">
+<link rel="stylesheet" href="../components.css">
+<style>
+body { display: block; }
+.idx { max-width: 720px; margin: 0 auto; padding: var(--space-6) var(--space-4); display: flex; flex-direction: column; gap: var(--space-5); }
+.idx h1 { font: 700 28px/35px var(--font-ui); }
+.idx h2 { font: var(--type-heading); }
+.idx ul { margin-block-start: var(--space-2); background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-card); }
+.idx li + li { border-top: 1px solid var(--divider); }
+.idx a { display: block; padding: var(--space-3) var(--space-4); text-decoration: none; min-height: var(--target); }
+.idx a:hover strong { text-decoration: underline; }
+.idx strong { display: block; font-weight: 600; }
+</style>
+</head>
+<body>
+<main class="idx">
+  <h1>Turning on moving money</h1>
+  <p class="supporting">Built in the app. In Settings › Accounts &amp; pots, each adult turns on North moving money for themselves, and either can stop it. The buttons play it through. Each page is responsive: open it at 375, 1440 and 2000 wide. The list of accounts above Connections is left out. Synthetic figures.</p>
+  <section><h2>In Settings, with a sheet</h2><ul>
+    <li><a href="switch.html?state=off"><strong>Off</strong><span class="supporting">A row for each adult, and Turn on only on your own</span></a></li>
+    <li><a href="switch.html?state=ask"><strong>Turning it on</strong><span class="supporting">What it allows, what it never does, the limits and how to stop</span></a></li>
+    <li><a href="switch.html?state=signin"><strong>Sign in again</strong><span class="supporting">Only when they last signed in more than 10 minutes ago. The three ways North’s sign-in has</span></a></li>
+    <li><a href="switch.html?state=sent"><strong>The link has been sent</strong><span class="supporting">Nothing is on yet</span></a></li>
+    <li><a href="switch.html?state=sent-app"><strong>The same, in the app on an iPhone’s home screen</strong><span class="supporting">The link opens in Safari, so it’s finished there</span></a></li>
+    <li><a href="switch.html?state=back"><strong>Signed in again</strong><span class="supporting">Signing in alone never turns it on, so there’s still one press</span></a></li>
+    <li><a href="switch.html?state=failed"><strong>Google didn’t start</strong><span class="supporting">Says so, and offers the same ways again</span></a></li>
+    <li><a href="switch.html?state=late"><strong>Signed in too long ago</strong><span class="supporting">They came back after more than 10 minutes</span></a></li>
+    <li><a href="switch.html?state=on"><strong>On for you, off for Ben</strong><span class="supporting">The limits stay in view</span></a></li>
+    <li><a href="switch.html?state=other"><strong>On for Ben, off for you</strong><span class="supporting">You can still stop it for both</span></a></li>
+    <li><a href="switch.html?state=both"><strong>On for both</strong><span class="supporting">Turn off is yours alone. Turn off for both is under the rows</span></a></li>
+    <li><a href="switch.html?state=ben"><strong>On for Ada, on Ben’s screen</strong><span class="supporting">Turn on for yourself, or turn it off for both</span></a></li>
+    <li><a href="switch.html?state=stop"><strong>Turning it off for both</strong><span class="supporting">One question, because it changes someone else’s too. Turning off just yours has none</span></a></li>
+    <li><a href="switch.html?state=stuck"><strong>Turning off didn’t go through</strong><span class="supporting">Still on, and the other way to stop it</span></a></li>
+    <li><a href="switch.html?state=stuck-unread"><strong>Turning off didn’t reach North</strong><span class="supporting">Says it may still be on, with no row claiming either</span></a></li>
+    <li><a href="switch.html?state=unread"><strong>North can’t read who has it on</strong><span class="supporting">Neither on nor off, and no button</span></a></li>
+    <li><a href="switch.html?state=approve"><strong>Monzo needs approving again</strong><span class="supporting">It stays on, and says nothing can move</span></a></li>
+    <li><a href="switch.html?state=stop-all"><strong>Stopping everything</strong><span class="supporting">The question says it turns moving money off too</span></a></li>
+    <li><a href="switch.html?state=paused"><strong>Bank updates are stopped</strong><span class="supporting">Off for both, and starting updates again doesn’t bring it back</span></a></li>
+    <li><a href="switch.html?state=disconnect"><strong>Disconnecting</strong><span class="supporting">The question says it turns off your own</span></a></li>
+    <li><a href="switch.html?state=solo"><strong>Only Ada has connected Monzo</strong><span class="supporting">Ben has nothing to turn on, because each adult moves money through their own connection</span></a></li>
+    <li><a href="switch.html?state=solo-ben"><strong>The same, on Ben’s screen</strong><span class="supporting">No Turn on, but Ben can still stop it</span></a></li>
+    <li><a href="switch.html?state=none"><strong>No linked pots</strong><span class="supporting">One line. With no bank connected at all, the section isn’t there</span></a></li>
+    <li><a href="switch.html?state=one"><strong>One adult</strong><span class="supporting">Nothing about anyone else</span></a></li>
+  </ul></section>
+</main>
+</body>
+</html>

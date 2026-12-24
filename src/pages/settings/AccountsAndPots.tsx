@@ -23,7 +23,7 @@ import { connectable } from '../../domain/providers'
 import { useFormEdit, useSharedEditing } from '../../state/sharedEditing'
 import type { EditBase } from '../../state/useSharedHouseholdBudget'
 
-type Props = { document: BudgetDocument; setDocument: Dispatch<SetStateAction<BudgetDocument>>; notify: (message: string) => void; onSetup?: OpenSetup }
+type Props = { document: BudgetDocument; setDocument: Dispatch<SetStateAction<BudgetDocument>>; notify: (message: string) => void; onSetup?: OpenSetup; /** The signed-in person's. */ email?: string; /** Opened at Moving money. */ toMovingMoney?: boolean }
 type Editing = { kind: 'account'; account?: BudgetAccount } | { kind: 'pot'; pot: BudgetPot } | { kind: 'add-pot' }
 const countLabel = (count: number, singular: string) => `${count} ${singular}${count === 1 ? '' : 's'}`
 /** What still refers to a pot, in words: "2 plan items, 1 saved scenario". */
@@ -123,7 +123,7 @@ function AddPotForm({ document, formId, onSave, onPlanChange }: { document: Budg
  * Settings › Accounts & pots: one list, ordered by owner (Joint, then each adult, then any needing an owner), with
  * each account's pots under it and their spending settings in words. Each row is the button that edits it, in a Sheet.
  */
-export function AccountsAndPots({ document, setDocument, notify, onSetup = () => {} }: Props) {
+export function AccountsAndPots({ document, setDocument, notify, onSetup = () => {}, email, toMovingMoney = false }: Props) {
   const formId = useId()
   const [editing, setEditing] = useState<Editing | null>(null)
   const [creates, setCreates] = useState(0)
@@ -176,7 +176,7 @@ export function AccountsAndPots({ document, setDocument, notify, onSetup = () =>
           <ListRow title={pot.name} meta={potMeta(pot)} trailing={potTrailing(pot) && <span className="settings-row-note">{potTrailing(pot)}</span>} onOpen={() => open({ kind: 'pot', pot })}/>
         </li>),
       ])}</ul>}
-    {scope && offered && connectable(offered).length > 0 && <Connections document={document} scope={scope} offered={offered} notify={notify} onSetup={onSetup}/>}
+    {scope && offered && connectable(offered).length > 0 && <Connections document={document} scope={scope} offered={offered} notify={notify} onSetup={onSetup} email={email} toMovingMoney={toMovingMoney}/>}
     {editing && <Sheet className="north-foundation settings-editor" title={sheetTitle} onClose={close} footer={<>
       {editing.kind === 'pot' && <button type="button" className="button button--quiet card-settings-remove-card" onClick={() => { setDeleting({ pot: editing.pot, base }); close() }}>Delete</button>}
       <button type="button" className="button button--quiet" onClick={close}>Cancel</button>

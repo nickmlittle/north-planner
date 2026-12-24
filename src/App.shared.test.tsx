@@ -9,7 +9,7 @@ import { openAdd } from './pages/PlanScreen.testkit'
 import { readFileSync } from 'node:fs'
 import { decodeBudgetDocument, type BudgetDocument } from './domain/budgetDocument'
 import { accountRows, at as onTheDay, household } from './test/oneUpdate'
-import { scopedHistory, historyScope, clearSignedInNavigation } from './state/signedInNavigation'
+import { scopedHistory, historyScope, clearSignedInNavigation, rememberTurningOn } from './state/signedInNavigation'
 
 type Session = { user: { id: string; email: string } } | null
 const auth = vi.hoisted(() => ({
@@ -515,4 +515,20 @@ it('clears the bank’s rows from the device at sign-out, and when the household
   fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
   await screen.findByRole('heading', { name: 'This household is unavailable' })
   expect(keptKeys()).toHaveLength(0)
+})
+
+it('leaves the way back to the tab an email link opens, when this one hears of the sign-in first', async () => {
+  const at = (last_sign_in_at: string, event: string) => act(async () => auth.emit(event, { user: { ...session('user-1')!.user, last_sign_in_at } }))
+  render(<StrictMode><App/></StrictMode>)
+  await at('first', 'INITIAL_SESSION')
+  await householdName()
+  rememberTurningOn('user-1', 'first')
+  await at('second', 'SIGNED_IN')
+  expect(localStorage.getItem('north.returnRoute')).toContain('section=moving-money')
+  // The link's own tab opens at North's plain address.
+  cleanup()
+  window.history.replaceState(null, '', '/')
+  render(<StrictMode><App/></StrictMode>)
+  await at('second', 'INITIAL_SESSION')
+  expect(window.location.search).toBe('?view=settings&section=moving-money')
 })

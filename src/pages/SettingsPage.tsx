@@ -3,7 +3,7 @@ import type { BudgetDocument } from '../domain/budgetDocument'
 import { cardTracker, localDate } from '../domain/cardTracker'
 import { Breadcrumb, ListRow, PageHeader, Section, useMobilePresentation, useToast } from '../components/ui'
 import { longDayDate } from '../formatting/date'
-import type { SettingsSection } from '../state/navigation'
+import type { SettingsPlace, SettingsSection } from '../state/navigation'
 import { useSharedEditing } from '../state/sharedEditing'
 import { CardSettings } from './CardSettings'
 import { HouseholdFields } from './HouseholdSetup'
@@ -21,8 +21,8 @@ import './SettingsPage.css'
 type Props = {
   document: BudgetDocument
   setDocument: Dispatch<SetStateAction<BudgetDocument>>
-  /** The section showing; none is the list on phones and Household on desktop. */
-  section?: SettingsSection | null
+  /** The section showing; none is the list on phones and Household on desktop. Moving money opens Accounts & pots at it. */
+  section?: SettingsPlace | null
   /** Pushes `section` (null: back to the list on phones). */
   onSelectSection?: (section: SettingsSection | null) => void
   /** Opens setting up a bank: this provider, or this connection to approve again. */
@@ -61,7 +61,7 @@ export function SettingsPage({ document, setDocument, section = null, onSelectSe
   const { show, toast } = useToast()
   const tracker = cardTracker(document)
   const { budget, household } = document
-  const current: SettingsSection | null = !setupComplete ? 'household' : section ?? (mobile ? null : 'household')
+  const current: SettingsSection | null = !setupComplete ? 'household' : section === 'moving-money' ? 'accounts' : section ?? (mobile ? null : 'household')
   const label = SETTINGS_SECTIONS.find(row => row.key === current)?.label ?? 'Settings'
   const storedPerson = useStoredTransferPerson()
   const signedInId = useSharedEditing()?.adultId
@@ -96,7 +96,7 @@ export function SettingsPage({ document, setDocument, section = null, onSelectSe
 
   const body = (key: SettingsSection): ReactNode => {
     if (key === 'household') return <HouseholdFields document={document} setDocument={setDocument} notify={show}/>
-    if (key === 'accounts') return <AccountsAndPots document={document} setDocument={setDocument} notify={show} onSetup={onSetup}/>
+    if (key === 'accounts') return <AccountsAndPots document={document} setDocument={setDocument} notify={show} onSetup={onSetup} email={email} toMovingMoney={section === 'moving-money'}/>
     if (key === 'cards') return <CardSettings document={document} setDocument={setDocument} notify={show}/>
     if (key === 'rules') return <RulesPanel document={document} setDocument={setDocument} notify={show}/>
     return <SignInAndDevice document={document} status={status} warning={warning} email={email} onSignOut={onSignOut}/>
