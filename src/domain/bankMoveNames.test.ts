@@ -700,11 +700,13 @@ it('keeps every move once, and names the same, for any mix of them', () => {
   expect([...seen].sort()).toEqual(['answered', 'between-pots', 'bill', 'covered-by-tick', 'pay-card', 'payday', 'set-aside', undefined])
 })
 
-it('counts payday money and money by way of the main balance once each, for any mix of them', () => {
-  let seed = 23122
+// One run of 150, in batches that each start where the last one ends, so a slow CI runner stays well inside Vitest's 5 seconds for each.
+const seen = { joined: 0, doubted: 0, part: 0, over: 0 }
+it.each([23122, 880012499, 1408928182, 1365717292, 1790812915])('counts payday money and money by way of the main balance once each, for any mix of them (from %i)', from => {
+  let seed = from
   const random = (below: number) => { seed = seed * 48271 % 2147483647; return Math.floor(seed / 2147483647 * below) }
-  const DAY = 86_400_000, INTO = ['bills', 'groceries', 'holidays'], seen = { joined: 0, doubted: 0, part: 0, over: 0 }
-  for (let round = 0; round < 150; round++) {
+  const DAY = 86_400_000, INTO = ['bills', 'groceries', 'holidays']
+  for (let round = 0; round < 30; round++) {
     const document = withCard([0, 1, 2, 3].map(index => bought(`t${index}`, `2026-12-0${index + 1}`, [3000, 4000, 700][random(3)]!, random(4) ? pot(INTO[random(3)]!) : { kind: 'account', accountId: 'joint' })))
     const moves = Array.from({ length: 1 + random(9) }, (_, index): BankMove[] => {
       const id = `m${index}`, start = Date.parse(on('2026-11-25')) + random(13 * 24 * 60) * 60_000, time = (after = 0) => new Date(start + after).toISOString(), pence = [3000, 4000][random(2)]!, potId = INTO[random(3)]!
@@ -745,6 +747,8 @@ it('counts payday money and money by way of the main balance once each, for any 
     }
     expect(withoutBank(document, next)).toStrictEqual(document)
   }
+})
+it('met enough of each', () => {
   expect(Object.entries(seen).filter(([, count]) => count < 3)).toEqual([])
 })
 
