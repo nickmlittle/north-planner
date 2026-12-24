@@ -719,6 +719,40 @@ export const stories = [
     assert.deepEqual([(await states()).length, put().length], [2, 4]);
   }],
 
+  ['someone who leaves the household and comes back can still end a move in their own account', async made => {
+    const { bank, deps, join, leave, signIn } = made;
+    const { ada, ben, age, ask, press, see, settle, move } = await ready(made);
+    bank.next = ['silent'];
+    const one = move('acc_ada', 'pot_lunch', 600);
+    await press(ada, [one]);
+    await settle();
+    await leave(ada);
+    const back = await join('ada'), connectionId = await signIn(back);
+    await age(11 * 60_000);
+    await prompt(deps, connectionId);
+    const [row] = (await see(back)).transfers.list;
+    assert.deepEqual([row.id, row.can_retry, row.can_leave], [one.id, false, true]);
+    assert.deepEqual(await ask(ben, 'leave', { transfer_id: one.id }), { refused: 'unavailable' });
+    assert.deepEqual(await ask(back, 'leave', { transfer_id: one.id }), { left: true });
+  }],
+
+  ['two equal amounts into one pot are made in one press, and wait for each other in two', async made => {
+    const { bank, deps } = made;
+    const { ada, connectionId, press, send, settle, states, move, put } = await ready(made);
+    const equal = [move('acc_joint', 'pot_food', 2_000), move('pot_bills', 'pot_food', 2_000)];
+    await press(ada, equal);
+    await settle();
+    assert.deepEqual([await states(), put().length], [['done', 'done'], 3]);
+    // The first is unclear, so the same amount into the same pot has to wait. Another amount doesn't, nor does the main balance count as the same place.
+    bank.next = ['silent'];
+    await send(ada, [move('acc_joint', 'pot_food', 1_500)]);
+    await prompt(deps, connectionId);
+    const same = move('pot_bills', 'pot_food', 1_500);
+    assert.deepEqual(await send(ada, [same]), { refused: 'already-moving', id: same.id });
+    assert.deepEqual(await send(ada, [move('pot_bills', 'pot_food', 1_501)]), { started: true });
+    assert.deepEqual(await send(ada, [move('acc_joint', 'pot_bills', 1_500)]), { started: true });
+  }],
+
   ['deleting what the bank said doesn’t shorten the wait before a new key', async made => {
     const { bank, deps, signIn } = made;
     const { ada, connectionId, age, ask, press, send, settle, link, move, moving, put } = await ready(made);

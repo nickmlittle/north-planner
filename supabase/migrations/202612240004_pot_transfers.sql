@@ -222,7 +222,7 @@ returns jsonb language sql stable set search_path = '' as $$
         'reason', case when shown.state in ('not-moved', 'failed', 'half-made', 'unsure') and (account.joint or account.owner_membership_id = target_membership) then transfer.reason end,
         'can_retry', shown.state in ('failed', 'half-made') and transfer.membership_id = target_membership and connection.state <> 'ended' and not private.made_by_hand(transfer),
         -- Leaving it reads the bank first, so only the time matters here.
-        'can_leave', shown.state in ('failed', 'half-made', 'unsure') and (transfer.membership_id = target_membership or account.joint) and not exists (
+        'can_leave', shown.state in ('failed', 'half-made', 'unsure') and (account.owner_membership_id = target_membership or account.joint) and not exists (
           select from private.transfer_halves as sent where sent.transfer_id = transfer.id and sent.attempted_at is not null and sent.seen_at is null
             and not private.half_is_settled(sent, true, clock_timestamp())),
         'bank_moves', (select coalesce(jsonb_agg(jsonb_build_object('source_account_id', account.id, 'provider_id', half.bank_move_id) order by half.half), '[]')
@@ -576,7 +576,8 @@ begin
   end if;
   select held.* into transfer from private.pot_transfers as held where held.id = target_transfer and held.household_id = target_household for update;
   perform 1 from private.source_accounts as account
-    where account.id = transfer.source_account_id and (account.joint or transfer.membership_id = target_membership);
+    -- Whose account it is now: someone who left and came back has a new membership, and what they sent still has to end.
+    where account.id = transfer.source_account_id and (account.joint or account.owner_membership_id = target_membership);
   if not found then
     return '{"refused":"unavailable"}';
   elsif transfer.ended = 'left' then

@@ -15,12 +15,17 @@ import { handleTransfers } from '../supabase/functions/_shared/transferHandlers.
 import { databaseTransfers } from '../supabase/functions/_shared/transferStore.ts';
 import { ORIGIN, ready, token } from './transfer-stories.mjs';
 
-/** What is known and accepted, and so never made to happen here. */
+/** What is known and accepted, and so never made to happen here, and then what this can't show and other tests do or nothing does. */
 export const LEFT_OUT = {
-  handMoveNotListedYet: 'a move by hand after North has looked at the bank and before its call is listed',
+  handMoveNotListedYet: 'a move by hand after North has looked at the bank and before its call is listed, or one the bank lists late',
   recordTenMinutesLate: 'a move of North’s that the bank takes over ten minutes to list',
   finishAfterPutBack: 'finishing a half-made move whose money was since put back by hand: the page mustn’t offer it',
   budgetChangedMidList: 'the budget changing after a press doesn’t stop the rest of that list',
+  realOverlap: 'two requests in the database at the same moment: everything here is one connection and is never committed',
+  accountsChanging: 'a person’s own account, two accounts in a list, disconnecting, deleting, leaving, unlinking and closed pots',
+  unreadableConnection: 'a bank not read for an hour, an approval that has run out and reads that are slow',
+  equalAmounts: 'two steps due at the same amount',
+  slowWaysOn: 'something stuck for up to two hours and then free',
 };
 const MINUTE = 60_000, LATEST_RECORD = 9 * MINUTE;
 const MAIN = 'acc_joint';
@@ -105,6 +110,8 @@ async function sequence({ bank, db, deps }, { ada, ben, ids, connections, seed, 
         return answered;
       } catch (error) {
         await db.query('rollback to savepoint asked; release savepoint asked');
+        // Losing a lock that ran out is the one thing the database is meant to object to.
+        if (error.code !== '55000') fail(`the database refused: ${error.message}`);
         throw error;
       }
     });

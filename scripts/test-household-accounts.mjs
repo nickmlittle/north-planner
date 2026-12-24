@@ -182,7 +182,10 @@ for (const [name, tell] of transferStories) await story(connection, name, tell);
 
 // The same few each time, which between them meet the ways a move was once sent twice. A longer run takes a new seed.
 const { NORTH_SEED: seed = '2000', NORTH_SEQUENCES: count = '20' } = process.env;
-await story(connection, `random orders of events, ${count} from seed ${seed}, move no step twice and leave nothing stuck`, made => runSequences(made, { seed: Number(seed), count: Number(count) }));
+await story(connection, `random orders of events, ${count} from seed ${seed}, move no step twice and leave nothing stuck`, async made => {
+  const { tally } = await runSequences(made, { seed: Number(seed), count: Number(count) });
+  if (Number(count) >= 20) for (const met of ['bank no-answer', 'bank accepted listed late', 'bank without key', 'by hand', 'transfer changed', 'send changed', 'retry ok', 'leave ok', 'stop ok', 'transfer turned-off']) assert.ok(tally[met], `never met: ${met}`);
+});
 
 const people = {};
 const line = settings => createClient(status.API_URL, settings.key, { auth: { persistSession: false, autoRefreshToken: false } });
