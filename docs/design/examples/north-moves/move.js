@@ -3,7 +3,7 @@
 // screen: amex (Moves), own (your payday moves) or joint (the joint pot moves).
 // state, by what a person would read, with #20's own states beside it:
 //   before · hand (something moved by hand since, so it asks once) · ticked (answered, with one ticked) · waiting (own, joint) · moving (moving, confirming) · ben (Ben pressed) · done · alldone (amex)
-//   half (half-made) · unsure (unsure; the rest, not reached, can be pressed again) · refused (not-moved, too little money) · failed (failed)
+//   half (half-made; on amex the rest wait) · lefthalf (amex: one left part-way, now listed as North's own) · unsure (unsure; on amex the rest wait) · refused (not-moved, too little money) · failed (failed)
 //   left (left) · cant (never North's) · overmove, overday, changed (the whole list refused) · stopped (Stop after this one)
 //   changedme (you moved one on another device) · approve (approve-again) · off, halfoff (turned-off, and with a move half made)
 //   Settings, where moving money is turned on, isn't drawn here.
@@ -36,11 +36,12 @@ const MOVES = {
 // Over the £10,000 limit for one move, which takes a bigger move than these screens usually have.
 if (state === 'overmove') MOVES[screen][0] = { amex: { pence: 1040000, pot: 'Holidays', rows: [['VILLA AZUL', 10400]] }, own: { pence: 1200000, pot: 'Tax savings' }, joint: { pence: 1200000, pot: 'House deposit' } }[screen]
 // What the bank shows was moved by hand and North hasn't already counted, since the last Amex moves or since payday's own days began.
-const HAND = !['hand', 'ticked'].includes(state) ? [] : {
+const HAND = state === 'lefthalf' ? [['Out of Spending, by North', '14 December, not seen to arrive', 6600]] : !['hand', 'ticked'].includes(state) ? [] : {
   amex: [['Into the Amex pot', '14 December', 8420], ['Out of Groceries', '14 December', 9000]],
   own: [['Into Holidays', '22 December', 50000]],
   joint: [['Into Bills', '22 December', 15000], ['Into Groceries', '22 December', 70000]],
 }[screen]
+if (state === 'lefthalf') state = 'hand'
 const moves = MOVES[screen].map((m) => ({ ...m, is: 'todo' }))
 const into = screen === 'amex'
 const text = (m) => `${money(m.pence / 100)} ${into ? 'from' : 'to'} ${m.pot}`
@@ -50,8 +51,9 @@ const mark = (...list) => list.forEach((is, i) => { moves[i].is = is })
 if (state === 'moving' || state === 'ben') mark('moved', 'moving', ...Array(last - 1).fill('held'))
 if (state === 'done' || state === 'alldone') moves.forEach((m) => { m.is = 'moved' })
 if (state === 'half' || state === 'halfoff') mark('moved', 'half')
+if (state === 'half' && into) mark('moved', 'half', 'held')
 if (['changed', 'changedme', 'approve', 'off', 'stopped'].includes(state)) mark('moved')
-if (state === 'unsure') mark(...(screen === 'own' ? ['unsure'] : ['moved', 'unsure']))
+if (state === 'unsure') mark(...(screen === 'own' ? ['unsure'] : ['moved', 'unsure', ...into ? ['held'] : []]))
 if (state === 'refused' || state === 'failed') { moves.forEach((m) => { m.is = 'moved' }); moves[into ? 0 : last].is = state }
 if (state === 'ticked') moves[{ amex: 0, own: 1, joint: 4 }[screen]].is = 'ticked'
 if (state === 'waiting') moves.forEach((m) => { m.is = 'early' })
@@ -65,6 +67,7 @@ if (state === 'cant' && screen === 'joint') give(moves[last], 'This pot isn’t 
 if (state === 'cant' && into) moves.length = 0
 
 const WHY = {
+  held: () => { const first = all('half')[0] ?? all('unsure')[0]; return first && `Waits for the ${text(first)}.` },
   half: (m) => `It left ${m.pot} but isn’t in the Amex pot yet. The ${money(m.pence / 100)} is in Monzo Joint’s main balance.`,
   failed: (m) => `Monzo said no, so nothing moved. If ${m.pot} is locked, move it in Monzo.`,
   unsure: () => 'Monzo hasn’t said if this went. North is checking, so don’t move it yourself yet.',
@@ -99,7 +102,7 @@ function row(m) {
       + (state !== 'hand' && (all('todo').length > 1 || stuck()) ? `<button type="button" class="button button--outline button--small step__sent" aria-describedby="${id}" data-move="${i}">Move</button>` : '')
       + (isOpen ? `<div class="step__open">${rows}</div>` : '')
   }
-  if (m.is === 'failed') rest = `<span class="step__actions"><button type="button" class="button button--quiet" data-leave="${i}">Leave it to me</button></span>`
+  if (m.is === 'failed' || m.is === 'half' && into && !OFF()) rest = `<span class="step__actions"><button type="button" class="button button--quiet" data-leave="${i}">Leave it to me</button></span>`
   if (m.is === 'refused' && into) rest = '<span class="step__actions"><button type="button" class="button button--quiet">Find £24.10</button></span>'
   return `<li class="step step--${kind}">${line}${rest}</li>`
 }
@@ -185,12 +188,14 @@ app.addEventListener('change', (event) => {
   const i = event.target.dataset.tick
   if (!i) return
   moves[i].is = event.target.checked ? 'ticked' : 'todo'
+  // Nothing is left to ask about.
+  if (into && state === 'hand' && moves.every(settled)) state = 'ticked'
   render()
   document.querySelector(`[data-tick="${i}"]`)?.focus()
 })
 const SINCE = { amex: '12 December', own: '20 December', joint: '20 December' }[screen]
 const byHand = () => HAND.length ? `<h3 class="hand__name">Moved by hand since ${SINCE}</h3><ul class="hand">${HAND.map(([what, day, pence]) => `<li><span class="hand__what"><span>${what}</span><span class="supporting">${day}</span></span><span>${money(pence / 100)}</span></li>`).join('')}</ul>` : ''
-const TICK = 'Tick any that are already done.'
+const TICK = `Tick any that are already done.${into ? ' If only part of one is, move the rest yourself first.' : ''}`
 
 // ——— Moves, for the Amex ———
 const nav24 = (path, size) => `<svg aria-hidden="true" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">${path}</svg>`

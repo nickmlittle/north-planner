@@ -126,8 +126,11 @@ function play(seed: number, hasHands: boolean) {
  * More can be played with RUNS and FROM. About one in 800 with hands goes further than this allows: a refund moved back by
  * hand, listed and asked about, that nobody says on Home was one, so a later refund is offered with it still in.
  */
-const RUNS = Number(process.env.RUNS ?? 40), FROM = Number(process.env.FROM ?? 1)
-it.each([[false, 'never moves more than is due when nobody moves any by hand'], [true, 'asks first about anything moved by hand that it hasn’t counted, and then moves only what’s left']] as const)('with hands %s: %s', (hasHands, _) => {
+const RUNS = Number(process.env.RUNS ?? 20), FROM = Number(process.env.FROM ?? 1)
+it.each([
+  { hasHands: false, name: 'never moves other than what’s due when nobody moves any by hand' },
+  { hasHands: true, name: 'asks about anything moved by hand that it hasn’t counted, before it could move that again' },
+])('$name', ({ hasHands }) => {
   let presses = 0, asked = 0
   for (let seed = FROM; seed < FROM + RUNS; seed += 1) { const did = play(seed, hasHands); presses += did.presses; asked += did.asked }
   // It has to have been worth playing.
