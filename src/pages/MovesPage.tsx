@@ -131,7 +131,7 @@ export function MovesPage({ document, setDocument, onDone, onOpenMonth, onSettin
   const endsOf = (row: MoveRow) => bankRows && scope && cardMoveEnds(document, model, row, bankRows, scope)
   const asked = bankRows && theBank && scope ? askedCardMoves(document, model, bankRows, scope) : []
   const byHand = theBank && scope ? cardByHand(document, theBank.data, model, bankRows?.transfers?.list ?? []) : { moves: [], isNew: false }
-  const list = useMoveList('amex', asked, today, { made: home.some(isMade), asks: byHand.isNew, ticked: home.filter(row => row.tickId).length }), settled = useListSettled(list, byHand.moves)
+  const list = useMoveList('amex', asked, today, { made: home.some(isMade), asks: byHand.isNew, listed: byHand.moves.map(move => move.key).join(' '), ticked: home.filter(row => row.tickId).length }), settled = useListSettled(list, byHand.moves)
   // Ticking changes none of what's over the boxes, or a second tap could land on another one. It holds until an answer, North's next move, something new by hand or another amount to move.
   const [kept, setKept] = useState<{ leads: typeof nowLeads; byHand: ByHand; isAsking: boolean; basis: string } | null>(null), basis = [rows.reduce((sum, row) => row.ahead ? sum : sum + row.pence, 0), ...bankRows?.transfers?.list.map(row => `${row.id} ${row.state}`) ?? []].join()
   const holds = list.on && kept?.basis === basis && byHand.moves.every(move => kept.byHand.moves.some(row => row.key === move.key)) ? kept : undefined
