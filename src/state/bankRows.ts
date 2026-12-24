@@ -156,10 +156,13 @@ export type Viewer = Pick<HouseholdBudgetScope, 'membershipId' | 'adultId'>
 /** Two places money moves between, as the server knows them, and whether this adult can have North move it. */
 export function moveEnds(rows: AccountRows, document: Budget, viewer: Viewer, from: BudgetDestination, to: BudgetDestination): Pick<AskedMove, 'from' | 'to' | 'way' | 'held'> {
   const sources = linkedSources(rows, document)
-  const [a, b] = [from, to].map(end => {
-    const at = potFirst(document.budget, end)
-    if (at.kind === 'pot') return sources.find(source => source.potId === at.potId)
-    const row = rows.accounts.find(account => account.northAccountId === at.accountId)
+  const [a, b] = [from, to].map((end, index) => {
+    const at = potFirst(document.budget, end), linked = at.kind === 'pot' ? sources.find(source => source.potId === at.potId) : undefined
+    if (linked || end.kind === 'pot') return linked
+    // An account is linked only for its main pot, and may have none. A pot of its own at the other end is in the same one at the bank.
+    const other = [to, from][index]!, isOwn = other.kind === 'pot' && document.budget.pots.some(pot => pot.id === other.potId && pot.accountId === end.accountId)
+    const pot = isOwn ? sources.find(source => source.potId === other.potId)?.row : undefined
+    const row = rows.accounts.find(account => account.northAccountId === end.accountId || !!pot && 'accountId' in pot && account.id === pot.accountId)
     return row && { row, account: row }
   })
   if (!a || !b || a.row.closed || b.row.closed) return { way: 'not-linked' }
@@ -182,8 +185,9 @@ export function connectionAt(rows: AccountRows, membershipId: string, ends: read
   const provider = [...rows.accounts, ...rows.pots].find(row => ends.some(end => end?.sourceId === row.id))?.provider
   return provider === undefined ? undefined : ownConnection(rows, membershipId, provider)
 }
-/** One end of a move North made, as the budget has it. Nothing once it isn't linked. */
+/** One end of a move North made, as the budget has it. Nothing once it isn't linked. An account with no main pot is known by its linked pots (`moveEnds`). */
 export function placeAt(rows: AccountRows, document: Budget, end: MoveEnd): BudgetDestination | undefined {
   const potId = linkedSources(rows, document).find(source => source.row.id === end.sourceId)?.potId, accountId = rows.accounts.find(row => row.id === end.sourceId)?.northAccountId
+    ?? document.budget.pots.find(pot => rows.pots.some(row => row.accountId === end.sourceId && row.northPotId === pot.id))?.accountId
   return potId ? { kind: 'pot', potId } : accountId ? { kind: 'account', accountId } : undefined
 }

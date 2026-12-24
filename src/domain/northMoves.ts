@@ -144,6 +144,8 @@ type Given = {
   asked: readonly AskedMove[]
   transfers: Transfers | undefined
   process: MoveProcess
+  /** Which of the process's moves are this page's, when it has several lists. All of them without it. */
+  ours?: (transfer: Transfer) => boolean
   viewer: string
   /** Requests to the bank are stopped for the household. */
   stopped?: boolean
@@ -164,10 +166,10 @@ type Given = {
   workedAt?: string
 }
 
-export function moveList({ asked, transfers, process, viewer, stopped = false, pressed, refused, unable = false, made = false, asks = false, ticked = 0, isToday, workedAt }: Given): MoveList {
+export function moveList({ asked, transfers, process, ours = () => true, viewer, stopped = false, pressed, refused, unable = false, made = false, asks = false, ticked = 0, isToday, workedAt }: Given): MoveList {
   if (!transfers) return { shown: false, on: false, moves: asked.map(({ key, pence }) => ({ key, pence, is: 'plain' })), extra: [] }
   const on = transfers.onAdultIds.includes(viewer) && !stopped && !transfers.kept
-  const list = transfers.list.filter(row => row.process === process)
+  const list = transfers.list.filter(row => row.process === process && ours(row))
   const running = list.filter(row => row.state === 'moving')
   /** Pressed here, and the server's own word on it not read yet. */
   const isPressed = (key: string) => !!pressed?.keys.includes(key)

@@ -33,6 +33,8 @@ type Props = {
   /** A device for both of you can't say whose moves these are, so Payday has them. */
   onPayday: () => void
   onJoint: () => void
+  /** Settings, where moving money is turned on. */
+  onSettings?: () => void
   /** Back from the first move, for someone who said how much came in. */
   onPayIn?: () => void
 }

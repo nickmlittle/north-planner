@@ -47,6 +47,15 @@
 .funnel-actions .row { display: flex; justify-content: space-between; gap: var(--space-3); }
 /* Under the main button, the one quiet way on (Skip, Undo) is as wide as its words. */
 .funnel-actions > .button--quiet { width: auto; align-self: center; }
+/* The moves North makes and their button, one block that focus can go to when a press takes its button away. */
+.funnel-moves { display: flex; flex-direction: column; gap: var(--space-5); }
+.funnel-by-hand { padding: var(--space-4) var(--space-5); }
+/* One narrow column at every width, so Stop after this one stays under its button. */
+.funnel-actions .move-press__buttons { flex-direction: column; }
+.funnel-actions .move-press__buttons .button--quiet { width: auto; }
+.funnel-moves .step:not(:has(.step__actions)):has(.step__sent) { align-items: center; }
+.funnel-moves .step:not(:has(.step__actions)) .step__sent { grid-row: 1; }
+.funnel-yours { display: grid; gap: var(--space-2); }
 /* Back sits above the move it leaves, close to the card. An empty one keeps the card where it is on the first move. */
 .funnel-back { display: flex; min-height: var(--body-line); margin-block-end: calc(var(--space-3) - var(--space-5)); }
 }

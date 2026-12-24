@@ -156,6 +156,12 @@ it('says between which two sources a move goes, what the first holds, and whethe
   expect(moveEnds(linked, document, ada, to('bills'), to('amex-pot'))).toEqual({ from: { kind: 'pot', sourceId: 'pot-bills' }, to: { kind: 'pot', sourceId: 'pot-amex' }, held: { pence: 41000, at: '2026-11-10T10:00:00+01:00' }, way: 'open' })
   // A main balance is its account.
   expect(moveEnds(linked, document, ada, { kind: 'account', accountId: 'joint' }, to('amex-pot'))).toMatchObject({ from: { kind: 'account', sourceId: 'joint' }, held: { pence: 120000 }, way: 'open' })
+  // One with no main pot in North isn't linked itself, and is found by the pot at the other end when that's in it.
+  const unlinked = { ...linked, accounts: linked.accounts.map(({ northAccountId, ...row }) => { void northAccountId; return row }) }
+  expect(moveEnds(unlinked, document, ada, { kind: 'account', accountId: 'joint' }, to('bills'))).toMatchObject({ from: { kind: 'account', sourceId: 'joint' }, to: { kind: 'pot', sourceId: 'pot-bills' }, way: 'open' })
+  expect(moveEnds(unlinked, document, ada, to('bills'), { kind: 'account', accountId: 'joint' })).toMatchObject({ to: { kind: 'account', sourceId: 'joint' }, way: 'open' })
+  expect(placeAt(unlinked, document, { kind: 'account', sourceId: 'joint' })).toEqual({ kind: 'account', accountId: 'joint' })
+  expect(moveEnds(unlinked, document, ada, { kind: 'account', accountId: 'ada' }, to('bills')).way).toBe('not-linked')
   expect(moveEnds(linked, document, ada, to('ada-spend'), to('amex-pot')).way).toBe('across-accounts')
   expect(moveEnds(linked, document, ada, to('groceries'), to('amex-pot'))).toEqual({ way: 'not-linked' })
   expect(ways({ ...linked, pots: linked.pots.map(row => ({ ...row, closed: true })) })).toBe('not-linked')

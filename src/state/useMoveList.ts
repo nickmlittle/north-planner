@@ -90,7 +90,7 @@ export type MoveListControls = MoveList & {
  * A press with no answer may have arrived. It isn't sent again by itself, because by then it may no longer be due. The next
  * press for the same moves uses the same IDs, which can't start them twice.
  */
-export function useMoveList(process: MoveProcess, asked: readonly AskedMove[], today: string, { made = false, asks = false, ticked = 0 }: { made?: boolean; asks?: boolean; ticked?: number } = {}): MoveListControls {
+export function useMoveList(process: MoveProcess, asked: readonly AskedMove[], today: string, { made = false, asks = false, ticked = 0, ours = () => true }: { made?: boolean; asks?: boolean; ticked?: number; ours?: (transfer: Transfer) => boolean } = {}): MoveListControls {
   const bank = useBank(), editing = useSharedEditing(), scope = editing?.scope
   const rows = bank?.rows, transfers = scope ? rows?.transfers : undefined, viewer = scope?.adultId ?? ''
   const [pressed, setPressed] = useState<Pressed | null>(null)
@@ -105,7 +105,7 @@ export function useMoveList(process: MoveProcess, asked: readonly AskedMove[], t
 
   const own = scope && rows ? connectionAt(rows, scope.membershipId, asked.map(row => row.from)) : undefined
   const given = {
-    asked, transfers, revision: editing?.revision, process, viewer, stopped: !!rows?.stopped, refused, unable: outcome?.kind === 'unavailable', made, asks, ticked,
+    asked, transfers, revision: editing?.revision, process, viewer, stopped: !!rows?.stopped, refused, unable: outcome?.kind === 'unavailable', made, asks, ticked, ours,
     isToday: (iso: string) => localDate(new Date(iso)) === today, ...own?.lastGoodUpdateAt ? { workedAt: own.lastGoodUpdateAt } : {},
   }
   const list = moveList({ ...given, pressed })
@@ -209,7 +209,7 @@ export function useMoveList(process: MoveProcess, asked: readonly AskedMove[], t
     })
   }
 
-  const mine = transfers?.list.filter(row => row.process === process) ?? []
+  const mine = transfers?.list.filter(row => row.process === process && ours(row)) ?? []
   const isMoving = mine.some(row => row.state === 'moving')
   const waiting = isMoving ? '' : mine.filter(row => row.state === 'confirming' || row.state === 'unsure').map(row => row.id).join(' ')
   const look = useEffectEvent(() => { if (isSeen()) void bank?.reload() })
