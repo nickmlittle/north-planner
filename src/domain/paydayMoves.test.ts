@@ -12,6 +12,7 @@ import { seeByHand } from './byHandSeen'
 import { paydayByHand } from './movedByHand'
 import { householdState } from './householdState'
 import { canBeNorths, isPaydayOpen, isTicked, keepPayday, paydayFrom, waitsForSends } from './paydayMoves'
+import { setPayDate } from './payConfirmation'
 import { HOUSEHOLD } from './personTransfers'
 import { paydayMonth, paydayMonths } from './sectionsModel'
 import { setStepTick } from './transferTicks'
@@ -142,6 +143,10 @@ describe('a payday with something of North’s to see to', () => {
     const plain = withBank(sent(), data, DAY), kept = keepPayday(plain, data, rows('2026-12-04T09:00:00.000Z'), DAY)
     expect([paydayMonths(plain, DAY).live.month, tasks(plain)]).toEqual(['2027-01', []])
     expect([paydayMonths(kept, DAY).live.month, tasks(kept)]).toEqual([MONTH, [`send:${MONTH}:ada`, `joint:${MONTH}`]])
+  })
+  it('is the later one while two have their days, as one of them is paid before the other', () => {
+    const both = [['ada', '2026-12-11'], ['ben', '2026-12-20']].reduce((next, [id, date]) => setPayDate(next, '2027-01', id!, date!), sent()), of = (startedAt: string) => keepPayday(both, data, rows(startedAt), DAY).openPayday
+    expect([of('2026-12-08T09:00:00.000Z'), of('2026-12-04T09:00:00.000Z')]).toEqual(['2027-01', MONTH])
   })
   it('is the budget itself when there’s none, or moving money is off', () => {
     const saved = sent(), { transfers: moving } = rows('2026-12-04T09:00:00.000Z')
