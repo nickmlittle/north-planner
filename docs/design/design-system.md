@@ -507,6 +507,23 @@ Payday is one card in the [payday card](#payday-card)’s layout, under **Payday
 - **When the bank can’t be reached,** the line is “Can’t reach Monzo, last checked 09:12.” Nothing that rests on it gives an amount to move or copy. Payday gives the plan’s whole amounts and says that’s what they are, a top-up lists the pot without what it holds, and a bill due asks the person to check it isn’t already paid, or says “Money may still need moving first”.
 - **A spending pot that holds less than its budget has left** shows the lower figure. Its panel says why, and **Not in the pot** in the sum makes up the difference. With nothing left it says “nothing left to spend”. Short, it leads the pots with **£30.00 short** and the section needs attention, with no to-do. Its panel then leaves out where spending is heading.
 
+### North makes the moves
+
+**Proposed:** North moves money between [linked](#balances-from-the-bank) pots and their own account’s main balance, only when someone presses. [The examples](examples/north-moves/index.html)
+
+- **The word is Move,** never Send. **Sent it** records what someone did at their bank, so the two must not be confused.
+- **Each move has a small outline Move** where **Sent it** would be, and one filled button under the list moves the rest, with their number and total: **Move all 3 · £172.19**, then **Move the other 2 · £87.99**. The last one left has only the filled button. These moves have no **Copy**.
+- **Moves North can’t make** follow in their own part, with **Copy** and why they stay with the person. **Sent it** shows only where no bank will tick it.
+- **On payday** the moves North can make share one list. Sends between banks stay one to a screen.
+- **On its way:** a turning arc and “Moving…” until the bank’s record shows it, then “Moved 09:41”. The button counts, “Moving 2 of 3…”, over a quiet **Stop after this one**, for either adult. With reduced motion the arc stands still.
+- **Half made:** “It left Spending but isn’t in the Amex pot yet. The £66.00 is in Monzo Joint’s main balance.” The filled button is **Finish moving £66.00**.
+- **Unsure:** the arc stays, over “Monzo hasn’t said if this went. North is checking, so don’t move it yourself yet.” It has no button. The rest can be pressed again.
+- **Didn’t move:** the alert icon, the reason and “nothing moved”, with **Try £84.20 again**. When the bank refused, a quiet **Leave it to me** puts it with the moves North can’t make.
+- **Over a limit** is known before a press. A move over the limit for one goes with those North can’t make. When the list is over what’s left for the day, a line replaces its button: “You can move £150.00 more today, and these come to £172.19. Move some of them now.”
+- **The list changed** since it was shown: nothing moves, the list is drawn again, and a line above the button says why, “Ben moved one while this was open, so your press moved nothing. Here’s what’s left.” or “You moved one on another device, so this press moved nothing. Here’s what’s left.”
+- **The bank needs approving again:** the moves left have no button, under “Monzo needs approving again before North can move the rest.” with **Approve again**. For someone who didn’t connect it, the line ends “Ben can do that.” and there is no button.
+- **Turned off,** by either adult: the moves left get **Copy** back, under “Moving money has been turned off for both of you. Copy these, or turn it on again.” with **Turn on again**, which opens Settings. A half-made move keeps saying where the money is, and can be finished once it’s on: “Turn it on again and North can finish the £66.00.”
+
 ### Accounts and Update
 
 **Current behaviour:** one line under Home’s date says how fresh every account is, and one Update brings in what’s due. Nothing is said when no account is connected. [The examples](examples/one-update/index.html)
