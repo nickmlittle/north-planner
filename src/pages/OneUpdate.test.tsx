@@ -10,11 +10,6 @@ import type { Bank } from '../state/bank'
 import { Home } from './Home'
 import { renderLinked } from './linkedBank.testkit'
 
-const api = vi.hoisted(() => ({ approveAgain: vi.fn(), connect: vi.fn() }))
-vi.mock('../state/accountsApi', async original => ({ ...await original<typeof import('../state/accountsApi')>(), ...api }))
-const goTo = vi.hoisted(() => vi.fn())
-vi.mock('../state/leaveNorth', () => ({ goTo }))
-
 const scope = { userId: 'user-1', householdId: 'household-1', membershipId: 'membership-1', adultId: 'ada' }
 const PHONE = '(max-width: 767px)'
 /** A real phone, or a computer: jsdom on its own is neither. */
@@ -23,8 +18,6 @@ const device = (phone: boolean) => vi.stubGlobal('matchMedia', (query: string) =
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'], now: at('09:20'), shouldAdvanceTime: true })
   device(false)
-  api.approveAgain.mockReset().mockResolvedValue({ kind: 'go', address: 'https://bank.example/approve' })
-  goTo.mockReset()
 })
 afterEach(() => { cleanup(); vi.useRealTimers(); vi.unstubAllGlobals(); localStorage.clear() })
 
@@ -156,33 +149,46 @@ it('nudges the computer last, without taking the card', () => {
   expect(screen.queryByText(/^Update|Upload Amex/)).toBeNull()
 })
 
-it('asks the owner to approve once access has ended, on a phone too, and goes straight there', async () => {
+it('asks the owner to approve once access has ended, on a phone too, and opens the page that does it', async () => {
   const ended = () => ({ rows: accountRows({ state: 'needs-approval', lastGoodUpdateAt: iso('16/12 21:40') }) })
   for (const phone of [false, true]) {
     device(phone)
-    api.approveAgain.mockClear(); goTo.mockClear()
-    home(FRESH(), ended())
+    const { onOpen } = home(FRESH(), ended())
     expect(link()).toHaveTextContent('Approve Made-up bank again')
     const row = [...document.querySelectorAll<HTMLElement>('button.task-link')].find(button => button.textContent!.startsWith('Approve Made-up bank again'))!
     expect(row).toHaveTextContent('North can’t say what to move until you do')
     fireEvent.click(row)
-    await waitFor(() => expect(goTo).toHaveBeenCalledWith('https://bank.example/approve'))
-    expect(api.approveAgain).toHaveBeenCalledWith(expect.objectContaining({ adultId: 'ada' }), 'of-ada')
+    expect(onOpen).toHaveBeenLastCalledWith({ flow: 'setup', approve: 'of-ada' })
     const dialog = await openList()
     expect(dialog).toHaveTextContent('Ada’s Made-up bankNorth can’t check Made-up bank until you approve it again')
     fireEvent.click(within(dialog).getByRole('button', { name: /Approve again/ }))
-    await waitFor(() => expect(goTo).toHaveBeenCalledTimes(2))
+    expect(onOpen).toHaveBeenCalledTimes(2)
+    expect(screen.queryByRole('dialog')).toBeNull()
     cleanup()
   }
 })
 
-it('says so when approving can’t be started', async () => {
-  api.approveAgain.mockResolvedValue({ kind: 'failed' })
-  home(FRESH(), { rows: accountRows({ state: 'needs-approval' }) })
-  const dialog = await openList()
-  fireEvent.click(within(dialog).getByRole('button', { name: /Approve again/ }))
-  expect(await within(dialog).findByText('That didn’t go through. Try again.')).toBeInTheDocument()
-  expect(goTo).not.toHaveBeenCalled()
+it('offers to finish setting a bank up, after everything that asks for money to be moved', () => {
+  const unlinked = (more: Parameters<typeof accountRows>[0] = {}) => ({ rows: { ...accountRows(more), pots: accountRows().pots.map(pot => ({ ...pot, northPotId: undefined })) } })
+  for (const phone of [false, true]) {
+    device(phone)
+    const { onOpen } = home(FRESH(), unlinked())
+    // Behind the rest of them, when a phone shows only the first few.
+    const more = document.querySelector<HTMLElement>('.home-task-more')
+    if (phone && more) { expect(screen.queryByText(/^Finish setting up/)).toBeNull(); fireEvent.click(more) }
+    const rows = [...document.querySelectorAll<HTMLElement>(phone ? '#home-task-list .task-link' : '.home-owner--household .task-link')]
+    expect(rows.length).toBeGreaterThan(1)
+    expect(rows.at(-1)).toHaveTextContent('Finish setting up Made-up bankYour answers so far are kept')
+    fireEvent.click(rows.at(-1)!)
+    expect(onOpen).toHaveBeenLastCalledWith({ flow: 'setup' })
+    cleanup()
+  }
+  // Not the other adult's to finish, nor one that was undone, isn't read yet or is finished.
+  for (const [as, more] of [['ben', {}], ['ada', { setupUndone: true }], ['ada', { state: 'awaiting-approval' }], ['ada', { finishedSetup: { id: 's', finishedAt: iso('09:12'), canUndo: true } }]] as const) {
+    home(household(), { as, ...unlinked(more) })
+    expect(screen.queryByText(/^Finish setting up/)).toBeNull()
+    cleanup()
+  }
 })
 
 it('tells the other adult who needs to approve, with nothing to press', async () => {

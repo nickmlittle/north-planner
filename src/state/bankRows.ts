@@ -3,6 +3,7 @@ import { readMoveAnswer } from '../domain/bankMoveAnswers'
 import { isoTime } from '../domain/bankMoveNames'
 import type { BudgetDocument } from '../domain/budgetDocument'
 import type { LinkedPot } from '../domain/freshness'
+import { undoEffect } from '../domain/setup/afterwards'
 import type { SetupData } from '../domain/setup/setupData'
 import type { AccountConnection, AccountRows, MoveRow, ReadingRow, SetupRows, SourceAccountRow, SourcePotRow, SourceRef } from './accountsApi'
 import type { Bank } from './bank'
@@ -90,6 +91,31 @@ export function refreshable(rows: AccountRows, membershipId: string): AccountCon
 
 /** The IDs of the connections that feed a linked pot. */
 export const feeding = (rows: AccountRows, document: Budget): Set<string> => new Set(linkedSources(rows, document).flatMap(source => connectionOf(rows, source)?.id ?? []))
+
+/** What undoing this connection's finished setup would do, and to how many pots. Nothing once the server wouldn't allow it. `saved` is the budget without the bank. */
+export function undoable(rows: AccountRows, saved: BudgetDocument, connection: AccountConnection): { pots: number; effect: ReturnType<typeof undoEffect> } | undefined {
+  const finished = connection.finishedSetup
+  if (!finished) return undefined
+  // Every link of one setup counts from the same moment, and the last setup's is the latest.
+  const starts = linkedSources(rows, saved).flatMap(source => connectionOf(rows, source)?.id === connection.id && source.row.countsFrom ? [isoTime(source.row.countsFrom)] : [])
+  const countsFrom = starts.filter(at => Date.parse(at) <= Date.parse(finished.finishedAt)).sort().at(-1)
+  if (!countsFrom) return undefined
+  return { pots: starts.filter(at => at === countsFrom).length, effect: undoEffect(saved, accountDataFor(rows, saved), { finishedAt: finished.finishedAt, countsFrom }) }
+}
+
+/** A connection's accounts and pots. The other adult's linked pot can come without its account, and there is one connection for each provider, so it's theirs. */
+export function sourcesOf(rows: AccountRows, connection: AccountConnection): Pick<AccountRows, 'accounts' | 'pots'> {
+  const accounts = rows.accounts.filter(row => row.connectionId === connection.id)
+  return { accounts, pots: rows.pots.filter(pot => accounts.some(row => row.id === pot.accountId) || pot.provider === connection.provider && pot.ownerAdultId === connection.adultId) }
+}
+/** Setup has been finished, and not undone since. */
+export function isSetUp(rows: AccountRows, connection: AccountConnection): boolean {
+  const { accounts, pots } = sourcesOf(rows, connection)
+  return !!connection.finishedSetup || accounts.some(row => row.northAccountId) || pots.some(row => row.northPotId)
+}
+/** This adult's connection that has been read and waits only for them to finish setup. One they undid isn't waiting. */
+export const waitingSetup = (rows: AccountRows, membershipId: string): AccountConnection | undefined => rows.stopped ? undefined
+  : rows.connections.find(row => row.membershipId === membershipId && row.state === 'active' && !row.setupUndone && !isSetUp(rows, row))
 
 /** The household's linked pots, each with the connection that feeds it, for `accountFreshness`. `membershipId` is the viewer's. */
 export function linkedPots({ rows, refresh, outcomes }: Pick<Bank, 'rows' | 'refresh' | 'outcomes'>, document: Budget, membershipId: string): LinkedPot[] {

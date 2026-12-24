@@ -43,7 +43,7 @@ export type PotChange = {
   moveIn: number
   /** Why its figures change: only what the bank or a tick shows. */
   why: string
-  /** The conflict to go back to for Change answer, when it has one with a choice. */
+  /** The conflict to go back to for Change answer, when it has one with a choice. One about two pots belongs to its first. */
   conflict?: string
 }
 
@@ -54,7 +54,7 @@ export type Preview = {
   /** How many linked pots have something to look at in step 4, and how many match. */
   differ: number
   agree: number
-  /** What North stops asking for: these pots' balances and the moves between them. `stillTicked` is the banks someone still ticks sends from. */
+  /** What North stops asking for: these pots' balances and the moves between them. `stillTicked` is the banks this person still ticks sends from. */
   linkedPots: number
   stillTicked: string[]
   /** What to answer before going on, by key. */
@@ -213,7 +213,7 @@ export function previewSetup(saved: BudgetDocument, setup: SetupData, draft: Set
   const changes = document.budget.pots.flatMap((pot): PotChange[] => {
     const now = nowLines.get(pot.id)!, after = afterLines.get(pot.id)!, changed = !sameLines(now, after)
     if (!linked.has(pot.id) && !changed) return []
-    const conflict = conflicts.find(row => row.options.length && row.potIds.includes(pot.id)), lines = shownLines(now, after, !!pot.main, cardName)
+    const conflict = conflicts.find(row => row.options.length && (row.covers ? row.potIds.includes(pot.id) : row.potIds[0] === pot.id)), lines = shownLines(now, after, !!pot.main, cardName)
     return [{ potId: pot.id, name: pot.name, accountId: pot.accountId, main: !!pot.main, now, after, lines, changes: changed, moveIn: (after.into ?? 0) > (now.into ?? 0) ? after.into! : 0, why: changed ? joinWhy(why.get(pot.id) ?? []) || (linked.has(pot.id) ? `Follows ${bankOf(scene, pot.id)}` : 'Follows the pots above') : '', ...conflict ? { conflict: conflict.key } : {} }]
   })
 
@@ -227,7 +227,7 @@ export function previewSetup(saved: BudgetDocument, setup: SetupData, draft: Set
   const read = new Set([...setup.existing.links, ...links].map(link => document.budget.pots.find(pot => pot.id === link.potId)?.accountId))
   return {
     matching, document, conflicts: inOrder(withRows, document), changes, linkedPots: linked.size, differ: [...linked].filter(id => looked.has(id)).length, agree: [...linked].filter(id => !looked.has(id)).length,
-    stillTicked: [...new Set(steps.flatMap(step => step.kind === 'fund' && step.from && !read.has(step.from) ? [bankLabel(document, step.from)] : []))],
+    stillTicked: [...new Set(steps.flatMap(step => step.kind === 'fund' && step.personId === setup.adultId && step.from && !read.has(step.from) ? [bankLabel(document, step.from)] : []))],
     blocks: { match: matching.blocks, balances: withRows.filter(row => row.must && !row.answer).map(row => row.key) },
     answers: answersFrom(setup, links, agreed), data, applied, claims, lookedBackAt: setup.lookedBackAt,
   }

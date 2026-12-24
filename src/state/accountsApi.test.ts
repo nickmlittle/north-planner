@@ -42,11 +42,11 @@ it('reads the household’s rows with the membership it expects, leaving out wha
 
 it('says when a connection was made, when it ends by itself, which setup can be undone, and which ticks not to go by', async () => {
   backend.rpc.mockResolvedValue(ok({ ...rows,
-    connections: [{ ...rows.connections[0], connected_at: '2027-03-01T09:00:00+00:00', ends_at: null, finished_setup: { id: 'setup-1', finished_at: '2027-03-02T09:00:00+00:00' } }],
+    connections: [{ ...rows.connections[0], connected_at: '2027-03-01T09:00:00+00:00', ends_at: null, finished_setup: { id: 'setup-1', finished_at: '2027-03-02T09:00:00+00:00', can_undo: true }, setup_undone: true }],
     pots: [{ ...rows.pots[0], uncounted_ticks: [{ month: '2027-03', step_key: 'household:move:meals' }] }] }))
   const answer = await readAccountRows(scope)
   if (answer.kind !== 'loaded') throw new Error(answer.kind)
-  expect(answer.connections[0]).toMatchObject({ connectedAt: '2027-03-01T09:00:00+00:00', finishedSetup: { id: 'setup-1', finishedAt: '2027-03-02T09:00:00+00:00' } })
+  expect(answer.connections[0]).toMatchObject({ connectedAt: '2027-03-01T09:00:00+00:00', finishedSetup: { id: 'setup-1', finishedAt: '2027-03-02T09:00:00+00:00', canUndo: true }, setupUndone: true })
   expect(answer.connections[0]).not.toHaveProperty('endsAt')
   expect(answer.pots[0]!.uncountedTicks).toEqual([{ month: '2027-03', stepKey: 'household:move:meals' }])
 })

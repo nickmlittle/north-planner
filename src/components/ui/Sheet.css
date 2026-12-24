@@ -97,7 +97,7 @@
 .plan-sheet.sheet--panel .form-pair--words { grid-template-columns: minmax(0, 1fr); gap: var(--space-4); }
 @media (max-width: 767px), (min-width: 768px) and (max-width: 980px) and (max-height: 480px) and (orientation: landscape) and (hover: none) and (pointer: coarse) {
   /* Their footers stay on one line, the main button taking the rest of it; a third button wraps it onto its own. */
-  .north-foundation:is(.plan-sheet, .confirm-dialog) .sheet-footer { flex-direction: row; justify-content: flex-end; }
-  .north-foundation:is(.plan-sheet, .confirm-dialog) .sheet-footer > .button { flex: none; width: auto; }
-  .north-foundation:is(.plan-sheet, .confirm-dialog) .sheet-footer > .button--primary { flex: 1 1 8rem; }
+  .north-foundation:is(.plan-sheet, .confirm-dialog, .setup-sheet) .sheet-footer { flex-direction: row; justify-content: flex-end; }
+  .north-foundation:is(.plan-sheet, .confirm-dialog, .setup-sheet) .sheet-footer > .button { flex: none; width: auto; }
+  .north-foundation:is(.plan-sheet, .confirm-dialog, .setup-sheet) .sheet-footer > .button--primary { flex: 1 1 8rem; }
 }

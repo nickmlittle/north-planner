@@ -24,7 +24,7 @@ const into = (pence: number, at = '2026-11-27T10:00:00Z') => potMove('holidays',
 it('has nothing to ask when everything matches', () => {
   const shown = checked({ document: setupHousehold(), found: bankRows() })
   expect(shown.conflicts).toEqual([])
-  expect(shown).toMatchObject({ differ: 0, agree: 10, linkedPots: 10, stillTicked: ['Starling', 'Nationwide'] })
+  expect(shown).toMatchObject({ differ: 0, agree: 10, linkedPots: 10, stillTicked: ['Starling'] })
   expect(shown.changes.filter(row => row.changes)).toEqual([])
   expect(canFinish(shown)).toBe(true)
 })
@@ -87,7 +87,7 @@ describe('a payday move already made', () => {
 
   it('is one answer for several alike, which can be taken one at a time', () => {
     const setting: Setting = { document: setupHousehold({ ticked: ['bills'], balances: { holidays: 51200, 'ada-holidays': 9000, tax: 75000 } }), found: bankRows() }, shown = checked(setting), row = one(shown, 'payday')
-    expect(row).toMatchObject({ title: '3 payday moves', answer: 'yes', say: '£150.00, £900.00 and £100.00 went in on 27 November, the same as December’s moves.' })
+    expect(row).toMatchObject({ title: '3 payday moves', answer: 'yes', say: '£100.00, £150.00 and £900.00 went in on 27 November, the same as December’s moves.' })
     expect(row.rows.map(line => line.label).sort()).toEqual(['Holidays · Ada', 'Holidays · Joint', 'Tax savings'])
     expect(labels(row)).toEqual([['They were December’s moves', 'Nothing more to move in'], ['They were something else', '£1,150.00 still to move in']])
     expect(checked(answer(setting, 'payday', 'other')).changes.reduce((sum, pot) => sum + (pot.after.into ?? 0), 0)).toBe(115000)
@@ -250,6 +250,8 @@ it('settles three kinds at once in the same household, one of them twice in one 
   expect(shown.conflicts.map(row => `${row.kind} ${row.title}`).sort()).toEqual(['card-money Groceries and Amex', 'payday Holidays', 'ticked Tax savings', 'unexplained Holidays', 'unexplained Spending'])
   expect(shown.conflicts[0]!.kind).toBe('ticked')
   expect(change(shown, 'holidays').why).toBe('December’s £100.00 went in on 27 November, and Made-up bank shows £1.00 less than that. North can’t tell why.')
+  // One question about two pots is gone back to from the first alone.
+  expect(shown.changes.filter(row => row.conflict).map(row => row.potId).sort()).toEqual(['groceries', 'holidays', 'tax'])
   expect(shown).toMatchObject({ differ: 5, agree: 5, blocks: { match: [], balances: [] } })
   expect(Object.fromEntries(shown.changes.map(row => [row.potId, row.after.into ?? 0]).filter(([, pence]) => pence))).toEqual({ tax: 90000 })
 })

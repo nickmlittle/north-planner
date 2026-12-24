@@ -19,6 +19,7 @@ export function documentTitle(navigation: NavigationState, document: Pick<Budget
     }
     if (navigation.flow === 'transfers') return navigation.person === HOUSEHOLD ? 'Joint pot moves · North' : 'Do my transfers · North'
     if (navigation.flow === 'update') return 'Update · North'
+    if (navigation.flow === 'setup') return 'Connect a bank · North'
     return navigation.flow === 'payday' ? `Payday · ${name} · North` : navigation.flow === 'check' ? 'Check pots · North' : navigation.flow === 'questions' ? 'Your questions · North' : navigation.flow === 'explain' ? 'Moves to explain · North' : 'Sort · North'
   }
   if (navigation.view === 'plan') return navigation.month < thisMonth ? `Plan · ${month} · North` : 'Plan · North'

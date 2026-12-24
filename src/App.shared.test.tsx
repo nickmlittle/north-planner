@@ -457,6 +457,37 @@ it('opens Update from its address, and Home when there’s nothing connected to 
   } finally { vi.useRealTimers(); vi.unstubAllGlobals() }
 })
 
+it('opens setting up a bank over the whole page from Home, and goes back there', async () => {
+  try {
+    await openLinked('/?view=home')
+    accounts.readAccountRows.mockResolvedValue({ kind: 'loaded', ...accountRows({ state: 'needs-approval' }) })
+    cleanup()
+    window.history.replaceState(null, '', '/?view=home')
+    await open()
+    fireEvent.click(await screen.findByRole('button', { name: /^Approve Made-up bank again.*until you do/ }))
+    expect(await screen.findByRole('heading', { level: 1, name: 'Approve Made-up bank again' })).toHaveFocus()
+    expect(window.location.search).toBe('?view=flow&flow=setup')
+    expect(document.title).toBe('Connect a bank · North')
+    expect(screen.queryByRole('navigation')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }))
+    await waitFor(() => expect(window.location.search).toBe('?view=home'))
+  } finally { vi.useRealTimers(); vi.unstubAllGlobals() }
+})
+
+it('has nothing at setup’s address, on Home or in Settings in a build that offers no bank', async () => {
+  window.history.replaceState(null, '', '/?view=flow&flow=setup')
+  await open()
+  await waitFor(() => expect(window.location.search).toBe('?view=settings&section=accounts'))
+  expect(await screen.findByRole('list', { name: 'Accounts and pots' })).toBeInTheDocument()
+  expect(screen.queryByRole('heading', { name: 'Connections' })).toBeNull()
+  cleanup()
+  window.history.replaceState(null, '', '/?view=home')
+  await open()
+  expect(await screen.findByRole('heading', { level: 1, name: /^Home/ })).toBeInTheDocument()
+  expect(screen.queryByText(/setting up|Approve .* again/)).toBeNull()
+  expect(accounts.readAccountRows).not.toHaveBeenCalled()
+})
+
 it('clears the bank’s rows from the device at sign-out, and when the household is no longer theirs', async () => {
   vi.stubEnv('VITE_ACCOUNT_PROVIDERS', 'monzo')
   accounts.readAccountRows.mockResolvedValue(noBank)

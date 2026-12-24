@@ -19,6 +19,11 @@ export function keepBankReturn(): void {
   try { window.localStorage.setItem(KEY, JSON.stringify({ ticket, at: Date.now() })) } catch { /* They can start again. */ }
 }
 
+/** Someone has just come back from a bank's sign-in, and it isn't finished yet. */
+export function isBackFromBank(): boolean {
+  try { return window.localStorage.getItem(KEY) !== null } catch { return false }
+}
+
 /** Used once, whatever comes of it. */
 function takeTicket(): string | undefined {
   try {

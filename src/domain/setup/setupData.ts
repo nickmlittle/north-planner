@@ -40,7 +40,9 @@ export type SetupDraft = {
   answers: Record<string, string>
   /** Alike payday moves are asked about one at a time. */
   oneAtATime?: true
-  /** The furthest step reached. */
+  /** The day the first answer was given. */
+  startedOn?: string
+  /** The step it was left at. */
   reached?: 'match' | 'balances' | 'finish'
 }
 export const EMPTY_DRAFT: SetupDraft = { matches: {}, extras: {}, answers: {} }
@@ -57,6 +59,7 @@ export function readDraft(value: unknown): SetupDraft {
   return {
     matches: entries(value.matches, textOrNone), extras: entries(value.extras, textOrNone), answers: entries(value.answers, text),
     ...value.oneAtATime === true ? { oneAtATime: true } : {}, ...reached ? { reached } : {},
+    ...text(value.startedOn) && /^\d{4}-\d{2}-\d{2}$/.test(value.startedOn) ? { startedOn: value.startedOn } : {},
   }
 }
 

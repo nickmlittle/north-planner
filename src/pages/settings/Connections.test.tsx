@@ -14,8 +14,7 @@ import { AccountsAndPots } from './AccountsAndPots'
 import { Connections } from './Connections'
 
 const api = vi.hoisted(() => ({
-  readAccountRows: vi.fn(), connect: vi.fn(), approveAgain: vi.fn(), checkConnection: vi.fn(), refresh: vi.fn(), disconnect: vi.fn(), stopEverything: vi.fn(), resumeEverything: vi.fn(),
-  readSetup: vi.fn(), finishSetup: vi.fn(), finishSignIn: vi.fn(), endLinks: vi.fn(), isHouseholdAdmin: vi.fn(),
+  readAccountRows: vi.fn(), refresh: vi.fn(), disconnect: vi.fn(), stopEverything: vi.fn(), resumeEverything: vi.fn(), readSetup: vi.fn(), undoSetup: vi.fn(), finishSignIn: vi.fn(), endLinks: vi.fn(), isHouseholdAdmin: vi.fn(),
 }))
 vi.mock('../../state/accountsApi', () => api)
 
@@ -36,7 +35,6 @@ const active: AccountRows = {
   ],
   moves: [],
 }
-const setup = { kind: 'loaded', setup: { id: 'setup-1', run: 1, draft: {}, lookedBackAt: at(9, 12) }, accounts: active.accounts, pots: active.pots, readings: active.readings, moves: [] }
 const withConnection = (change: Partial<AccountRows['connections'][number]>): AccountRows => ({ ...active, connections: [{ ...active.connections[0]!, ...change }] })
 
 function household(): BudgetDocument {
@@ -47,85 +45,60 @@ function household(): BudgetDocument {
   return document
 }
 
-const go = vi.fn(), notify = vi.fn()
+const onSetup = vi.fn(), notify = vi.fn()
 async function open(rows: AccountRows | { kind: 'failed' }, who = 'ada', providers = 'monzo') {
   api.readAccountRows.mockResolvedValue('kind' in rows ? rows : { kind: 'loaded', ...rows })
-  render(<Connections document={household()} scope={scopeOf(who)} offered={providers} notify={notify} go={go}/>)
+  render(<Connections document={household()} scope={scopeOf(who)} offered={providers} notify={notify} onSetup={onSetup}/>)
   await act(async () => {})
 }
 const press = async (name: string | RegExp, within_: ReturnType<typeof within> = screen as never) => { await act(async () => { fireEvent.click(within_.getByRole('button', { name })) }) }
 
 beforeEach(() => {
   vi.resetAllMocks(); vi.useFakeTimers({ now: NOW })
-  api.readSetup.mockResolvedValue(setup); api.checkConnection.mockResolvedValue({ kind: 'loaded', state: 'awaiting-approval' })
-  for (const name of ['finishSetup', 'endLinks', 'stopEverything', 'resumeEverything'] as const) api[name].mockResolvedValue({ kind: 'done' })
+  for (const name of ['undoSetup', 'endLinks', 'stopEverything', 'resumeEverything'] as const) api[name].mockResolvedValue({ kind: 'done' })
   window.history.replaceState(null, '', '/?view=settings&section=accounts')
 })
-afterEach(() => { cleanup(); vi.useRealTimers(); vi.unstubAllEnvs() })
+afterEach(() => { cleanup(); vi.useRealTimers(); vi.unstubAllEnvs(); localStorage.clear() })
 
-it('says what North reads, who sees it and what the access allows before going anywhere', async () => {
+it('says what connecting gives, and opens setup to do it', async () => {
   await open(nothing)
   expect(screen.getByText(/so you don’t have to type them/)).toBeVisible()
   await press('Connect Monzo')
-  const sheet = screen.getByRole('dialog')
-  expect(sheet).toHaveTextContent('Your accounts and pots, their balances, and the last 89 days of transactions.')
-  expect(sheet).toHaveTextContent('Only you see your own account and pots, until you link one to North.')
-  expect(sheet).toHaveTextContent('move money between your own account and its pots, add items to your Monzo feed and manage the messages Monzo sends to apps. North never does any of these.')
-  expect(api.connect).not.toHaveBeenCalled()
-  api.connect.mockResolvedValue({ kind: 'go', address: 'https://bank.example/approve' })
-  await press('Continue to Monzo')
-  expect(api.connect).toHaveBeenCalledWith(scopeOf('ada'), 'monzo')
-  expect(go).toHaveBeenCalledWith('https://bank.example/approve')
+  expect(onSetup).toHaveBeenCalledWith({ provider: 'monzo' })
 })
 
-it('stays put and says so when connecting fails', async () => {
-  await open(nothing)
-  await press('Connect Monzo')
-  api.connect.mockResolvedValue({ kind: 'failed' })
-  await press('Continue to Monzo')
-  expect(go).not.toHaveBeenCalled()
-  expect(within(screen.getByRole('dialog')).getByRole('alert')).toBeVisible()
+const UNFINISHED: AccountRows = { ...withConnection({ connectedAt: at(20, 50, 9), endsAt: new Date(2027, 3, 8, 20, 50).toISOString() }), pots: [active.pots[0]!] }
+it('says a setup isn’t finished, when North will end it, and goes on with it', async () => {
+  await open(UNFINISHED)
+  expect(screen.getByText('Ada’s Monzo · Connected 09/03 20:50')).toBeVisible()
+  expect(screen.getByText('Setup isn’t finished')).toBeVisible()
+  expect(screen.getByText('Your figures haven’t changed. Your answers so far are kept.')).toBeVisible()
+  expect(screen.getByText('If you don’t finish, North disconnects Monzo by itself on 8 April.')).toBeVisible()
+  expect(screen.queryByRole('list')).toBeNull()
+  expect(screen.getAllByRole('button').map(row => row.textContent)).toEqual(['Finish setting up', 'Disconnect', 'Stop everything'])
+  await press('Finish setting up')
+  expect(onSetup).toHaveBeenCalledWith({})
+  expect(api.readSetup).not.toHaveBeenCalled()
 })
 
-it('waits for approval by looking again, then shows what was found', async () => {
-  await open(withConnection({ state: 'awaiting-approval', lastGoodUpdateAt: undefined }))
-  expect(screen.getByText('Approve in your Monzo app. North carries on by itself once you have.')).toBeVisible()
-  expect(api.checkConnection).toHaveBeenCalledTimes(1)
-  api.readAccountRows.mockResolvedValue({ kind: 'loaded', ...withConnection({ state: 'catching-up', lastGoodUpdateAt: undefined }) })
-  await act(() => vi.advanceTimersByTimeAsync(5_000))
-  expect(screen.getByText('Approved. Reading the last 89 days.')).toBeVisible()
-  api.readAccountRows.mockResolvedValue({ kind: 'loaded', ...active })
-  await act(() => vi.advanceTimersByTimeAsync(5_000))
-  expect(screen.getByText(/Last checked 09:12/)).toBeVisible()
-  const reads = api.readAccountRows.mock.calls.length
-  await act(() => vi.advanceTimersByTimeAsync(60_000))
-  expect(api.readAccountRows).toHaveBeenCalledTimes(reads)
+it('tells the other adult only that it isn’t finished', async () => {
+  await open({ ...UNFINISHED, accounts: [], pots: [], readings: [] }, 'ben')
+  expect(screen.getByText('Ada hasn’t finished setting this up.')).toBeVisible()
+  expect(screen.queryByRole('button', { name: /setting up|Disconnect/ })).toBeNull()
 })
 
-it('stops waiting after ten minutes and offers to look or start again', async () => {
-  await open(withConnection({ state: 'awaiting-approval', lastGoodUpdateAt: undefined }))
-  await act(() => vi.advanceTimersByTimeAsync(10 * 60_000 + 5_000))
-  expect(screen.getByText('Not approved yet.')).toBeVisible()
-  await press('Check again')
-  expect(api.checkConnection).toHaveBeenCalledTimes(2)
-  expect(screen.getByText(/Approve in your Monzo app/)).toBeVisible()
-})
-
-it('offers only to start again when the sign-in was never finished', async () => {
-  await open(withConnection({ state: 'awaiting-approval', signedIn: false, lastGoodUpdateAt: undefined }))
-  expect(screen.getByText('Not approved yet.')).toBeVisible()
-  expect(screen.queryByRole('button', { name: 'Check again' })).toBeNull()
-  expect(api.checkConnection).not.toHaveBeenCalled()
-  api.connect.mockResolvedValue({ kind: 'go', address: 'https://bank.example/approve' })
-  await press('Start again')
-  expect(go).toHaveBeenCalledWith('https://bank.example/approve')
+it('says a setup was undone, and can start again', async () => {
+  await open({ ...UNFINISHED, connections: [{ ...UNFINISHED.connections[0]!, setupUndone: true }] })
+  expect(screen.getByText('Setup undone')).toBeVisible()
+  await press('Set up again')
+  expect(onSetup).toHaveBeenCalledWith({})
 })
 
 it('shows each account and pot with its balance, and a closed pot as closed with its link kept', async () => {
   await open(active)
   expect(screen.getByText('Ada’s Monzo · Last checked 09:12 · Approve again by 8 June')).toBeVisible()
   const rows = within(screen.getByRole('list', { name: 'Ada’s Monzo' })).getAllByRole('listitem').map(row => row.textContent)
-  expect(rows).toEqual(['Joint account£1,200.50', 'Food£42.00', 'Old tripClosed at Monzo · Linked to Trip'])
+  expect(rows).toEqual(['Joint accountMain balance not linked', 'FoodNot linked£42.00', 'Old tripClosed at Monzo · Linked to Trip'])
 })
 
 it('gives the day when the last check wasn’t today', async () => {
@@ -147,10 +120,8 @@ it.each([
 it('asks for approval again without losing links', async () => {
   await open(withConnection({ state: 'needs-approval' }))
   expect(screen.getByText('Monzo needs your approval again. Your links are kept.')).toBeVisible()
-  api.approveAgain.mockResolvedValue({ kind: 'go', address: 'https://bank.example/again' })
   await press('Approve again')
-  expect(api.approveAgain).toHaveBeenCalledWith(scopeOf('ada'), 'connection-1')
-  expect(go).toHaveBeenCalledWith('https://bank.example/again')
+  expect(onSetup).toHaveBeenCalledWith({ approve: 'connection-1' })
 })
 
 it('says which transactions are missing', async () => {
@@ -160,86 +131,29 @@ it('says which transactions are missing', async () => {
 
 const backFromBank = () => { window.history.replaceState(null, '', '/?view=settings&section=accounts#bank-return=ticket-1'); keepBankReturn() }
 
-it('finishes a sign-in as the person signed in here, then shows how far it has got', async () => {
-  const order: string[] = []
-  api.finishSignIn.mockImplementation(async () => { order.push('finish'); return { kind: 'done' } })
-  api.readAccountRows.mockImplementation(async () => { order.push('read'); return { kind: 'loaded', ...withConnection({ state: 'awaiting-approval', lastGoodUpdateAt: undefined }) } })
+it('hands on to setup someone just back from the bank, leaving the sign-in for it to finish', async () => {
   backFromBank()
-  render(<StrictMode><Connections document={household()} scope={scopeOf('ada')} offered="monzo" notify={notify} go={go}/></StrictMode>)
+  render(<StrictMode><Connections document={household()} scope={scopeOf('ada')} offered="monzo" notify={notify} onSetup={onSetup}/></StrictMode>)
   await act(async () => {})
-  expect(api.finishSignIn.mock.calls).toEqual([[scopeOf('ada'), 'ticket-1']])
-  expect(order).toEqual(['finish', 'read'])
-  expect(screen.getByText('Approve in your Monzo app. North carries on by itself once you have.')).toBeVisible()
-  expect(screen.queryByRole('alert')).toBeNull()
+  expect(onSetup).toHaveBeenCalledWith({})
+  expect(api.finishSignIn).not.toHaveBeenCalled()
+  expect(api.readAccountRows).not.toHaveBeenCalled()
 })
 
-it('says when someone else signed in at the bank', async () => {
-  api.finishSignIn.mockResolvedValue({ kind: 'refused', reason: 'other-sign-in' })
-  backFromBank()
-  await open(withConnection({ state: 'needs-approval' }))
-  expect(screen.getByText('That was a different Monzo sign-in, so nothing was saved.')).toBeVisible()
-  expect(screen.queryByRole('alert')).toBeNull()
-})
-
-it('says a sign-in didn’t go through when it was late, or somebody else’s, and lets its owner start again', async () => {
-  api.finishSignIn.mockResolvedValue({ kind: 'failed' })
-  backFromBank()
-  await open(withConnection({ state: 'awaiting-approval', signedIn: false, lastGoodUpdateAt: undefined }))
-  expect(screen.getByRole('alert')).toHaveTextContent('That didn’t go through. Try again.')
-  expect(screen.getByRole('button', { name: 'Start again' })).toBeEnabled()
-  cleanup()
-  backFromBank()
-  await open(withConnection({ state: 'awaiting-approval', signedIn: false, lastGoodUpdateAt: undefined }), 'ben')
-  expect(api.finishSignIn).toHaveBeenLastCalledWith(scopeOf('ben'), 'ticket-1')
-  expect(screen.getByRole('alert')).toBeVisible()
-  expect(screen.queryByRole('button', { name: 'Start again' })).toBeNull()
-})
-
-it('looks again on coming back to North, as after signing in at the bank in another browser', async () => {
-  await open(withConnection({ state: 'awaiting-approval', signedIn: false, lastGoodUpdateAt: undefined }))
-  expect(screen.getByText('Not approved yet.')).toBeVisible()
+it('looks again on coming back to North', async () => {
+  await open(UNFINISHED)
   api.readAccountRows.mockResolvedValue({ kind: 'loaded', ...active })
   await act(async () => { window.document.dispatchEvent(new Event('visibilitychange')) })
   expect(screen.getByText(/Last checked 09:12/)).toBeVisible()
-  expect(api.finishSignIn).not.toHaveBeenCalled()
 })
 
-it('links nothing until Finish is pressed, and offers only pots that can be linked', async () => {
-  await open(active)
-  const joint = screen.getByRole('combobox', { name: 'Joint account' }), food = screen.getByRole('combobox', { name: 'Food' })
-  expect(joint).toHaveValue('')
-  expect(within(joint).getAllByRole('option').map(row => row.textContent)).toEqual(['Not linked', 'Joint'])
-  // Trip is linked already and Main is the account's own balance.
-  expect(within(food).getAllByRole('option').map(row => row.textContent)).toEqual(['Not linked', 'Meals'])
-  // Two pots can share a name, so each sits under its account.
-  expect(within(food).getByRole('group', { name: 'Joint' })).toContainElement(within(food).getByRole('option', { name: 'Meals' }))
-  expect(screen.getByRole('button', { name: 'Finish' })).toBeDisabled()
-  fireEvent.change(food, { target: { value: 'meals' } })
-  expect(api.finishSetup).not.toHaveBeenCalled()
-  await press('Finish')
-  expect(api.finishSetup).toHaveBeenCalledWith(scopeOf('ada'), 'setup-1', { lookedBackAt: at(9, 12), links: [{ kind: 'pot', sourceId: 'pot-1', northId: 'meals' }], acceptedMoves: [], movedBefore: [], heldAtStart: [], uncountedTicks: [] })
-})
-
-it('keeps the choices when the server has moved on, and reads it again', async () => {
-  await open(active)
-  fireEvent.change(screen.getByRole('combobox', { name: 'Food' }), { target: { value: 'meals' } })
-  api.finishSetup.mockResolvedValue({ kind: 'refused' })
-  await press('Finish')
-  expect(screen.getByRole('combobox', { name: 'Food' })).toHaveValue('meals')
-  expect(screen.getByRole('alert')).toBeVisible()
-  expect(api.readSetup).toHaveBeenCalledTimes(2)
-})
-
-it('keeps the choices through a check, and works from the newest look', async () => {
-  await open(active)
-  fireEvent.change(screen.getByRole('combobox', { name: 'Food' }), { target: { value: 'meals' } })
-  api.refresh.mockResolvedValue({ kind: 'done', outcomes: [] })
-  api.readAccountRows.mockResolvedValue({ kind: 'loaded', ...withConnection({ lastGoodUpdateAt: at(9, 30) }) })
-  api.readSetup.mockResolvedValue({ ...setup, setup: { ...setup.setup, lookedBackAt: at(9, 30) } })
-  await press('Check now')
-  expect(screen.getByRole('combobox', { name: 'Food' })).toHaveValue('meals')
-  await press('Finish')
-  expect(api.finishSetup.mock.calls[0]![2]).toMatchObject({ lookedBackAt: at(9, 30) })
+it('names the pot a main balance is linked to, joint accounts first, and opens setup at a pot that isn’t linked', async () => {
+  await open({ ...active, accounts: [{ ...active.accounts[0]!, id: 'account-0', joint: false }, { ...active.accounts[0]!, northAccountId: 'joint' }] })
+  const list = screen.getByRole('list', { name: 'Ada’s Monzo' })
+  expect(within(list).getAllByRole('listitem').map(row => row.textContent)).toEqual(['Joint accountMain balance linked to Main£1,200.50', 'FoodNot linked£42.00', 'Old tripClosed at Monzo · Linked to Trip', 'Own accountMain balance not linked'])
+  expect(within(list).getAllByRole('button')).toHaveLength(1)
+  await press(/^Food/, within(list))
+  expect(onSetup).toHaveBeenCalledWith({})
 })
 
 it('ends the links before the access, and keeps what was read unless told otherwise', async () => {
@@ -282,7 +196,6 @@ it('lets the other adult see what is shared, check it and stop it, and nothing e
   await open(active, 'ben')
   expect(screen.getByText(/^Ada’s Monzo/)).toBeVisible()
   expect(screen.getAllByRole('button').map(row => row.textContent)).toEqual(['Check now', 'Stop everything'])
-  expect(screen.queryByRole('combobox')).toBeNull()
   expect(api.readSetup).not.toHaveBeenCalled()
 })
 
@@ -332,18 +245,18 @@ it('is in Accounts & pots only for a shared budget, in a build that offers a pro
 
 const LINKED: AccountRows = { ...active, pots: [{ ...active.pots[0]!, northPotId: 'meals', countsFrom: at(9, 0, 1), movedBeforePence: 0, heldAtStartPence: 0 }] }
 /** The shared editor's save state, as Settings sees it, and the order things were asked for in. */
-async function openLinked(rows: AccountRows, { who = 'ada', active: here = ['ada', 'ben'], reload = true }: { who?: string; active?: string[]; reload?: boolean } = {}) {
+async function openLinked(rows: AccountRows, { who = 'ada', active: here = ['ada', 'ben'], reload = true, rows: hasRows = false }: { who?: string; active?: string[]; reload?: boolean; /** The rest of North has the rows too. */ rows?: boolean } = {}) {
   api.readAccountRows.mockResolvedValue({ kind: 'loaded', ...rows })
   const order: string[] = []
   api.endLinks.mockImplementation(async () => { order.push('links'); return { kind: 'done' } })
   api.disconnect.mockImplementation(async () => { order.push('access'); return { kind: 'done', accessEnded: true, dataDeleted: false } })
   const page = { save: (_: Partial<SharedRecovery>) => { void _ }, order, keep: vi.fn<(by: string, links: readonly unknown[]) => boolean>(() => true) }
-  const bank = bankWith({ links: [], readings: [], moves: [] }, { reload: async () => { order.push('reload'); return reload }, keep: (by, links) => { order.push('keep'); const kept = page.keep(by, links); if (kept) page.save({ save: 'unsaved' }); return kept } })
+  const bank = bankWith({ links: [], readings: [], moves: [] }, { rows: hasRows ? rows : null, reload: async () => { order.push('reload'); return reload }, keep: (by, links) => { order.push('keep'); const kept = page.keep(by, links); if (kept) page.save({ save: 'unsaved' }); return kept } })
   function Settings() {
     const [recovery, setRecovery] = useState({ save: 'saved', localOnly: false, problem: null, drafts: [], heldDraftId: null, draftsUnreadable: false } as unknown as SharedRecovery)
     useEffect(() => { page.save = next => setRecovery(current => ({ ...current, ...next })) }, [])
-    return <SharedRecoveryContext.Provider value={recovery}><SharedEditingContext.Provider value={{ ...sharedAs(who), activeAdultIds: here, protectedAdultIds: ['ada', 'ben'] }}><BankContext.Provider value={bank}>
-      <Connections document={household()} scope={scopeOf(who)} offered="monzo" notify={notify} go={go}/>
+    return <SharedRecoveryContext.Provider value={recovery}><SharedEditingContext.Provider value={{ ...sharedAs(who), capture: () => ({ document: household() }) as never, activeAdultIds: here, protectedAdultIds: ['ada', 'ben'] }}><BankContext.Provider value={bank}>
+      <Connections document={household()} scope={scopeOf(who)} offered="monzo" notify={notify} onSetup={onSetup}/>
     </BankContext.Provider></SharedEditingContext.Provider></SharedRecoveryContext.Provider>
   }
   render(<Settings/>)
@@ -411,13 +324,23 @@ it('has nothing to save first with nothing linked', async () => {
   expect(page.order).toEqual(['access', 'reload'])
 })
 
-it('reads the bank again once a pot is linked', async () => {
-  const page = await openLinked(active)
-  expect(screen.queryByText(/No figure in North changes/)).toBeNull()
-  expect(screen.getByText('Choose the North pot for each one. Its balance and moves then come from Monzo.')).toBeVisible()
-  fireEvent.change(screen.getByRole('combobox', { name: 'Food' }), { target: { value: 'meals' } })
-  await press('Finish')
-  expect(page.order).toEqual(['reload'])
+const FINISHED = (canUndo: boolean): AccountRows => ({ ...LINKED, connections: [{ ...LINKED.connections[0]!, finishedSetup: { id: 'setup-1', finishedAt: at(9, 5, 1), canUndo } }] })
+it('undoes setup after asking, only while the server allows it', async () => {
+  await openLinked(FINISHED(true), { rows: true })
+  expect(screen.getByText('You can undo setup until money next moves in or out of these pots.')).toBeVisible()
+  await press('Undo setup')
+  const dialog = screen.getByRole('dialog', { name: 'Undo setup?' })
+  expect(dialog).toHaveTextContent('The pot goes back to the figures it had before you pressed Finish')
+  expect(api.undoSetup).not.toHaveBeenCalled()
+  await press('Undo setup', within(dialog))
+  expect(api.undoSetup).toHaveBeenCalledWith(scopeOf('ada'), 'setup-1')
+  expect(screen.queryByRole('dialog')).toBeNull()
+  cleanup()
+  await openLinked(FINISHED(false), { rows: true })
+  expect(screen.queryByText(/undo setup/i)).toBeNull()
+  cleanup()
+  await openLinked(FINISHED(true), { rows: true, who: 'ben' })
+  expect(screen.queryByText(/undo setup/i)).toBeNull()
 })
 
 const LEFT_BEHIND: AccountRows = { ...LINKED, connections: [{ ...LINKED.connections[0]!, membershipId: 'membership-ben', adultId: 'ben', state: 'ended' }],

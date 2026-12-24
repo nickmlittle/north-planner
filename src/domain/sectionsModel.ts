@@ -500,6 +500,8 @@ export type SectionTarget =
   | { flow: 'transfers'; month: string; joint?: true; person?: string }
   /** Update: what's due, or only this account's (or card's) step. */
   | { flow: 'update'; account?: string }
+  /** Setting up a bank, wherever it was left; `approve` is a connection to approve again. */
+  | { flow: 'setup'; approve?: string }
   /** `editItemId`, `reviewPersonId`, `income`: what Plan opens with. */
   | { view: 'plan'; month: string; editItemId?: string; reviewPersonId?: string; income?: boolean }
   | { view: 'settings'; section: string }

@@ -63,7 +63,22 @@ select lives_ok($$select pg_temp.finish('[]')$$, 'finishing twice is quiet');
 select is(jsonb_array_length(pg_temp.ticks('bills')), 1, 'and changes nothing');
 select is(pg_temp.connection() -> 'ends_at', 'null'::jsonb, 'a finished setup''s connection doesn''t end by itself');
 select is((pg_temp.connection() #>> '{finished_setup,id}')::uuid, pg_temp.made('setup'), 'and says which setup can be undone');
+select is(pg_temp.connection() #> '{finished_setup,can_undo}', 'true'::jsonb, 'while it can be');
+select is(pg_temp.connection() -> 'setup_undone', 'false'::jsonb, 'nothing has been undone');
 reset role;
+-- A move in a pot that setup left out, from an account it linked nothing to, changes nothing. One in a pot it linked does.
+insert into private.bank_moves (source_account_id, provider_id, source_pot_id, pence, at, label, from_other_account)
+  select account.id, 'left-out', pg_temp.made('Food'), -100, now() + interval '1 minute', 'other', false from private.source_accounts as account;
+select tests.authenticate(tests.fixture(1));
+select is(pg_temp.connection() #> '{finished_setup,can_undo}', 'true'::jsonb, 'a later move in a pot it left out doesn''t stop undo');
+reset role;
+insert into private.bank_moves (source_account_id, provider_id, source_pot_id, pence, at, label, from_other_account)
+  select account.id, 'later', pg_temp.made('Bills'), -100, now() + interval '1 minute', 'other', false from private.source_accounts as account;
+select tests.authenticate(tests.fixture(1));
+select is(pg_temp.connection() #> '{finished_setup,can_undo}', 'false'::jsonb, 'a later move in a pot it linked does');
+select throws_ok(format('select public.undo_setup(%L, tests.fixture(21))', pg_temp.made('setup')), '22023', null, 'and the server refuses it by the same rule');
+reset role;
+delete from private.bank_moves where provider_id in ('left-out', 'later');
 select tests.authenticate(tests.fixture(2));
 select is(jsonb_array_length(pg_temp.ticks('bills', 22)), 1, 'the other adult''s screen leaves the tick out too');
 reset role;
@@ -72,7 +87,9 @@ select tests.authenticate(tests.fixture(1));
 select public.undo_setup(pg_temp.made('setup'), tests.fixture(21));
 select is(pg_temp.connection() -> 'finished_setup', 'null'::jsonb, 'an undone setup is no longer the finished one');
 select ok((pg_temp.connection() ->> 'ends_at')::timestamptz > now() + interval '29 days', 'and the 30 days start again');
+select is(pg_temp.connection() -> 'setup_undone', 'true'::jsonb, 'and it says it was undone');
 select pg_temp.start();
+select is(pg_temp.connection() -> 'setup_undone', 'false'::jsonb, 'until setting up starts again');
 select lives_ok(format('select public.finish_setup(%L, tests.fixture(21), (select last_good_update_at from public.account_connections), %L, ''[]'', ''[]'', ''[]'')', pg_temp.made('setup'),
   jsonb_build_array(jsonb_build_object('source_kind', 'pot', 'source_id', pg_temp.made('Bills'), 'north_id', 'bills'))), 'an app that sends no ticks still finishes');
 select is(pg_temp.ticks('bills'), null, 'and the undone setup''s tick doesn''t come back');

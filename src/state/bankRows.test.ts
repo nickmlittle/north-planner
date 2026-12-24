@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 import { baselineDocument, baselineWithMainPot } from '../test/baseline'
-import { accountDataFor, lastGoodFor, linkedOnly, linkedPots, refreshable } from './bankRows'
+import { accountDataFor, lastGoodFor, linkedOnly, linkedPots, refreshable, undoable, waitingSetup } from './bankRows'
 import type { AccountRows, MoveRow } from './accountsApi'
 
 const move = (providerId: string, more: Partial<MoveRow> = {}): MoveRow => ({ accountId: 'joint', providerId, potId: 'pot-bills', pence: 2500, at: '2026-11-09T09:00:00+00:00', label: 'person', fromOtherAccount: false, afterPaymentIn: false, ...more })
@@ -111,4 +111,25 @@ it('says a connection is being asked, or didnâ€™t answer, only when this adultâ€
   expect(refreshOf('failed', 'membership-ben')).toEqual(['failed', 'failed'])
   expect(refreshOf('failed', 'membership-ben', { 'of-ben': 'good', 'of-ada': 'failed' })).toEqual(['failed', undefined])
   expect(refreshOf('failed', 'membership-ada', {}, { at: '2026-11-10T09:00:00Z' })).toEqual(['failed', 'failed'])
+})
+
+it('has setup waiting only for the person who connected, once it has been read, until a pot is linked or they undo it', () => {
+  const unlinked = { ...rows, pots: rows.pots.map(pot => { const copy = { ...pot }; delete copy.northPotId; delete copy.countsFrom; return copy }) }, first = (more: object) => ({ ...unlinked, connections: [{ ...unlinked.connections[0]!, ...more }] })
+  expect(waitingSetup(unlinked, 'membership-ada')?.id).toBe('of-ada')
+  expect(waitingSetup(unlinked, 'membership-someone')).toBeUndefined()
+  expect(waitingSetup(rows, 'membership-ada')).toBeUndefined()
+  // The other adult's linked pot comes without its account.
+  expect(waitingSetup(rows, 'membership-ben')).toBeUndefined()
+  expect(waitingSetup(first({ setupUndone: true }), 'membership-ada')).toBeUndefined()
+  expect(waitingSetup(first({ state: 'catching-up' }), 'membership-ada')).toBeUndefined()
+  expect(waitingSetup(first({ finishedSetup: { id: 's', finishedAt: '2026-11-02T09:00:00Z', canUndo: true } }), 'membership-ada')).toBeUndefined()
+  expect(waitingSetup({ ...unlinked, stopped: { at: '2026-11-10T09:00:00Z' } }, 'membership-ada')).toBeUndefined()
+})
+
+it('counts for Undo only the pots the last setup linked', () => {
+  const finished = { ...rows.connections[0]!, finishedSetup: { id: 's', finishedAt: '2026-11-05T09:00:00Z', canUndo: true } }
+  const later = { ...rows, connections: [finished], pots: [...rows.pots, { ...rows.pots[0]!, id: 'pot-later', northPotId: 'groceries', countsFrom: '2026-11-04T09:00:00Z' }] }
+  expect(undoable({ ...rows, connections: [finished] }, document, finished)?.pots).toBe(1)
+  expect(undoable(later, document, finished)?.pots).toBe(1)
+  expect(undoable(rows, document, rows.connections[0]!)).toBeUndefined()
 })

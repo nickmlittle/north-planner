@@ -13,17 +13,17 @@ export type ProviderInfo = {
   transactions: boolean
   /** It says what an account is worth, not only what is in it. */
   valuations: boolean
-  /** What its access would allow beyond reading, and North never does. */
-  beyondReading?: string[]
+  /** Its access would also let an app move money between the person's own account and its pots. North doesn't yet. */
+  movesPots?: true
+  /** How long its access lasts before the person has to approve it again. */
+  approvalLastsDays?: number
 }
 
 const PROVIDERS: ProviderInfo[] = [
-  { id: 'monzo', name: 'Monzo', way: 'automatic', accountTypes: ['current-account'], pots: true, transactions: true, valuations: false,
-    beyondReading: ['move money between your own account and its pots', 'add items to your Monzo feed', 'manage the messages Monzo sends to apps'] },
+  { id: 'monzo', name: 'Monzo', way: 'automatic', accountTypes: ['current-account'], pots: true, transactions: true, valuations: false, movesPots: true, approvalLastsDays: 90 },
   { id: 'amex', name: 'Amex', way: 'on-the-computer', accountTypes: ['credit-card'], pots: false, transactions: true, valuations: false },
   // For rehearsing. The server knows it only when a secret turns it on, which production never sets.
-  { id: 'made-up', name: 'Made-up bank', way: 'automatic', accountTypes: ['current-account', 'stocks-shares-isa'], pots: true, transactions: true, valuations: true,
-    beyondReading: ['move money between your own account and its pots'] },
+  { id: 'made-up', name: 'Made-up bank', way: 'automatic', accountTypes: ['current-account', 'stocks-shares-isa'], pots: true, transactions: true, valuations: true, movesPots: true, approvalLastsDays: 90 },
 ]
 
 /** By ID, or by the name an account has for its provider. One North doesn't know is kept up to date by typing. */

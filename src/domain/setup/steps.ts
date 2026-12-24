@@ -15,7 +15,7 @@ export function setupSteps(provider: Pick<ProviderInfo, 'way' | 'pots' | 'transa
   return [...isConnected ? [] : ['about', 'connect'] as const, 'match', ...provider.transactions && builtTransactions ? ['transactions'] as const : [], ...provider.pots ? ['balances'] as const : [], 'finish']
 }
 
-/** The step to open at: the furthest reached whose questions before it are still answered. Someone else's edit, or a newer look at the bank, can ask one again. */
+/** The step to open at: the one it was left at, if the questions before it are still answered. Someone else's edit, or a newer look at the bank, can ask one again. */
 export function stepToOpen(preview: Pick<Preview, 'blocks' | 'conflicts'>, draft: Pick<SetupDraft, 'reached'>): 'match' | 'balances' | 'finish' {
   if (!draft.reached || draft.reached === 'match' || preview.blocks.match.length) return 'match'
   if (preview.conflicts.length && (draft.reached === 'balances' || preview.blocks.balances.length)) return 'balances'

@@ -16,8 +16,10 @@ export type AccountConnection = {
   connectedAt?: string
   /** When it ends by itself, while no setup is finished. */
   endsAt?: string
-  /** The last finished setup, which can be undone until money next moves. */
-  finishedSetup?: { id: string; finishedAt: string }
+  /** The last finished setup. `canUndo`: until money next moves in or out of what it linked. */
+  finishedSetup?: { id: string; finishedAt: string; canUndo: boolean }
+  /** The last setup was undone, and none has been started since. */
+  setupUndone?: true
 }
 /** `northAccountId` and what follows it are there once the account is linked. */
 export type SourceAccountRow = {
@@ -98,7 +100,8 @@ const connectionRow = (value: unknown): AccountConnection => {
     id: row.text('id'), membershipId: row.text('membership_id'), adultId: row.text('adult_id'), provider: row.text('provider'), state: row.oneOf('state', CONNECTION_STATES), signedIn: row.flag('signed_in'),
     approvalEndsOn: row.maybe.time('approval_ends_on'), reachesBackTo: row.maybe.time('reaches_back_to'), lastGoodUpdateAt: row.maybe.time('last_good_update_at'),
     failing: row.maybe.flag('failing') || undefined, connectedAt: row.maybe.time('connected_at'), endsAt: row.maybe.time('ends_at'),
-    finishedSetup: finished && { id: finished.text('id'), finishedAt: finished.time('finished_at') },
+    finishedSetup: finished && { id: finished.text('id'), finishedAt: finished.time('finished_at'), canUndo: finished.maybe.flag('can_undo') ?? false },
+    setupUndone: row.maybe.flag('setup_undone') || undefined,
   })
 }
 const accountRow = (value: unknown): SourceAccountRow => {

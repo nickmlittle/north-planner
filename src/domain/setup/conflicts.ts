@@ -231,8 +231,10 @@ export function groupPayday(scene: Scene, { conflicts, payday }: Found): Conflic
   if (scene.draft.oneAtATime || !payday) return conflicts
   const groups = new Map<string, Conflict[]>()
   for (const row of conflicts) { const month = payday.get(row.key)?.month; if (month) groups.set(month, [...groups.get(month) ?? [], row]) }
-  const together = [...groups].filter(([, rows]) => rows.length > 1 && new Set(rows.map(row => row.answer)).size === 1).map(([month, rows]): Conflict => {
-    const moves = rows.flatMap(row => payday.get(row.key)!.moves), name = monthName(month)
+  const together = [...groups].filter(([, rows]) => rows.length > 1 && new Set(rows.map(row => row.answer)).size === 1).map(([month, found]): Conflict => {
+    // The joint account's first, as every list of pots here has them.
+    const isJoint = (row: Conflict) => (scene.document.budget.accounts.find(account => account.id === row.accountId)?.ownerPersonIds.length ?? 0) > 1
+    const rows = [...found.filter(isJoint), ...found.filter(row => !isJoint(row))], moves = rows.flatMap(row => payday.get(row.key)!.moves), name = monthName(month)
     return {
       key: `together:${rows.map(row => row.key).join()}`, kind: 'payday', potIds: rows.flatMap(row => row.potIds), title: `${rows.length} payday moves`, must: false, rows: [], covers: rows.map(row => row.key),
       say: `${wentIn(moves)}, the same as ${name}’s moves.`, ...rows[0]!.answer ? { answer: rows[0]!.answer } : {},

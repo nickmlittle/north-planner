@@ -17,6 +17,8 @@ import { potSide, taskSide, type Side } from '../domain/ownership'
 import { isPinned, setPinned } from '../domain/pins'
 import { transactionsWaiting, waitingKey } from '../domain/cardSorting'
 import { approveTask, freshnessLine, latestText, typedStaleText, updateNudge } from '../domain/freshness'
+import { providerFor } from '../domain/providers'
+import { finishSetupTask } from '../domain/setup/words'
 import { startGoThrough, type GoThrough } from '../domain/goThrough'
 import { liveOn } from '../domain/liveOn'
 import { householdState, type HomeTarget, type HouseholdTask } from '../domain/householdState'
@@ -37,7 +39,7 @@ import { CHANGED_SINCE, madeUndo } from './placing'
 import { paceLine, pounds, spendingBasis } from './spendingFormat'
 import { useMovesToExplain } from '../state/explain'
 import { useBank } from '../state/bank'
-import { useApprove } from '../state/useApprove'
+import { waitingSetup } from '../state/bankRows'
 import { useBankCheck } from '../state/useBankCheck'
 import { useFreshness } from '../state/useFreshness'
 import { useViewerPerson } from '../state/transferPerson'
@@ -191,7 +193,7 @@ export function Home({ document, setDocument, onOpen: onOpenElsewhere, today = l
   // The now month: the next month once its payday is all ticked, so "December" shows on 30 Nov once funded.
   const name = monthName(state.month)
   const nameOf = (personId: string) => document.household.adults.find(adult => adult.id === personId)?.name ?? 'Someone'
-  const freshness = useFreshness(document), bank = useBank(), approve = useApprove(), onPhone = usePhoneLayout()
+  const freshness = useFreshness(document), bank = useBank(), membershipId = useSharedEditing()?.scope?.membershipId, onPhone = usePhoneLayout()
   const line = freshness && freshnessLine(freshness.rows, freshness.viewer, freshness.today)
   const current = homeFocus(state, document, today, person, { noUpload: !!line && onPhone })
   // Only while those moves are still there and the pot is still here and paid up.
@@ -304,13 +306,16 @@ export function Home({ document, setDocument, onOpen: onOpenElsewhere, today = l
   // Phones show one section at a time. Today's card is the first thing in To do, so a day with a card has that section.
   // A linked pot opens on its own section.
   const toApprove = freshness && approveTask(freshness.rows, freshness.viewer)
-  const approveRow = toApprove && <LinkRow title={toApprove.title} meta={toApprove.meta} onClick={() => { void approve(toApprove.connectionId).then(problem => { if (problem) showToast(problem) }) }}/>
+  const approveRow = toApprove && <LinkRow title={toApprove.title} meta={toApprove.meta} onClick={() => onOpenElsewhere({ flow: 'setup', approve: toApprove.connectionId })}/>
+  // Setting up asks for nothing to be moved, so it comes after everything that does.
+  const unfinished = bank?.rows && membershipId ? waitingSetup(bank.rows, membershipId) : undefined, toFinish = unfinished && finishSetupTask(providerFor(unfinished.provider).name)
+  const setupRow = toFinish && <LinkRow title={toFinish.title} meta={toFinish.meta} onClick={() => onOpenElsewhere({ flow: 'setup' })}/>
   const nudge = freshness && updateNudge(freshness.rows, freshness.viewer, freshness.today, { uploadAsked: state.tasks.some(task => task.kind === 'upload') })
   const nudgeRow = nudge && <LinkRow title={nudge.title} meta={nudge.meta} onClick={() => onOpenElsewhere({ flow: 'update' })}/>
   const householdSide = sections.some(section => section.side === 'household') ? 'household' : sections[0]?.side
   const typed = freshness?.rows.find(row => row.accountId === typing)
   const old = (potId: string) => freshness && typedStaleText(freshness.rows, potId, document, freshness.today)
-  const todoTab = mobile && !!(todoRows.length || waitingRows.length || approveRow || focus.lead.kind !== 'quiet' || covered)
+  const todoTab = mobile && !!(todoRows.length || waitingRows.length || approveRow || setupRow || focus.lead.kind !== 'quiet' || covered)
   const linkedSide = openPotId ? sections.find(section => section.pots.some(pot => pot.potId === openPotId))?.side : undefined
   const homeTabs = { label: 'Home sections', initial: linkedSide, tabs: [
     ...todoTab ? [{ id: 'todo', label: 'To do' }] : [],
@@ -336,7 +341,7 @@ export function Home({ document, setDocument, onOpen: onOpenElsewhere, today = l
       onPlan={() => onOpen({ view: 'plan', month: state.month, ...planItem(openPotId) })} note={paceNote(openPotId)} ahead={spendingPot(openPotId)?.tone === 'ahead'} pin={pinFor(openPotId)}
       onToast={(text, undo) => showToast(text, undo && { label: 'Undo', onClick: undo })} onFound={(ids, from) => setFound({ potId: openPotId, ids, from })}/>}
     {freshness && (listing || typed) && <Suspense fallback={null}>
-      {listing && <AccountsSheet document={document} freshness={freshness} onPhone={onPhone} checking={bank?.refresh === 'running'} returnFocusTo={lineButton} onClose={() => setListing(false)} onApprove={approve}
+      {listing && <AccountsSheet document={document} freshness={freshness} onPhone={onPhone} checking={bank?.refresh === 'running'} returnFocusTo={lineButton} onClose={() => setListing(false)} onApprove={connectionId => { setListing(false); onOpenElsewhere({ flow: 'setup', approve: connectionId }) }}
         onCheckNow={() => { void bank?.update() }} onUpdate={() => { setListing(false); onOpenElsewhere({ flow: 'update' }) }}
         onOpen={row => { setListing(false); if (row.way === 'typed') setTyping(row.accountId); else onOpenElsewhere({ flow: 'update', account: row.accountId }) }}/>}
       {typed && <BalanceSheet row={typed} document={document} setDocument={setDocument} today={today} returnFocusTo={lineButton} onClose={() => setTyping(undefined)} onSaved={text => { setTyping(undefined); showToast(text) }}/>}
@@ -355,10 +360,10 @@ export function Home({ document, setDocument, onOpen: onOpenElsewhere, today = l
       onAnswered={(text, undo) => { setRenewal(undefined); answered(text, undo) }}
       onEditItem={(itemId, itemMonth) => { setRenewal(undefined); onOpenElsewhere({ view: 'plan', editItemId: itemId, month: itemMonth ?? state.month }) }}/>}
     </>}>{({ panel, phone }) => <>
-      {mobile && <TodoList {...words} first={approveRow} limit={busy ? 0 : SHOWN_TASKS} rows={todoRows} waiting={waitingRows} onOpen={onOpen} onQuickAnswer={samePrice} panel={panel('todo')} keep={phone && todoTab}/>}
+      {mobile && <TodoList {...words} first={approveRow} last={setupRow} limit={busy ? 0 : SHOWN_TASKS} rows={todoRows} waiting={waitingRows} onOpen={onOpen} onQuickAnswer={samePrice} panel={panel('todo')} keep={phone && todoTab}/>}
       <div className="home-owners">{sections.map(section => <HomeSection key={section.side} section={section} document={document} person={person} month={state.month} today={today} stale={!!fresh?.stale}
         onOpenPot={setPot} onSetOwner={() => onOpen({ view: 'settings', section: 'accounts' })} onPlan={openPlan} onMoves={() => onOpenElsewhere({ view: 'move' })} nameAccount={naming.nameAccount} staleText={old} panel={panel(section.side)}>
-        {!mobile && <SectionTasks {...words} first={section.side === householdSide && approveRow} last={section.side === householdSide && nudgeRow} tasks={section.tasks} waiting={section.waiting} title={section.title} household={section.side === 'household'} onOpen={onOpen} onQuickAnswer={samePrice}/>}
+        {!mobile && <SectionTasks {...words} first={section.side === householdSide && approveRow} last={section.side === householdSide && (setupRow || nudgeRow) && <>{setupRow}{nudgeRow}</>} tasks={section.tasks} waiting={section.waiting} title={section.title} household={section.side === 'household'} onOpen={onOpen} onQuickAnswer={samePrice}/>}
       </HomeSection>)}</div>
       <ComingUp rows={comingRows} today={today} sideName={headingFor} panel={panel('coming')} calendar={monthCalendar(document, today, person)}
         onPayIn={row => { if (row.month && row.personId) payIn({ month: row.month, personId: row.personId }) }} onEditPay={row => {

@@ -5,8 +5,8 @@
 export type PlannerView = 'home' | 'spending' | 'plan' | 'settings' | 'flow'
 /** The nav's destinations, plus Sort, which Spending's To sort opens. */
 export type NavDestination = 'home' | 'spending' | 'plan' | 'settings' | 'sort'
-/** Work opened from a task or a line: Sort, Moves, Payday, Do my transfers, Check pots, Your questions, Pay, Moves to explain and Update. */
-export type Flow = 'sort' | 'moves' | 'payday' | 'transfers' | 'check' | 'questions' | 'pay' | 'explain' | 'update'
+/** Work opened from a task or a line: Sort, Moves, Payday, Do my transfers, Check pots, Your questions, Pay, Moves to explain, Update, and setting up a bank. */
+export type Flow = 'sort' | 'moves' | 'payday' | 'transfers' | 'check' | 'questions' | 'pay' | 'explain' | 'update' | 'setup'
 /** `section=transactions` opens Spending's record of transactions (rather than the month's trend), on the row it names. */
 export type SpendingSection = 'transactions'
 /** Settings' areas; `section` scrolls to one. */
@@ -19,7 +19,7 @@ export type NavigationState = { view: PlannerView; month: string; monthGiven: bo
 const spendingSections: readonly SpendingSection[] = ['transactions']
 const settingsSections: readonly SettingsSection[] = ['household', 'accounts', 'cards', 'rules', 'account']
 const MOVED_TO_PLAN = ['income', 'categories']
-const flows: readonly Flow[] = ['sort', 'moves', 'payday', 'transfers', 'check', 'questions', 'pay', 'explain', 'update']
+const flows: readonly Flow[] = ['sort', 'moves', 'payday', 'transfers', 'check', 'questions', 'pay', 'explain', 'update', 'setup']
 const views: readonly string[] = ['home', 'month', 'plan', 'spending', 'settings', 'flow']
 
 function parsePlanDestination(raw: string | null): PlanDestination | null {
