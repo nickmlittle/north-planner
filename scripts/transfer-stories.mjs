@@ -736,6 +736,28 @@ export const stories = [
     assert.deepEqual(await ask(back, 'leave', { transfer_id: one.id }), { left: true });
   }],
 
+  ['money put back by hand before the bank lists North taking it is not taken for a move still to finish', async made => {
+    const { bank, deps } = made;
+    const { ada, connectionId, age, ask, press, see, settle, move, moving, put } = await ready(made);
+    const { sleep } = moving;
+    moving.sleep = async () => {};
+    bank.next = ['lost'];
+    const show = hold(bank), one = move('pot_bills', 'pot_food', 700);
+    await press(ada, [one]);
+    await settle();
+    moving.sleep = sleep;
+    show();
+    const taken = bank.lists.acc_joint.find(row => row.metadata.external_id?.includes(':north-'));
+    bank.lists.acc_joint = bank.lists.acc_joint.filter(row => row !== taken);
+    moveToPot(bank, 'pot_bills', 700, new Date().toISOString());
+    await age(5 * 60_000);
+    await prompt(deps, connectionId);
+    const { list: [row], record } = (await see(ada)).transfers;
+    assert.deepEqual([row.state, row.can_retry], ['failed', false]);
+    assert.deepEqual(await ask(ada, 'retry', { transfer_id: one.id, record }), { refused: 'changed' });
+    assert.equal(put().length, 1);
+  }],
+
   ['two equal amounts into one pot are made in one press, and wait for each other in two', async made => {
     const { bank, deps } = made;
     const { ada, connectionId, press, send, settle, states, move, put } = await ready(made);

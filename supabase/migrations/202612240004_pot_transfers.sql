@@ -185,11 +185,13 @@ returns boolean language sql stable set search_path = '' as $$
 $$;
 
 -- Whether a person has since made a move like what is left of this one, or put back what it had done: the same amount, on the
--- same pot. What is left may no longer be wanted, so North doesn't try it again.
+-- same pot. What is left may no longer be wanted, so North doesn't try it again. A half that was tried and hasn't shown may still
+-- have happened, so the money going either way counts.
 create function private.made_by_hand(transfer private.pot_transfers)
 returns boolean language sql stable set search_path = '' as $$
   select exists (select from private.transfer_halves as half
-    join private.bank_moves as move on move.source_pot_id = half.source_pot_id and move.pence = case when (half.direction = 'deposit') = (half.seen_at is null) then transfer.pence else -transfer.pence end
+    join private.bank_moves as move on move.source_pot_id = half.source_pot_id and (move.pence = case when (half.direction = 'deposit') = (half.seen_at is null) then transfer.pence else -transfer.pence end
+      or half.attempted_at is not null and half.seen_at is null and abs(move.pence) = transfer.pence)
     where half.transfer_id = transfer.id and move.north_key is null and move.at > transfer.started_at - interval '1 day'
       and not exists (select from private.transfer_known_moves as known where known.transfer_id = transfer.id and known.at_first
         and known.source_account_id = move.source_account_id and known.provider_id = move.provider_id));
