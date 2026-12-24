@@ -35,11 +35,11 @@ const MOVES = {
 }
 // Over the £10,000 limit for one move, which takes a bigger move than these screens usually have.
 if (state === 'overmove') MOVES[screen][0] = { amex: { pence: 1040000, pot: 'Holidays', rows: [['VILLA AZUL', 10400]] }, own: { pence: 1200000, pot: 'Tax savings' }, joint: { pence: 1200000, pot: 'House deposit' } }[screen]
-// What the bank shows was moved by hand in this account since North last moved money: facts, with nothing worked out from them.
+// What the bank shows was moved by hand and North hasn't already counted, since the last Amex moves or since payday's own days began.
 const HAND = !['hand', 'ticked'].includes(state) ? [] : {
-  amex: [['Out of Spending', '15 December', 3000], ['Groceries to the Amex pot', '14 December', 8420]],
-  own: [['Into Holidays', '23 December', 45000]],
-  joint: [['Into Bills', '24 December', 14000], ['Into Groceries', '24 December', 64000]],
+  amex: [['Into the Amex pot', '14 December', 8420], ['Out of Groceries', '14 December', 9000]],
+  own: [['Into Holidays', '22 December', 50000]],
+  joint: [['Into Bills', '22 December', 15000], ['Into Groceries', '22 December', 70000]],
 }[screen]
 const moves = MOVES[screen].map((m) => ({ ...m, is: 'todo' }))
 const into = screen === 'amex'
@@ -188,7 +188,8 @@ app.addEventListener('change', (event) => {
   render()
   document.querySelector(`[data-tick="${i}"]`)?.focus()
 })
-const byHand = () => HAND.length ? `<h3 class="hand__name">Moved by hand since North last moved money</h3><ul class="hand">${HAND.map(([what, day, pence]) => `<li><span class="hand__what"><span>${what}</span><span class="supporting">${day}</span></span><span>${money(pence / 100)}</span></li>`).join('')}</ul>` : ''
+const SINCE = { amex: '12 December', own: '20 December', joint: '20 December' }[screen]
+const byHand = () => HAND.length ? `<h3 class="hand__name">Moved by hand since ${SINCE}</h3><ul class="hand">${HAND.map(([what, day, pence]) => `<li><span class="hand__what"><span>${what}</span><span class="supporting">${day}</span></span><span>${money(pence / 100)}</span></li>`).join('')}</ul>` : ''
 const TICK = 'Tick any that are already done.'
 
 // ——— Moves, for the Amex ———
