@@ -425,19 +425,20 @@ select is(private.resume_household_sync(tests.fixture(1), tests.fixture(11), tes
 select is(private.connection_may_run(tests.noted('ada')::uuid), true, 'and it may run');
 reset role;
 -- Undone today, a month after connecting.
+savepoint idle;
 update public.account_connections set created_at = now() - interval '60 days' where id = tests.noted('ada')::uuid;
-create temporary table kept_setups as select id, state, finished_at from private.account_setups;
+update private.source_accounts set north_account_id = null, counts_from = null, moved_before_pence = null, linked_by_setup_id = null where fed_by_connection_id = tests.noted('ada')::uuid;
+update private.source_pots as pot set north_pot_id = null, counts_from = null, moved_before_pence = null, held_at_start_pence = null, linked_by_setup_id = null
+  from private.source_accounts as account where account.id = pot.source_account_id and account.fed_by_connection_id = tests.noted('ada')::uuid;
 update private.account_setups set state = 'undone', finished_at = now() where connection_id = tests.noted('ada')::uuid and finished_at is not null;
 set local role service_role;
 select is(private.end_idle_connections(), 0, 'a setup undone today has a month to be done again');
 reset role;
 update private.account_setups as made set finished_at = now() - interval '31 days' where made.finished_at is not null;
-savepoint idle;
 set local role service_role;
 select is(private.end_idle_connections(), 1, 'and then the daily job ends the connection');
 reset role;
 rollback to savepoint idle;
-update private.account_setups as made set state = kept.state, finished_at = kept.finished_at from kept_setups as kept where kept.id = made.id;
 update public.account_connections set created_at = now() where id = tests.noted('ada')::uuid;
 update public.household_memberships set revoked_at = now() where id = tests.fixture(22);
 set local role service_role;
