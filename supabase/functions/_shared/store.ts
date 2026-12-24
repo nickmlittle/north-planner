@@ -161,7 +161,7 @@ export function databaseStore(database: Database): Store {
         })),
         moves: rows.moves.map(row => ({
           provider_id: row.providerId, pot_provider_id: row.potProviderId, pence: row.pence, at: row.at, label: row.label, pair_id: row.pairId,
-          from_other_account: row.fromOtherAccount, by_provider_user_id: row.byProviderUserId,
+          from_other_account: row.fromOtherAccount, by_provider_user_id: row.byProviderUserId, key: row.key,
         })),
         readings: rows.readings.map(row => ({ kind: row.of.kind, provider_id: row.of.providerId, pence: row.pence, currency: row.currency, true_at: row.trueAt })),
         pot_lists: rows.potLists.map(row => ({ pot_provider_id: row.potProviderId, list_id: row.listId })),

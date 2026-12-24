@@ -208,3 +208,30 @@ function transactions(bank: FakeMonzo, query: Record<string, string>) {
   })
   return { status: 200, body: { transactions: page } }
 }
+
+/** What a made-up Monzo does with the next moves, in order. `lost`: it happens and the answer never comes. */
+export type NextMove = 'lost' | 'silent' | { status: number; code?: string }
+
+/** The bank's side of the two calls that move money, reached as the real one is. Its error codes are invented: Monzo documents none. */
+export function moveFetch(bank: FakeMonzo & { next?: NextMove[] }): typeof globalThis.fetch {
+  return async (address, init) => {
+    const { pathname } = new URL(String(address)), form = Object.fromEntries(new URLSearchParams(String(init?.body)))
+    bank.calls.push({ method: String(init?.method), path: pathname, query: {}, form })
+    const say = ({ status, body }: { status: number; body: unknown }) => Response.json(body, { status })
+    const next = bank.next?.shift()
+    if (next === 'silent') throw new Error('No answer')
+    if (typeof next === 'object') return say(error(next.status, next.code ?? 'made_up'))
+    if (new Headers(init?.headers).get('authorization') !== `Bearer ${bank.accessToken}`) return say(error(401, 'unauthorized.bad_access_token'))
+    const [, potId, direction] = /^\/pots\/(\w+)\/(deposit|withdraw)$/.exec(pathname)!, held = bank.pots.find(row => row.id === potId)
+    const accountId = form.source_account_id ?? form.destination_account_id ?? '', pence = Number(form.amount) * (direction === 'deposit' ? 1 : -1)
+    if (!held || held.current_account_id !== accountId) return say(error(404, 'not_found'))
+    const known = Object.values(bank.lists).flat().some(row => String((row.metadata as Json).external_id).endsWith(`:${form.dedupe_id}`))
+    if (!known) {
+      if (held.protected && pence < 0) return say(error(403, 'forbidden.pot_protected'))
+      if (pence < 0 ? held.balance < -pence : bank.balances[accountId]! < pence) return say(error(400, 'bad_request.insufficient_funds'))
+      moveToPot(bank, held.id, pence, bank.now, { trigger: 'user', external_id: `${ADA}:${form.dedupe_id}` })
+    }
+    if (next === 'lost') throw new Error('No answer')
+    return say({ status: 200, body: held })
+  }
+}

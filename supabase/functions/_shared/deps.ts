@@ -30,7 +30,7 @@ export function faultCode(error: unknown): string {
   const code = (error as { code?: unknown } | null)?.code
   return typeof code === 'string' && /^[A-Z0-9_]{3,30}$/.test(code) ? code : 'unknown'
 }
-export type LogEvent = 'fault' | 'connect' | 'return' | 'finish' | 'approval' | 'approve-again' | 'renew' | 'refresh' | 'catch-up' | 'disconnect' | 'stop' | 'resume' | 'daily' | 'webhooks'
+export type LogEvent = 'fault' | 'connect' | 'return' | 'finish' | 'approval' | 'approve-again' | 'renew' | 'refresh' | 'catch-up' | 'disconnect' | 'stop' | 'resume' | 'daily' | 'webhooks' | 'transfer'
 
 /** A lock lasts this long unless its holder renews it. */
 export const LOCK_SECONDS = 120

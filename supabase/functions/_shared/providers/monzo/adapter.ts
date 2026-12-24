@@ -1,4 +1,4 @@
-import { ProviderRefused, type BankMove, type BankTransaction, type Call, type MoveLabel, type ProviderAdapter, type Reading, type Refusal, type SourceAccount, type SourcePot, type Tokens, type TransactionBatch } from '../types.ts'
+import { OWN_KEY, ProviderRefused, type BankMove, type BankTransaction, type Call, type MoveLabel, type ProviderAdapter, type Reading, type Refusal, type SourceAccount, type SourcePot, type Tokens, type TransactionBatch } from '../types.ts'
 import { planPieces } from './history.ts'
 
 type Json = Record<string, unknown>
@@ -44,16 +44,20 @@ function readTransaction(row: Json, listProviderId: string): BankTransaction {
   }
 }
 
+/** North's key comes back at the end of two fields. Neither is documented as holding it, so either will do. */
+const ownKey = (row: Json, metadata: Json) => [metadata.external_id, row.dedupe_id].flatMap(value => filled(value) ? [value.slice(value.lastIndexOf(':') + 1)] : []).find(value => OWN_KEY.test(value))
+
 /** A pot's own list repeats every transfer under another ID, so moves come from the account's list alone. */
 function readMove(row: Json, transaction: BankTransaction): BankMove | undefined {
   const metadata = record(row.metadata) ? row.metadata : {}
   if (transaction.providerKind !== 'uk_retail_pot' || transaction.declined || metadata.pot_account_id === transaction.listProviderId) return undefined
   if (!filled(metadata.pot_id)) throw unreadable()
+  const key = ownKey(row, metadata)
   return {
     providerId: transaction.providerId, accountProviderId: transaction.listProviderId, potProviderId: metadata.pot_id, pence: -transaction.pence, at: transaction.at,
     label: LABELS[String(metadata.trigger)] ?? 'other', fromOtherAccount: String(metadata.is_non_parent_account_to_pot_deposit) === 'true',
     ...String(metadata.is_pot_to_pot_transfer) === 'true' && filled(metadata.move_money_transfer_id) ? { pairId: metadata.move_money_transfer_id } : {},
-    ...transaction.byProviderUserId ? { byProviderUserId: transaction.byProviderUserId } : {},
+    ...transaction.byProviderUserId ? { byProviderUserId: transaction.byProviderUserId } : {}, ...key ? { key } : {},
   }
 }
 

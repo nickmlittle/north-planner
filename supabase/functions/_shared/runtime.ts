@@ -5,7 +5,7 @@ import type { HandlerDeps } from './handlers.ts'
 import { keptBank, madeUpProvider } from './providers/made-up/adapter.ts'
 import { monzoCall } from './providers/monzo/calls.ts'
 import { monzoProvider } from './providers/monzo/provider.ts'
-import { databaseStore } from './store.ts'
+import { databaseStore, type Database } from './store.ts'
 
 /** The one file that reads the environment. Everything else is given what it needs. */
 function setting(name: string): string {
@@ -16,7 +16,9 @@ function setting(name: string): string {
 
 const now = () => new Date()
 
-export function runtimeDeps(): HandlerDeps {
+export const runtimeDeps = (): HandlerDeps => runtime().deps
+
+export function runtime(): { deps: HandlerDeps; database: Database } {
   const pool = new pg.Pool({ connectionString: setting('SUPABASE_DB_URL'), max: 2, idleTimeoutMillis: 10_000 })
   pool.on('error', () => undefined)
 
@@ -36,8 +38,9 @@ export function runtimeDeps(): HandlerDeps {
   const keptAt = Deno.env.get('MADE_UP_BANK')
   const madeUp = Deno.env.get('MADE_UP_PROVIDER') === 'on' ? madeUpProvider({ returnAddress, now, ...keptAt ? { bank: keptBank(fetch, keptAt) } : {} }) : undefined
 
-  return {
-    store: databaseStore(asServer(pool)), now, random: () => crypto.randomUUID(), sharedSecret, northAddress, origins: [new URL(northAddress).origin],
+  const database = asServer(pool)
+  return { database, deps: {
+    store: databaseStore(database), now, random: () => crypto.randomUUID(), sharedSecret, northAddress, origins: [new URL(northAddress).origin],
     provider: name => name === 'monzo' ? monzo : name === 'made-up' ? madeUp : undefined,
     ...webhookBase ? { webhookAddress: (key: string) => `${webhookBase}${key}` } : {},
     sleep: ms => new Promise(resolve => { setTimeout(resolve, ms) }),
@@ -52,5 +55,5 @@ export function runtimeDeps(): HandlerDeps {
       return typeof person?.id === 'string' ? person.id : undefined
     },
     background: work => { EdgeRuntime.waitUntil(work.catch((error: unknown) => { console.log(`fault: ${faultCode(error)}`) })) },
-  }
+  } }
 }

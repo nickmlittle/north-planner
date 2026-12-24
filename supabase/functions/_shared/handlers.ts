@@ -21,8 +21,16 @@ export type HandlerDeps = Deps & {
 const id = (value: unknown): value is string => typeof value === 'string' && value.length > 0
 const empty = (status: number) => new Response(null, { status })
 
+type Act = (member: Member, body: Record<string, unknown>, token: string) => Promise<Record<string, unknown>>
+
 /** Signed-in operations: `POST { action, household_id, membership_id, … }`. */
-export async function handleAccounts(request: Request, deps: HandlerDeps): Promise<Response> {
+export const handleAccounts = (request: Request, deps: HandlerDeps): Promise<Response> => answerSignedIn(request, deps, action => {
+  const act = Object.hasOwn(ACTIONS, action) ? ACTIONS[action] : undefined
+  return act && ((member, body) => act(deps, member, body))
+})
+
+/** What every signed-in operation is asked and answered through, whichever function it is in. */
+export async function answerSignedIn(request: Request, deps: Pick<HandlerDeps, 'origins' | 'user' | 'log'>, find: (action: string) => Act | undefined): Promise<Response> {
   const origin = request.headers.get('origin')
   if (!origin || !deps.origins.includes(origin)) return empty(403)
   const headers = { 'access-control-allow-origin': origin, vary: 'origin', 'cache-control': 'no-store' }
@@ -36,9 +44,9 @@ export async function handleAccounts(request: Request, deps: HandlerDeps): Promi
     const userId = token && await deps.user(token)
     if (!userId) return reply(401, { refused: 'unavailable' })
     const body = await request.json().catch(() => null) as Record<string, unknown> | null
-    const action = body && id(body.action) ? ACTIONS[body.action] : undefined
+    const action = body && id(body.action) ? find(body.action) : undefined
     if (!body || !action || !id(body.household_id) || !id(body.membership_id)) return reply(400, { refused: 'unavailable' })
-    const answer = await action(deps, { userId, householdId: body.household_id, membershipId: body.membership_id }, body)
+    const answer = await action({ userId, householdId: body.household_id, membershipId: body.membership_id }, body, token)
     return reply('refused' in answer && answer.refused === 'unavailable' ? 403 : 200, answer)
   } catch (error) {
     deps.log('fault', faultCode(error))

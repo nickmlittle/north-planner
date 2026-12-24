@@ -17,6 +17,7 @@ import { PERSONAL, answer, busyMonzo, moveToPot, pay } from '../supabase/functio
 import { monzoProvider } from '../supabase/functions/_shared/providers/monzo/provider.ts';
 import { databaseStore } from '../supabase/functions/_shared/store.ts';
 import { prepareLocalDatabase } from './test-household-db.mjs';
+import { stories as transferStories } from './transfer-stories.mjs';
 
 const DAY = 86_400_000;
 const daysAgo = days => new Date(Date.now() - days * DAY).toISOString();
@@ -39,12 +40,13 @@ async function story(connection, name, tell, { users = { ada: randomUUID(), ben:
     await db.query('insert into public.household_budgets (household_id, document, revision) values ($1, $2, 1)', [household, { version: 4, budget: { accounts: [], pots: [] } }]);
     await db.query('insert into private.household_persistence_activation (household_id, activated_at) values ($1, now())', [household]);
 
-    const store = databaseStore({ async query(text, values) {
+    const database = { async query(text, values) {
       await db.query('set local role service_role');
       const answered = await db.query(text, values);
       await db.query('reset role');
       return answered;
-    } });
+    } };
+    const store = databaseStore(database);
     const bank = busyMonzo();
     const shift = Date.now() - Date.parse(bank.now);
     const older = by => { for (const list of Object.values(bank.lists)) for (const row of list) { row.created = new Date(Date.parse(row.created) + by).toISOString(); if (row.settled) row.settled = row.created; } };
@@ -70,7 +72,7 @@ async function story(connection, name, tell, { users = { ada: randomUUID(), ben:
     const stored = async id => (await rows('select 1 from private.bank_transactions where provider_id = $1', [id])).length === 1;
     const fed = async id => (await store.fedAccounts(id)).length;
     const leave = member => db.query('update public.household_memberships set revoked_at = clock_timestamp() where id = $1', [member.membershipId]);
-    await tell({ commit, rows, db, bank, deps, store, join, leave, signIn, comeBack, stored, fed, older, logged });
+    await tell({ commit, rows, db, database, bank, deps, store, join, leave, signIn, comeBack, stored, fed, older, logged });
     console.log(`PASS: ${name}`);
   } finally {
     await db.query('rollback');
@@ -174,6 +176,8 @@ await story(connection, 'North’s webhooks are registered once, repaired, and g
   await disconnect(deps, ada, id, true);
   assert.deepEqual(bank.webhooks, []);
 });
+
+for (const [name, tell] of transferStories) await story(connection, name, tell);
 
 const people = {};
 const line = settings => createClient(status.API_URL, settings.key, { auth: { persistSession: false, autoRefreshToken: false } });

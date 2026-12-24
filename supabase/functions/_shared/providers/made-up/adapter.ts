@@ -13,7 +13,7 @@ const SAVINGS = 'made-up-isa'
 export type MadeUpRow = {
   id: string; accountId: string; at: string; pence: number; description: string; declined?: boolean; merchant?: string; by?: string
   /** A move: `pence` is the change to the pot. */
-  move?: { potId: string; label: MoveLabel; pairId?: string; fromOtherAccount?: boolean }
+  move?: { potId: string; label: MoveLabel; pairId?: string; fromOtherAccount?: boolean; key?: string }
   /** Spent straight from this pot, so it is only in the pot's own list. */
   spentFrom?: string
 }
@@ -161,7 +161,7 @@ export function madeUpAdapter(bank: Look, now: () => Date, approvedAt: () => str
       })
       const moves = own ? [] : given.flatMap((row): BankMove[] => row.move && !row.declined ? [{
         providerId: row.id, accountProviderId: row.accountId, potProviderId: row.move.potId, pence: row.pence, at: row.at, label: row.move.label, fromOtherAccount: row.move.fromOtherAccount === true,
-        ...row.move.pairId ? { pairId: row.move.pairId } : {}, ...row.by ? { byProviderUserId: row.by } : {},
+        ...row.move.pairId ? { pairId: row.move.pairId } : {}, ...row.move.key ? { key: row.move.key } : {}, ...row.by ? { byProviderUserId: row.by } : {},
       }] : [])
       return {
         transactions: given.map(transaction), moves, potLists: [...new Set(moves.map(move => move.potProviderId))].map(potProviderId => ({ potProviderId, listId: listOf(potProviderId) })),
