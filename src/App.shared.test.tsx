@@ -419,7 +419,7 @@ async function openLinked(address: string) {
   await open()
 }
 
-it('opens Update over the whole page from Home, and goes back there with what was done', async () => {
+it('opens Update over the whole page from Home, and goes back there', async () => {
   try {
     await openLinked('/?view=home')
     fireEvent.click(await screen.findByRole('button', { name: /^Update 2 accounts/ }))
@@ -429,18 +429,25 @@ it('opens Update over the whole page from Home, and goes back there with what wa
     fireEvent.click(screen.getByRole('button', { name: 'Close' }))
     expect(await screen.findByRole('button', { name: /^Update 2 accounts/ })).toBeInTheDocument()
     expect(window.location.search).toBe('?view=home')
+  } finally { vi.useRealTimers(); vi.unstubAllGlobals() }
+})
 
-    // One account's own step, from the list.
+it('takes one account’s step from Home’s list of accounts, goes back with what was done, and can undo it', async () => {
+  try {
+    await openLinked('/?view=home')
+    await screen.findByRole('button', { name: /^Update 2 accounts/ })
     fireEvent.click(document.querySelector('.page-basis-link')!)
     fireEvent.click(within(await screen.findByRole('dialog', { name: 'Accounts' })).getByRole('button', { name: /^Amex/ }))
     const nothingNew = await screen.findByRole('button', { name: /nothing new/ })
-    // A press this soon after the page changed could be the tail of a double tap.
+    // A press this soon after the page changed could be the tail of a double tap, so the clock it's timed by moves on.
+    const now = performance.now.bind(performance)
+    vi.spyOn(performance, 'now').mockImplementation(() => now() + 1000)
     await waitFor(() => { fireEvent.click(nothingNew); expect(nothingNew).not.toBeInTheDocument() })
     expect(await screen.findByText('Nothing new. Amex is up to date.')).toBeInTheDocument()
     expect(await screen.findByRole('button', { name: /^Update Chase Ada/ })).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
     expect(await screen.findByRole('button', { name: /^Update 2 accounts/ })).toBeInTheDocument()
-  } finally { vi.useRealTimers(); vi.unstubAllGlobals() }
+  } finally { vi.useRealTimers(); vi.restoreAllMocks(); vi.unstubAllGlobals() }
 })
 
 it('opens Update from its address, and Home when there’s nothing connected to update', async () => {
