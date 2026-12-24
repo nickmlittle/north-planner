@@ -134,7 +134,7 @@ export function MovesPage({ document, setDocument, onDone, onOpenMonth, onSettin
   const list = useMoveList('amex', asked, today, { made: home.some(isMade), asks: byHand.isNew, ticked: home.filter(row => row.tickId).length }), settled = useListSettled(list, byHand.moves)
   // Ticking changes none of what's over the boxes, or a second tap could land on another one. It holds until an answer, North's next move, something new by hand or another amount to move.
   const [kept, setKept] = useState<{ leads: typeof nowLeads; byHand: ByHand; isAsking: boolean; basis: string } | null>(null), basis = [rows.reduce((sum, row) => row.ahead ? sum : sum + row.pence, 0), ...bankRows?.transfers?.list.map(row => `${row.id} ${row.state}`) ?? []].join()
-  const holds = kept?.basis === basis && byHand.moves.every(move => kept.byHand.moves.some(row => row.key === move.key)) ? kept : undefined
+  const holds = list.on && kept?.basis === basis && byHand.moves.every(move => kept.byHand.moves.some(row => row.key === move.key)) ? kept : undefined
   const shownByHand = holds?.byHand ?? byHand, isAsking = holds?.isAsking || list.button?.kind === 'answer', { amount, why } = left && holds ? holds.leads : nowLeads
   const listed = new Map(list.shown ? list.moves.map(move => [move.key, move]) : [])
   // A pot can have sent some today and be due some back: two rows with one key, and only the open one is on the list.

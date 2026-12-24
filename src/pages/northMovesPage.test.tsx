@@ -888,6 +888,22 @@ it('keeps it when North has already moved one, and lets it go once the question 
   expect(overBoxes()[0]).toContain('£78.19')
 })
 
+it.each([['one the bank refused', 'failed', {}], ['one that was stopped by turning it off', 'not-moved', { reason: 'turned-off' }]] as const)('counts a tick in the heading as it always did while moving money is off, with %s on the list', async (_, state, more) => {
+  open([transfer('t1', 'bills', 1999, state, at(9, 48), more)], { pots: JOINT_POTS.filter(id => id !== 'groceries'), more: { onAdultIds: [] } })
+  const lead = () => window.document.querySelector('.moves-lead')!.textContent
+  expect(lead()).toContain('£140.59')
+  fireEvent.click(within(row(GROCERIES)).getByRole('button', { name: /Sent it/ })); await later()
+  expect(lead()).toContain('£78.19')
+})
+
+it('lets go of what a tick held once moving money is turned off', async () => {
+  const { say } = open([], { moves: TOOK })
+  await tick(GROCERIES)
+  expect(group('Monzo Joint')).toHaveTextContent('Tick any that are already done')
+  say([], TOOK, { onAdultIds: [] }); await later()
+  expect(group('Monzo Joint')).not.toHaveTextContent('Tick any that are already done')
+})
+
 it('keeps an older line after it’s been answered by a tick, so there’s something to go by if that’s undone', async () => {
   const north = transfer('b', 'bills', 1999, 'done', at(9, 41), { bankMoves: [{ sourceAccountId: 'account', providerId: 'b-out' }, { sourceAccountId: 'account', providerId: 'b-in' }] })
   const pair = bankPair('b', 'bills', 'amex-pot', 1999, at(9, 41)).map(each => ({ ...each, pairId: 'north-b' }))
