@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Checking moves made by hand · North design example</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="../fonts/fonts.css">
+<link rel="stylesheet" href="../tokens.css">
+<link rel="stylesheet" href="../shell.css">
+<link rel="stylesheet" href="../components.css">
+<style>
+body { display: block; }
+.idx { max-width: 720px; margin: 0 auto; padding: var(--space-6) var(--space-4); display: flex; flex-direction: column; gap: var(--space-5); }
+.idx h1 { font: 700 28px/35px var(--font-ui); }
+.idx h2 { font: var(--type-heading); }
+.idx ul { margin-block-start: var(--space-2); background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-card); }
+.idx li + li { border-top: 1px solid var(--divider); }
+.idx a { display: block; padding: var(--space-3) var(--space-4); text-decoration: none; min-height: var(--target); }
+.idx a:hover strong { text-decoration: underline; }
+.idx strong { display: block; font-weight: 600; }
+</style>
+</head>
+<body>
+<main class="idx">
+  <h1>Checking moves made by hand</h1>
+  <p class="supporting">Proposed. When money has been moved by hand and nobody has looked at it, North shows it all, filled in with what it thinks each was for, before it offers any move. It works: open a row to change it, then confirm. Each page is responsive: open it at 375, 1440 and 2000 wide. Synthetic figures.</p>
+  <section><h2>1 · Moves, before anything can be moved</h2><ul>
+    <li><a href="look.html?state=two"><strong>2 moves</strong><span class="supporting">The list takes the place of the moves until it’s confirmed. One press</span></a></li>
+    <li><a href="look.html?state=eight"><strong>8 moves</strong><span class="supporting">What counts comes first. A row with no chevron couldn’t have been for any of these</span></a></li>
+    <li><a href="look.html?state=first"><strong>44 moves, the first time</strong><span class="supporting">Every one is shown, and the button stays in reach</span></a></li>
+    <li><a href="look.html?state=unsure"><strong>One North isn’t sure about</strong><span class="supporting">It leads its group and says what to look at</span></a></li>
+  </ul></section>
+  <section><h2>2 · Changing an answer</h2><ul>
+    <li><a href="look.html?state=sheet"><strong>What was it for?</strong><span class="supporting">Only the moves it could have been, or none of these. One tap saves it</span></a></li>
+    <li><a href="look.html?state=part"><strong>Only some of it</strong><span class="supporting">An amount, filled in with what the move needs</span></a></li>
+    <li><a href="look.html?state=changed"><strong>After an answer changes</strong><span class="supporting">The row goes to the other group, and what’s left to move is worked out again</span></a></li>
+    <li><a href="look.html?screen=pay&amp;state=part"><strong>Only some of it, on payday</strong><span class="supporting">£600.00 of £1,000.00 made up Ada’s pay</span></a></li>
+  </ul></section>
+  <section><h2>3 · Harder ones</h2><ul>
+    <li><a href="look.html?state=back"><strong>One that has come back</strong><span class="supporting">None of these isn’t final. The rest stay closed as “6 checked before”</span></a></li>
+    <li><a href="look.html?screen=pay&amp;state=back"><strong>One that has come back, on payday</strong><span class="supporting">It’s more than the move needs, so the rest is a row of its own</span></a></li>
+    <li><a href="look.html?screen=pay&amp;state=north"><strong>One North made</strong><span class="supporting">Pay now comes from another pot</span></a></li>
+    <li><a href="look.html?state=unfinished"><strong>North’s own, not finished</strong><span class="supporting">Finish waits until the rest is checked</span></a></li>
+    <li><a href="look.html?state=onway"><strong>Taken out by hand and not arrived</strong><span class="supporting">It holds up only its own move</span></a></li>
+    <li><a href="look.html?screen=joint&amp;state=wrongpot"><strong>In the wrong pot</strong><span class="supporting">It can’t count for Bills while it’s in Groceries</span></a></li>
+  </ul></section>
+  <section><h2>4 · Payday</h2><ul>
+    <li><a href="look.html?screen=own&amp;state=two"><strong>Your pots</strong><span class="supporting">The list takes the place of the moves it’s about, so it adds no step to the count</span></a></li>
+    <li><a href="look.html?screen=joint&amp;state=two"><strong>Joint pot moves, 2 moves</strong></a></li>
+    <li><a href="look.html?screen=joint&amp;state=eight"><strong>Joint pot moves, 8 moves</strong></a></li>
+    <li><a href="look.html?screen=joint&amp;state=first"><strong>Joint pot moves, the first time</strong></a></li>
+    <li><a href="look.html?screen=joint&amp;state=accounts"><strong>Two joint accounts</strong></a></li>
+    <li><a href="look.html?screen=own&amp;state=skipped"><strong>Skip for now</strong><span class="supporting">The moves on the list are left to make, with nothing here that moves them. It’s on Home, and opens on the list again. The joint pot moves have Close instead</span></a></li>
+  </ul></section>
+  <section><h2>5 · Once it’s confirmed</h2><ul>
+    <li><a href="look.html?state=after"><strong>Moves, with what’s left</strong></a></li>
+    <li><a href="look.html?state=open"><strong>Putting an answer right</strong><span class="supporting">The same rows, under the moves</span></a></li>
+    <li><a href="look.html?screen=own&amp;state=after"><strong>Your pots, with what’s left</strong></a></li>
+    <li><a href="look.html?screen=joint&amp;state=after"><strong>Joint pot moves, with what’s left</strong></a></li>
+  </ul></section>
+  <section><h2>6 · The other adult</h2><ul>
+    <li><a href="look.html?state=ben"><strong>Ben opens it part-way</strong><span class="supporting">Ada’s answer is already there, and either can confirm</span></a></li>
+    <li><a href="look.html?state=benlate"><strong>Ada confirms while Ben has it open</strong></a></li>
+    <li><a href="look.html?state=arrives"><strong>One more is made before Confirm is pressed</strong><span class="supporting">Press Confirm both: it covers only those two, and the new one is a list of its own. Nothing can be moved until that’s confirmed</span></a></li>
+    <li><a href="look.html?state=more"><strong>The one made meanwhile</strong><span class="supporting">What’s shown after that press</span></a></li>
+  </ul></section>
+  <section><h2>7 · Home, one question at a time</h2><p class="supporting">The list asks only whether money was part of these moves, so confirming it changes no spending figure. What the rest was for is still Home’s question, once the list is confirmed. Picking I spent it in the list answers Home’s too.</p><ul>
+    <li><a href="../bank-balances/bank.html?state=look-home"><strong>Before the list is confirmed</strong><span class="supporting">One row, which opens the list</span></a></li>
+    <li><a href="../bank-balances/bank.html?state=look-home-after"><strong>After, with one still to explain</strong><span class="supporting">The row Home has today</span></a></li>
+  </ul></section>
+</main>
+</body>
+</html>
