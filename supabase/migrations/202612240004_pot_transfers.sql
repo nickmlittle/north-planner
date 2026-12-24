@@ -34,6 +34,8 @@ create table private.pot_transfers (
   counted_at timestamptz not null default clock_timestamp(),
   -- Nothing may be sent after this. A request that dies leaves it to pass.
   working_until timestamptz not null,
+  -- When it was last pressed for.
+  pressed_at timestamptz not null default clock_timestamp(),
   reason text,
   ended text check (ended in ('not-moved', 'left')),
   check (from_kind = 'pot' or to_kind = 'pot')
@@ -149,8 +151,7 @@ $$;
 
 -- What both adults see --------------------------------------------------------------------------------------------------
 
--- Stands for every move the bank has shown on linked pots, but for North's own. A press sends back the one its list was drawn from.
--- It isn't a time, because a bank can list a move late.
+-- Stands for every move the bank has shown on linked pots, but for North's own. It isn't a time, because a bank can list a move late.
 create function private.bank_record(target_household uuid)
 returns text language sql stable set search_path = '' as $$
   select md5(coalesce(string_agg(concat_ws(' ', move.source_account_id, move.provider_id, move.source_pot_id, move.pence), ',' order by move.source_account_id, move.provider_id), ''))
@@ -159,19 +160,29 @@ returns text language sql stable set search_path = '' as $$
     where account.household_id = target_household and pot.north_pot_id is not null and move.north_key is null;
 $$;
 
-create function private.drawn_from_now(target_household uuid, given_record text, given_revision bigint)
+-- Stands for every move North has made or tried, and how far each has got.
+create function private.north_record(target_household uuid)
+returns text language sql stable set search_path = '' as $$
+  select md5(coalesce(string_agg(concat_ws(' ', transfer.id, coalesce(transfer.ended, '-'), extract(epoch from transfer.working_until),
+      (select string_agg(half.half || (half.seen_at is not null)::text, ' ' order by half.half) from private.transfer_halves as half where half.transfer_id = transfer.id)), ',' order by transfer.id), ''))
+    from private.pot_transfers as transfer where transfer.household_id = target_household;
+$$;
+
+-- A press sends back the record its list was drawn from. North's own part is left out once this press has changed it.
+create function private.drawn_from_now(target_household uuid, given_record text, given_revision bigint, with_north boolean)
 returns boolean language sql stable set search_path = '' as $$
-  select given_record is not distinct from private.bank_record(target_household)
+  select coalesce(left(given_record, 32) = private.bank_record(target_household), false)
+    and (not with_north or coalesce(substr(given_record, 33) = private.north_record(target_household), false))
     and exists (select from public.household_budgets as budget where budget.household_id = target_household and budget.revision = given_revision);
 $$;
 
--- Whether a person has since made a move like what is left of this one: the same amount, into or out of the same pot. It may
--- have been finished by hand, so North doesn't try it again.
+-- Whether a person has since made a move like what is left of this one, or put back what it had done: the same amount, on the
+-- same pot. What is left may no longer be wanted, so North doesn't try it again.
 create function private.made_by_hand(transfer private.pot_transfers)
 returns boolean language sql stable set search_path = '' as $$
   select exists (select from private.transfer_halves as half
-    join private.bank_moves as move on move.source_pot_id = half.source_pot_id and move.pence = case when half.direction = 'deposit' then transfer.pence else -transfer.pence end
-    where half.transfer_id = transfer.id and half.seen_at is null and move.north_key is null and move.at > transfer.started_at - interval '1 day'
+    join private.bank_moves as move on move.source_pot_id = half.source_pot_id and move.pence = case when (half.direction = 'deposit') = (half.seen_at is null) then transfer.pence else -transfer.pence end
+    where half.transfer_id = transfer.id and move.north_key is null and move.at > transfer.started_at - interval '1 day'
       and not exists (select from private.transfer_known_moves as known where known.transfer_id = transfer.id and known.at_first
         and known.source_account_id = move.source_account_id and known.provider_id = move.provider_id));
 $$;
@@ -194,12 +205,13 @@ returns jsonb language sql stable set search_path = '' as $$
       where membership.household_id = target_household and membership.revoked_at is null),
     'per_move_pence', limits.per_move_pence, 'per_day_pence', limits.per_day_pence, 'used_today_pence', private.moved_today(target_membership),
     'seen', (select count(*) from private.pot_transfers as transfer where transfer.household_id = target_household),
-    'record', private.bank_record(target_household),
+    'record', private.bank_record(target_household) || private.north_record(target_household),
     'list', (select coalesce(jsonb_agg(jsonb_build_object('id', transfer.id, 'process', transfer.process, 'adult_id', membership.adult_id,
         'from', jsonb_build_object('kind', transfer.from_kind, 'source_id', coalesce(transfer.from_pot_id, transfer.source_account_id)),
         'to', jsonb_build_object('kind', transfer.to_kind, 'source_id', coalesce(transfer.to_pot_id, transfer.source_account_id)),
         'pence', transfer.pence, 'started_at', transfer.started_at, 'state', shown.state,
-        'reason', case when shown.state in ('not-moved', 'failed', 'half-made', 'unsure') then transfer.reason end,
+        -- Why would tell the other adult about a main balance that is private.
+        'reason', case when shown.state in ('not-moved', 'failed', 'half-made', 'unsure') and (account.joint or account.owner_membership_id = target_membership) then transfer.reason end,
         'can_retry', shown.state in ('failed', 'half-made') and transfer.membership_id = target_membership and connection.state <> 'ended' and not private.made_by_hand(transfer),
         'can_leave', shown.state in ('failed', 'half-made') and (transfer.membership_id = target_membership or account.joint),
         'bank_moves', (select coalesce(jsonb_agg(jsonb_build_object('source_account_id', account.id, 'provider_id', half.bank_move_id) order by half.half), '[]')
@@ -222,18 +234,35 @@ returns jsonb language sql stable set search_path = '' as $$
 $$;
 
 -- As before, with North's own moves beside the bank's, read at the same moment. What open screens are told of includes them.
+-- `by_north`: one with a main balance at an end, which is one row at the bank with nothing to pair it with.
+-- `north_half`: money North took from one pot for another, which the bank doesn't show arriving. Two that are joined need neither.
+create function private.north_marks(target_household uuid)
+returns table (source_account_id uuid, provider_id text, mark jsonb) language sql stable set search_path = '' as $$
+  select move.source_account_id, move.provider_id, case when 'account' in (transfer.from_kind, transfer.to_kind) then '{"by_north":true}'::jsonb else '{"north_half":true}' end
+    from private.pot_transfers as transfer join private.transfer_halves as half on half.transfer_id = transfer.id join private.bank_moves as move on move.north_key = half.key
+    where transfer.household_id = target_household and ('account' in (transfer.from_kind, transfer.to_kind)
+      or half.half = 1 and not exists (select from private.transfer_halves as other join private.bank_moves as arrived on arrived.north_key = other.key
+        where other.transfer_id = transfer.id and other.half = 2 and arrived.source_account_id = move.source_account_id));
+$$;
+
 alter function private.account_rows(uuid, uuid) rename to bank_rows;
 create function private.account_rows(target_household uuid, target_membership uuid)
 returns jsonb language sql stable set search_path = '' as $$
-  select private.bank_rows(target_household, target_membership) || jsonb_build_object('transfers', private.transfer_rows(target_household, target_membership));
+  select rows.given || jsonb_build_object('transfers', private.transfer_rows(target_household, target_membership),
+      'moves', case when exists (select from private.north_marks(target_household)) then (
+        select coalesce(jsonb_agg(row.value || coalesce(marks.mark, '{}') order by row.place), '[]')
+          from jsonb_array_elements(rows.given -> 'moves') with ordinality as row(value, place)
+          left join private.north_marks(target_household) as marks on marks.source_account_id = (row.value ->> 'source_account_id')::uuid and marks.provider_id = row.value ->> 'provider_id')
+        else rows.given -> 'moves' end)
+    from (select private.bank_rows(target_household, target_membership) as given offset 0) as rows;
 $$;
 
 create function private.tell_household(target_household uuid)
 returns void language plpgsql set search_path = '' as $$
 begin
-  -- Any of its connections will do: everyone in the household is told.
-  perform private.tell_open_screens(connection.id) from (
-    select made.id from public.account_connections as made where made.household_id = target_household order by made.created_at limit 1) as connection;
+  -- Something has changed for certain, so nothing is worked out first, as a refresh has to.
+  perform realtime.send('{}'::jsonb, 'changed', 'bank:' || membership.id, true) from public.household_memberships as membership
+    where membership.household_id = target_household and membership.revoked_at is null and membership.adult_id is not null;
 exception when others then
   raise warning 'Open screens were not told: %', sqlstate;
 end;
@@ -330,6 +359,12 @@ returns jsonb language sql stable set search_path = '' as $$
     where transfer.id = any (targets);
 $$;
 
+-- Nothing is sent on a reading as old as this. It has to be well inside the day looked at before each call, so that nothing falls between.
+create function private.is_out_of_date(account private.source_accounts)
+returns boolean language sql stable set search_path = '' as $$
+  select account.read_up_to is null or account.read_up_to < clock_timestamp() - interval '1 hour';
+$$;
+
 -- Saves every move someone pressed for, or none. The same press again starts nothing more.
 create function private.begin_transfers(target_user uuid, target_household uuid, target_membership uuid, new_process text, seen_count bigint, given_record text, given_revision bigint, moves jsonb)
 returns jsonb language plpgsql security definer set search_path = '' as $$
@@ -340,6 +375,7 @@ declare
   known integer;
   account private.source_accounts;
   made private.pot_transfers;
+  feeder text;
   total bigint := 0;
 begin
   if not private.is_active_membership(target_user, target_household, target_membership) then
@@ -374,7 +410,7 @@ begin
   perform 1 from private.pot_transfers as transfer where transfer.household_id = target_household and transfer.ended is null order by transfer.id for update;
   -- Someone may have pressed since this list was drawn, and then what is due has changed.
   if seen_count is distinct from (select count(*) from private.pot_transfers as transfer where transfer.household_id = target_household)
-    or not private.drawn_from_now(target_household, given_record, given_revision) then
+    or not private.drawn_from_now(target_household, given_record, given_revision, true) then
     return '{"refused":"changed"}';
   end if;
 
@@ -406,6 +442,8 @@ begin
         raise exception 'not-linked' using errcode = 'NT001';
       elsif not account.joint and account.owner_membership_id is distinct from target_membership then
         raise exception 'not-yours' using errcode = 'NT001';
+      elsif private.is_out_of_date(account) then
+        raise exception 'out-of-date' using errcode = 'NT001', detail = account.fed_by_connection_id;
       end if;
       made.connection_id := (select connection.id from public.account_connections as connection
         join private.source_account_connections as map on map.connection_id = connection.id and map.source_account_id = account.id
@@ -439,11 +477,12 @@ begin
       perform private.note_known_moves(given.id, true);
     exception when sqlstate 'NT001' then
       delete from private.pot_transfers as transfer where transfer.id = any (ids);
-      return jsonb_build_object('refused', sqlerrm, 'id', given.id);
+      get stacked diagnostics feeder = pg_exception_detail;
+      return jsonb_strip_nulls(jsonb_build_object('refused', sqlerrm, 'id', given.id, 'feeder_id', nullif(feeder, '')));
     end;
   end loop;
   -- A refresh may have saved a move since the look above, which would then count as known. One saved after this doesn't.
-  if not private.drawn_from_now(target_household, given_record, given_revision) then
+  if not private.drawn_from_now(target_household, given_record, given_revision, false) then
     delete from private.pot_transfers as transfer where transfer.id = any (ids);
     return '{"refused":"changed"}';
   end if;
@@ -478,10 +517,13 @@ begin
     or exists (select from public.account_connections as connection where connection.id = transfer.connection_id and connection.state = 'ended') then
     return '{"refused":"not-linked"}';
   end if;
+  if exists (select from private.source_accounts as account where account.id = transfer.source_account_id and private.is_out_of_date(account)) then
+    return jsonb_build_object('refused', 'out-of-date', 'feeder_id', (select account.fed_by_connection_id from private.source_accounts as account where account.id = transfer.source_account_id));
+  end if;
   -- Noted before the record is compared, as at the first press, and undone if that finds it has changed.
   begin
     perform private.note_known_moves(transfer.id, false);
-    if not private.drawn_from_now(target_household, given_record, given_revision) or private.made_by_hand(transfer) then
+    if not private.drawn_from_now(target_household, given_record, given_revision, true) or private.made_by_hand(transfer) then
       raise exception 'changed' using errcode = 'NT001';
     end if;
   exception when sqlstate 'NT001' then
@@ -495,7 +537,7 @@ begin
       return '{"refused":"over-day-limit"}';
     end if;
   end if;
-  update private.pot_transfers as held set working_until = clock_timestamp() + interval '150 seconds', reason = null where held.id = transfer.id;
+  update private.pot_transfers as held set working_until = clock_timestamp() + interval '150 seconds', pressed_at = clock_timestamp(), reason = null where held.id = transfer.id;
   perform private.tell_household(target_household);
   return jsonb_build_object('work', private.transfer_work(array[transfer.id]));
 end;
@@ -564,7 +606,7 @@ end;
 $$;
 
 -- The last check, and the record that a call is about to go out. Everything that could stop it is looked at again here.
--- `shown`: the moves on its pots the bank has just listed. Null for a second half that follows its first at once.
+-- `shown`: the moves the bank has just listed on the pots it has still to reach.
 create function private.claim_transfer_half(target_connection uuid, current_holder uuid, target_transfer uuid, target_half integer, shown jsonb)
 returns jsonb language plpgsql security definer set search_path = '' as $$
 declare
@@ -587,9 +629,12 @@ begin
   elsif not private.ends_are_linked(transfer) then
     return '{"refused":"not-linked"}';
   end if;
-  if exists (select from jsonb_array_elements(shown) as row(value)
+  if shown is null or exists (select from jsonb_array_elements(shown) as row(value)
     where not exists (select from private.transfer_known_moves as known where known.transfer_id = transfer.id and known.source_account_id = transfer.source_account_id and known.provider_id = row.value ->> 'provider_id')
-      and not exists (select from private.transfer_halves as half join private.pot_transfers as own on own.id = half.transfer_id where half.key = row.value ->> 'key' and own.household_id = transfer.household_id)) then
+      and not exists (select from private.transfer_halves as half join private.pot_transfers as own on own.id = half.transfer_id where half.key = row.value ->> 'key' and own.household_id = transfer.household_id))
+    -- One North tried before this press, perhaps this very half, that shows only now.
+    or exists (select from jsonb_array_elements(shown) as row(value) join private.transfer_halves as half on half.key = row.value ->> 'key'
+      where half.attempted_at < transfer.pressed_at and not exists (select from private.bank_moves as stored where stored.source_account_id = transfer.source_account_id and stored.north_key = half.key)) then
     return '{"refused":"changed"}';
   end if;
   select held.* into claimed from private.transfer_halves as held where held.transfer_id = transfer.id and held.half = target_half;
@@ -636,18 +681,6 @@ $$;
 -- Finding them in the bank's record ---------------------------------------------------------------------------------------
 
 -- A move is North's by its key. The pot, the direction and the amount must agree as well.
--- `by_north`: one with a main balance at an end, which is one row at the bank with nothing to pair it with.
--- `north_half`: money North took from one pot for another, which the bank doesn't show arriving. Two that are joined need neither.
-alter function private.move_row(private.bank_moves) rename to plain_move_row;
-create function private.move_row(move private.bank_moves)
-returns jsonb language sql stable set search_path = '' as $$
-  select private.plain_move_row(move) || coalesce((
-    select case when 'account' in (transfer.from_kind, transfer.to_kind) then '{"by_north":true}'::jsonb
-        when half.half = 1 and not exists (select from private.transfer_halves as other join private.bank_moves as arrived on arrived.north_key = other.key
-          where other.transfer_id = transfer.id and other.half = 2 and arrived.source_account_id = move.source_account_id) then '{"north_half":true}' end
-      from private.transfer_halves as half join private.pot_transfers as transfer on transfer.id = half.transfer_id where half.key = move.north_key), '{}');
-$$;
-
 create function private.note_own_moves(target_account uuid, given jsonb)
 returns void language plpgsql set search_path = '' as $$
 begin

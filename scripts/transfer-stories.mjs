@@ -610,6 +610,99 @@ export const stories = [
     assert.equal((await states()).at(-1), 'done');
   }],
 
+  ['what North itself has done since the list was drawn stops a press and a retry', async made => {
+    const { bank, deps } = made;
+    const { ada, connectionId, age, ask, press, send, settle, see, states, move, moving, put, held } = await ready(made);
+    const drawn = async () => { const { seen, record } = (await see(ada)).transfers; return { seen, record }; };
+    const one = move('pot_bills', 'pot_food', 2_000);
+    bank.next = [undefined, { status: 400 }];
+    await send(ada, [one]);
+    // The same money sent another way, and then Finish on a page drawn before that.
+    let old = await drawn();
+    await send(ada, [move('acc_joint', 'pot_food', 2_000)]);
+    assert.deepEqual(await ask(ada, 'retry', { transfer_id: one.id, record: old.record }), { refused: 'changed' });
+    // Finished on one device, and then sent another way from a list drawn before that on another.
+    old = await drawn();
+    assert.deepEqual(await ask(ada, 'retry', { transfer_id: one.id }), { started: true });
+    await settle();
+    assert.deepEqual(await send(ada, [move('acc_joint', 'pot_food', 2_000)], old), { refused: 'changed' });
+    assert.deepEqual([await states(), put().length], [['done', 'done'], 4]);
+
+    // Drawn as failed, and then it shows late: stopped when that has been read, and when only the bank knows.
+    const { sleep } = moving;
+    for (const read of [true, false]) {
+      const late = move('acc_joint', 'pot_food', 900), before = held('pot_food'), calls = put().length;
+      moving.sleep = async () => {};
+      bank.next = ['lost'];
+      const show = hold(bank);
+      await press(ada, [late]);
+      await settle();
+      await age(10_000);
+      await prompt(deps, connectionId);
+      assert.equal((await states()).at(-1), 'failed no-answer');
+      old = await drawn();
+      show();
+      if (read) {
+        await prompt(deps, connectionId);
+        assert.deepEqual(await press(ada, [move('acc_joint', 'pot_food', 900)], old), { refused: 'changed' });
+      } else {
+        // Its own key is there, so the retry has nothing to send.
+        assert.deepEqual(await ask(ada, 'retry', { transfer_id: late.id, record: old.record }), { started: true });
+        await settle();
+      }
+      assert.equal((await states()).at(-1), 'done');
+      assert.deepEqual([held('pot_food'), put().length], [before + 900, calls + 1]);
+      moving.sleep = sleep;
+    }
+  }],
+
+  ['nothing is sent on an old reading, or on one that took too long', async made => {
+    const { bank, db } = made;
+    const { ada, press, send, settle, states, move, moving, put } = await ready(made);
+    const old = () => db.query("update private.source_accounts set read_up_to = now() - interval '61 minutes'");
+    await old();
+    bank.interrupt.push({ path: '/accounts', status: 500 });
+    assert.equal((await press(ada, [move('acc_joint', 'pot_food', 100)])).refused, 'out-of-date');
+    // It asks the bank itself, so an old reading alone holds nobody up.
+    await old();
+    assert.deepEqual(await send(ada, [move('acc_joint', 'pot_food', 100)]), { started: true });
+    assert.deepEqual([await states(), put().length], [['done'], 1]);
+    // Each look at the clock while the list is read is six seconds on.
+    const { now, provider } = moving;
+    let ahead = 0;
+    moving.now = () => new Date(Date.now() + ahead);
+    moving.provider = name => { const given = provider(name); return { ...given, adapter: access => { const reads = given.adapter(access); return { ...reads, transactions: async (...asked) => { const answer = await reads.transactions(...asked); ahead += 6_000; return answer; } }; } }; };
+    await press(ada, [move('acc_joint', 'pot_food', 200)]);
+    await settle();
+    Object.assign(moving, { now, provider });
+    assert.deepEqual([(await states()).at(-1), put().length], ['not-moved bank-unreachable', 1]);
+  }],
+
+  ['a second half made or put back by hand is not sent', async made => {
+    const { bank, deps } = made;
+    const { ada, ben, connectionId, ask, press, send, settle, see, states, move, moving, put } = await ready(made);
+    const now = () => new Date().toISOString();
+    const one = move('pot_bills', 'pot_food', 800), { mover } = moving;
+    // By hand between the two halves.
+    moving.mover = name => access => async call => { const answer = await mover(name)(access)(call); moving.mover = mover; moveToPot(bank, 'pot_food', 800, now()); return answer; };
+    await press(ada, [one]);
+    await settle();
+    moving.mover = mover;
+    assert.deepEqual([await states(), put().length], [['half-made changed'], 1]);
+    assert.equal((await see(ada)).transfers.list[0].can_retry, false);
+    assert.deepEqual(await ask(ada, 'leave', { transfer_id: one.id }), { left: true });
+    // Put back where it came from.
+    const two = move('pot_bills', 'pot_food', 850);
+    bank.next = [undefined, { status: 400 }];
+    await send(ada, [two]);
+    moveToPot(bank, 'pot_bills', 850, now());
+    await prompt(deps, connectionId);
+    assert.deepEqual(await ask(ada, 'retry', { transfer_id: two.id }), { refused: 'changed' });
+    // Why a move in someone's own account failed is theirs to know.
+    await send(ada, [move('acc_ada', 'pot_lunch', 900_000)]);
+    assert.deepEqual([await states(), await states(ben)].map(list => list.at(-1)), ['not-moved too-little-money', 'not-moved']);
+  }],
+
   ['a bank whose record can’t be read is sent nothing', async made => {
     const { bank } = made;
     const { ada, press, settle, states, move, put } = await ready(made);

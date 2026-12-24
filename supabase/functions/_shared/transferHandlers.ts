@@ -50,7 +50,7 @@ const refused = ({ refused: reason, transferId }: TransferRefused) => ({ refused
 /** Asks, and if only the bank's record can say, has it read again and asks once more. */
 async function onceSettled<Answer extends object>(deps: TransferDeps, ask: () => Promise<Answer | TransferRefused>): Promise<Answer | TransferRefused> {
   const answer = await ask()
-  if (!('refused' in answer) || answer.refused !== 'not-yet') return answer
+  if (!('refused' in answer) || (answer.refused !== 'not-yet' && answer.refused !== 'out-of-date')) return answer
   if (answer.feederId) await prompt(deps, answer.feederId)
   return ask()
 }
@@ -84,7 +84,7 @@ const ACTIONS: Record<string, Action> = {
   async send(deps, member, body) {
     const moves = readMoves(body.moves), drawn = drawnFrom(body)
     if (!moves || !drawn || !process(body.process) || !Number.isSafeInteger(body.seen)) return { refused: 'invalid' }
-    const begun = await deps.transfers.begin(member, body.process, { ...drawn, seen: body.seen as number }, moves)
+    const begun = await onceSettled(deps, () => deps.transfers.begin(member, body.process as Process, { ...drawn, seen: body.seen as number }, moves))
     if ('refused' in begun) return refused(begun)
     if ('jobs' in begun) deps.background(makeMoves(deps, begun.jobs))
     return { started: true }

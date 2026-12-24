@@ -14,6 +14,8 @@ export type TransferDeps = Deps & { transfers: TransferStore; mover: Movers }
 const LONGEST_MS = 60_000
 /** A refresh holds the connection for a few seconds. */
 const LOCK_TRIES = 30
+/** What the bank said longer ago than this may no longer be so. It answers in under a second. */
+const SLOWEST_READ_MS = 5_000
 /** How long to let the bank's record catch up before each look at it. */
 const LOOK_AFTER_MS = [1_000, 6_000, 15_000]
 
@@ -91,11 +93,11 @@ async function makeMove(deps: TransferDeps, held: Holder, bank: Bank, job: Job):
     // Once money has left the first pot, whatever stops the second is for someone to look at before anything else is sent.
     const second = half.half === 2
     if (!await deps.store.renewLock(held, LOCK_SECONDS)) return { reason: 'not-reached', halt: true }
-    let enough: boolean, shown: Shown[] | undefined
+    let enough: boolean, shown: Shown[] = []
     try {
       enough = await hasEnough(bank.adapter, job, half)
       // Read last, so as little as possible can happen between it and the call.
-      if (enough && index === 0) shown = await listed(deps, bank.adapter, job)
+      if (enough) shown = await listed(deps, bank.adapter, job, job.halves.slice(index))
     } catch (error) {
       if (error instanceof ProviderRefused) return { reason: refusalReason(error), halt: true }
       throw error
@@ -111,11 +113,13 @@ async function makeMove(deps: TransferDeps, held: Holder, bank: Bank, job: Job):
   return {}
 }
 
-/** What the bank now lists on this move's pots. Someone may have moved the money by hand since the list was drawn. */
-async function listed(deps: TransferDeps, adapter: ProviderAdapter, job: Job): Promise<Shown[]> {
+/** What the bank now lists on the pots still to be reached. Someone may have moved the money by hand since the list was drawn. */
+async function listed(deps: TransferDeps, adapter: ProviderAdapter, job: Job, halves: Half[]): Promise<Shown[]> {
+  const asked = deps.now().getTime()
   const list = await readList(adapter, job.accountProviderId, addDaysTo(deps.now().toISOString(), -1), tomorrow(deps), deps.now())
   if (list.refused || list.missing) throw new ProviderRefused(list.refused ?? 'failed')
-  return list.moves.filter(move => job.halves.some(half => half.potProviderId === move.potProviderId))
+  if (deps.now().getTime() - asked > SLOWEST_READ_MS) throw new ProviderRefused('failed')
+  return list.moves.filter(move => halves.some(half => half.potProviderId === move.potProviderId))
 }
 
 /** Asked of the bank just before each half. */

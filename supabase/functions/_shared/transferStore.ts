@@ -31,7 +31,7 @@ export interface TransferStore {
   /** Takes the connection as a refresh does, without asking whoever has it to refresh again. */
   tryLock(held: Holder, seconds: number): Promise<boolean>
   /** The last check before a call, and the record that it is going out. The key comes from nowhere else. `shown`: what the bank now lists on its pots. */
-  claim(held: Holder, transferId: string, half: number, shown?: Shown[]): Promise<{ key: string } | { refused: Reason }>
+  claim(held: Holder, transferId: string, half: number, shown: Shown[]): Promise<{ key: string } | { refused: Reason }>
   noteAnswer(transferId: string, half: number, answer: 'accepted' | 'refused' | 'no-answer'): Promise<void>
   endWork(transferId: string, reason: Reason | undefined): Promise<void>
   /** Whether the bank's record still has something to say about any of these. */
@@ -75,7 +75,7 @@ export function databaseTransfers(database: Database): TransferStore {
     async pause(asking, process) { return await run('pause_transfers', ...member(asking), process) === true },
     async tryLock({ connectionId, holder }, seconds) { return await run('try_refresh_lock', connectionId, holder, seconds) === true },
     async claim({ connectionId, holder }, transferId, half, shown) {
-      const answer = await run('claim_transfer_half', connectionId, holder, transferId, half, shown ? JSON.stringify(shown.map(({ providerId, key }) => ({ provider_id: providerId, key }))) : null) as Json
+      const answer = await run('claim_transfer_half', connectionId, holder, transferId, half, JSON.stringify(shown.map(({ providerId, key }) => ({ provider_id: providerId, key })))) as Json
       return typeof answer.key === 'string' ? { key: answer.key } : { refused: answer.refused as Reason }
     },
     async noteAnswer(transferId, half, answer) { await run('note_transfer_answer', transferId, half, answer) },
