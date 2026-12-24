@@ -17,7 +17,7 @@ import { PERSONAL, answer, busyMonzo, moveToPot, pay } from '../supabase/functio
 import { monzoProvider } from '../supabase/functions/_shared/providers/monzo/provider.ts';
 import { databaseStore } from '../supabase/functions/_shared/store.ts';
 import { prepareLocalDatabase } from './test-household-db.mjs';
-import { stories as transferStories } from './transfer-stories.mjs';
+import { atOnce, stories as transferStories } from './transfer-stories.mjs';
 
 const DAY = 86_400_000;
 const daysAgo = days => new Date(Date.now() - days * DAY).toISOString();
@@ -182,7 +182,7 @@ for (const [name, tell] of transferStories) await story(connection, name, tell);
 const people = {};
 const line = settings => createClient(status.API_URL, settings.key, { auth: { persistSession: false, autoRefreshToken: false } });
 const admin = line({ key: status.SERVICE_ROLE_KEY });
-for (const name of ['ada', 'ben', 'cal']) {
+for (const name of ['ada', 'ben', 'cal', 'dot', 'eve']) {
   const account = { email: `${name}@example.test`, password: randomUUID() };
   const { data, error } = await admin.auth.admin.createUser({ ...account, email_confirm: true });
   if (error) throw new Error(`Could not create ${name}: ${error.message}`);
@@ -263,6 +263,17 @@ try {
     await people.ben.client.removeAllChannels();
     assert.equal((await listen(people.ben.client, ben.membershipId)).status, 'refused', 'a removed adult was let in again');
   }, { users: { ada: people.ada.id, ben: people.ben.id }, saved: true });
+
+  const [name, tell] = atOnce;
+  await story(connection, name, async made => {
+    const server = new pg.Pool({ connectionString: connection, max: 10 }), pool = new pg.Pool({ connectionString: connection, max: 2 });
+    const apart = async () => {
+      await made.commit();
+      const database = asServer(server);
+      return { database, db: pool, rows: async (text, values) => (await pool.query(text, values)).rows, deps: { ...made.deps, store: databaseStore(database) } };
+    };
+    try { await tell({ ...made, apart }); } finally { await Promise.all([server.end(), pool.end()]); }
+  }, { users: { ada: people.dot.id, ben: people.eve.id }, saved: true });
 } finally {
   await Promise.all([admin, ...Object.values(people).map(person => person.client)].map(client => client.removeAllChannels()));
 }

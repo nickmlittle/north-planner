@@ -13,16 +13,18 @@ export type Job = {
 /** `transferId` is the move that was refused, when it was one of several. */
 export type TransferRefused = { refused: string; transferId?: string; /** Refreshing this may settle it. */ feederId?: string }
 /** Why no more was sent. A page puts each into words. */
-export type Reason = 'too-little-money' | 'bank-refused' | 'no-answer' | 'approve-again' | 'turned-off' | 'paused' | 'not-reached' | 'not-linked'
+export type Reason = 'too-little-money' | 'bank-refused' | 'no-answer' | 'approve-again' | 'bank-unreachable' | 'turned-off' | 'paused' | 'not-reached' | 'not-linked'
 
 export interface TransferStore {
-  turnOn(member: Member): Promise<boolean>
+  turnOn(member: Member): Promise<{ on: true } | TransferRefused>
   turnOff(member: Member, forEveryone: boolean): Promise<boolean>
   /** Every move is saved with its keys, or none is. `again`: this same press was saved before, and nothing more is to be done. */
   begin(member: Member, process: Process, seen: number, moves: Asked[]): Promise<{ jobs: Job[] } | { again: true } | TransferRefused>
   beginAgain(member: Member, transferId: string): Promise<{ jobs: Job[] } | TransferRefused>
   leave(member: Member, transferId: string): Promise<{ left: true } | TransferRefused>
   pause(member: Member, process: Process): Promise<boolean>
+  /** Takes the connection as a refresh does, without asking whoever has it to refresh again. */
+  tryLock(held: Holder, seconds: number): Promise<boolean>
   /** The last check before a call, and the record that it is going out. The key comes from nowhere else. */
   claim(held: Holder, transferId: string, half: number): Promise<{ key: string } | { refused: Reason }>
   noteAnswer(transferId: string, half: number, answer: 'accepted' | 'refused' | 'no-answer'): Promise<void>
@@ -51,7 +53,10 @@ export function databaseTransfers(database: Database): TransferStore {
   const work = (answer: Json) => Array.isArray(answer.work) ? { jobs: (answer.work as Json[]).map(job) } : refusal(answer)
 
   return {
-    async turnOn(asking) { return await run('turn_on_transfers', ...member(asking)) === true },
+    async turnOn(asking) {
+      const answer = await run('turn_on_transfers', ...member(asking)) as Json
+      return answer.on === true ? { on: true } : refusal(answer)
+    },
     async turnOff(asking, forEveryone) { return await run('turn_off_transfers', ...member(asking), forEveryone) === true },
     async begin(asking, process, seen, moves) {
       const answer = await run('begin_transfers', ...member(asking), process, seen, JSON.stringify(moves.map(({ id, from, to, pence }) => ({ id, from: end(from), to: end(to), pence })))) as Json
@@ -63,6 +68,7 @@ export function databaseTransfers(database: Database): TransferStore {
       return answer.left === true ? { left: true } : refusal(answer)
     },
     async pause(asking, process) { return await run('pause_transfers', ...member(asking), process) === true },
+    async tryLock({ connectionId, holder }, seconds) { return await run('try_refresh_lock', connectionId, holder, seconds) === true },
     async claim({ connectionId, holder }, transferId, half) {
       const answer = await run('claim_transfer_half', connectionId, holder, transferId, half) as Json
       return typeof answer.key === 'string' ? { key: answer.key } : { refused: answer.refused as Reason }

@@ -15,8 +15,8 @@ const justNow = token({ amr: [{ method: 'oauth', timestamp: seconds - 60 }] })
 function setup() {
   const clock = testClock(NOW), { deps, logged } = testDeps(madeUpProvider({ returnAddress: 'https://functions.example/return', now: clock.now }), clock)
   const transfers = {
-    turnOn: vi.fn(async () => true), turnOff: vi.fn(async () => true), begin: vi.fn(async () => ({ again: true as const })), beginAgain: vi.fn(async () => ({ refused: 'off' })),
-    leave: vi.fn(async () => ({ left: true as const })), pause: vi.fn(async () => true), claim: vi.fn(), noteAnswer: vi.fn(), endWork: vi.fn(), waiting: vi.fn(async () => false),
+    turnOn: vi.fn<TransferStore['turnOn']>(async () => ({ on: true })), turnOff: vi.fn(async () => true), begin: vi.fn(async () => ({ again: true as const })), beginAgain: vi.fn(async () => ({ refused: 'off' })),
+    leave: vi.fn(async () => ({ left: true as const })), pause: vi.fn(async () => true), tryLock: vi.fn(async () => true), claim: vi.fn(), noteAnswer: vi.fn(), endWork: vi.fn(), waiting: vi.fn(async () => false),
   } satisfies Record<keyof TransferStore, unknown>
   const all: TransferHandlerDeps = {
     ...deps, transfers, mover: () => undefined, origins: [ORIGIN], northAddress: ORIGIN, sharedSecret: 'secret', user: async given => given.startsWith('head.') ? ada.userId : undefined, background: () => undefined,
@@ -45,6 +45,8 @@ describe('the function that can move money', () => {
     }
     expect(transfers.turnOn).not.toHaveBeenCalled()
     expect(await ask({ action: 'turn-on' })).toEqual([200, { on: true }])
+    transfers.turnOn.mockResolvedValueOnce({ refused: 'not-connected' })
+    expect(await ask({ action: 'turn-on' })).toEqual([200, { refused: 'not-connected' }])
   })
 
   it('tells turning it off for one from stopping it for both', async () => {

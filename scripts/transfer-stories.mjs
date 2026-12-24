@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { Buffer } from 'node:buffer';
 import { randomUUID } from 'node:crypto';
+import { setTimeout as wait } from 'node:timers/promises';
 import { moveFetch, pay } from '../supabase/functions/_shared/providers/monzo/fixtures.ts';
 import { monzoMover } from '../supabase/functions/_shared/providers/monzo/mover.ts';
 import { databaseTransfers } from '../supabase/functions/_shared/transferStore.ts';
@@ -12,10 +13,24 @@ import { disconnect } from '../supabase/functions/_shared/connect.ts';
 const ORIGIN = 'https://north.example';
 const token = secondsAgo => `made.${Buffer.from(JSON.stringify({ amr: [{ method: 'oauth', timestamp: Math.floor(Date.now() / 1_000) - secondsAgo }] })).toString('base64url')}.up`;
 
+/** Leaves out of the joint account's list whatever happens from now on, until what it returns is called. */
+function hold(bank) {
+  const lists = bank.lists, shown = lists.acc_joint;
+  let late = shown;
+  bank.lists = new Proxy(lists, {
+    get: (from, name) => name === 'acc_joint' ? shown : from[name],
+    set: (from, name, value) => { if (name === 'acc_joint') late = [...late, ...value.filter(row => !shown.includes(row))]; else from[name] = value; return true; },
+  });
+  return () => { lists.acc_joint = late; bank.lists = lists; };
+}
+
 /** Ada connected, every pot linked, and moving money turned on. */
-async function ready({ rows, db, bank, deps, join, signIn, database }) {
+export async function ready({ rows, db, bank, deps, join, signIn, database, apart }) {
   const ada = await join('ada'), ben = await join('ben');
-  const connectionId = await signIn(ada);
+  // One person's bank belongs to one adult, and an earlier saved story has Ada's.
+  const connectionId = await signIn(ada, apart ? { code: 'code-ben' } : {});
+  // On connections of their own from here, when a story is about requests made at once.
+  if (apart) ({ rows, db, deps, database } = await apart());
   await db.query("update private.source_pots set north_pot_id = name, counts_from = now() - interval '1 day'");
   await db.query("update private.source_accounts set north_account_id = id::text, counts_from = now() - interval '1 day'");
   const ids = Object.fromEntries((await rows('select map.provider_pot_id as name, map.source_pot_id as id from private.source_pot_connections as map union all select provider_account_id, source_account_id from private.source_account_connections')).map(row => [row.name, row.id]));
@@ -23,9 +38,11 @@ async function ready({ rows, db, bank, deps, join, signIn, database }) {
   const age = ms => db.query("update private.transfer_halves set attempted_at = attempted_at - $1 * interval '1 millisecond', answered_at = answered_at - $1 * interval '1 millisecond'", [ms]);
   const work = [];
   // What a press began waits for `settle`, so a story can change something in between.
-  let gate, open = () => {};
-  const store = { ...deps.store, takeLock: async (...given) => { await gate; return deps.store.takeLock(...given); } };
-  const moving = { ...deps, store, transfers: databaseTransfers(database), mover: () => access => monzoMover({ fetch: moveFetch(bank), access }), sleep: age, origins: [ORIGIN], background: promise => { work.push(promise); } };
+  // Several presses at once each have a gate, and all of them open together.
+  let gate;
+  const gates = [], open = () => { for (const pass of gates.splice(0)) pass(); };
+  const transfers = databaseTransfers(database), tryLock = async (...given) => { await gate; return transfers.tryLock(...given); };
+  const moving = { ...deps, transfers: { ...transfers, tryLock }, mover: () => access => monzoMover({ fetch: moveFetch(bank), access }), sleep: age, origins: [ORIGIN], background: promise => { work.push(promise); } };
   const ask = async (member, action, body = {}, signedIn = 60) => {
     const request = new globalThis.Request('https://functions.example/transfers', { method: 'POST', headers: { origin: ORIGIN, authorization: `Bearer ${token(signedIn)}` }, body: JSON.stringify({ action, household_id: member.householdId, membership_id: member.membershipId, ...body }) });
     return (await handleTransfers(request, { ...moving, user: async () => member.userId })).json();
@@ -37,7 +54,7 @@ async function ready({ rows, db, bank, deps, join, signIn, database }) {
   const press = async (member, moves, more = {}) => {
     const { named, ...body } = { process: 'amex', seen: (await see(member)).transfers.seen, moves, ...more };
     void named;
-    gate = new Promise(resolve => { open = resolve; });
+    gate = new Promise(resolve => { gates.push(resolve); });
     const answer = await ask(member, 'send', body);
     if (!answer.started) open();
     return answer;
@@ -48,7 +65,7 @@ async function ready({ rows, db, bank, deps, join, signIn, database }) {
   const held = name => bank.pots.find(row => row.id === name).balance;
   assert.deepEqual(await ask(ada, 'turn-on'), { on: true });
   bank.next = [];
-  return { ada, ben, connectionId, ids, age, ask, press, send, settle, see, states, move, put, held, moving };
+  return { ada, ben, connectionId, rows, db, deps, ids, age, ask, press, send, settle, see, states, move, put, held, moving };
 }
 
 export const stories = [
@@ -163,16 +180,71 @@ export const stories = [
     const { ada, connectionId, press, settle, states, move, moving } = await ready(made);
     moving.sleep = async () => {};
     await press(ada, [move('acc_joint', 'pot_food', 900)]);
-    // Its row is left out of every answer for a while.
-    let late;
-    const list = bank.lists.acc_joint, hide = bank.lists;
-    bank.lists = new Proxy(hide, { get: (from, name) => name === 'acc_joint' ? list : from[name], set: (from, name, value) => { if (name === 'acc_joint') late = value; else from[name] = value; return true; } });
+    const show = hold(bank);
     await settle();
     assert.deepEqual(await states(), ['confirming']);
-    bank.lists = hide;
-    bank.lists.acc_joint = late;
+    show();
     assert.equal(await prompt(deps, connectionId), 'good');
     assert.deepEqual(await states(), ['done']);
+  }],
+
+  ['a try that may have happened keeps a new key waiting two minutes, however a retry is answered', async made => {
+    const { bank, deps } = made;
+    const { ada, connectionId, age, ask, press, settle, states, move, moving, held, put } = await ready(made);
+    for (const status of [400, 429]) {
+      const one = move('pot_bills', 'acc_joint', 2_000), before = held('pot_bills'), calls = put().length;
+      const { sleep } = moving;
+      moving.sleep = async () => {};
+      // It happens, its answer is lost, and the bank's list is late to show it.
+      bank.next = ['lost'];
+      await press(ada, [one]);
+      const show = hold(bank);
+      await settle();
+      await age(8_000);
+      await prompt(deps, connectionId);
+      assert.equal((await states()).at(-1), 'failed no-answer');
+      bank.next = [{ status }];
+      assert.deepEqual(await ask(ada, 'retry', { transfer_id: one.id }), { started: true });
+      await settle();
+      await age(7_000);
+      await prompt(deps, connectionId);
+      assert.equal((await states()).at(-1), 'failed bank-refused');
+      assert.deepEqual(await ask(ada, 'leave', { transfer_id: one.id }), { refused: 'not-yet' });
+      show();
+      await prompt(deps, connectionId);
+      assert.equal((await states()).at(-1), 'done');
+      assert.deepEqual([held('pot_bills'), put().length], [before - 2_000, calls + 2]);
+      moving.sleep = sleep;
+    }
+  }],
+
+  ['a yes is believed for two minutes, and a refresh asked for meanwhile is made', async made => {
+    const { bank, deps, rows } = made;
+    const { ada, ids, connectionId, age, press, send, settle, states, move, moving } = await ready(made);
+    await press(ada, [move('acc_joint', 'pot_food', 900)]);
+    const { sleep } = moving;
+    moving.sleep = async () => {};
+    const show = hold(bank);
+    await settle();
+    await age(90_000);
+    await prompt(deps, connectionId);
+    assert.deepEqual(await states(), ['confirming']);
+    await age(40_000);
+    await prompt(deps, connectionId);
+    assert.deepEqual(await states(), ['failed']);
+    show();
+    await prompt(deps, connectionId);
+    assert.deepEqual(await states(), ['done']);
+
+    // Asked for while a list that sends nothing holds the connection.
+    const updates = async () => Number((await rows('select count(*) from public.account_updates'))[0].count);
+    const before = await updates();
+    const { claim } = moving.transfers;
+    moving.transfers.claim = async (...given) => { assert.equal(await prompt(deps, connectionId), 'busy'); await made.db.query('update private.source_pots set north_pot_id = null, counts_from = null where id = $1', [ids.pot_food]); return claim(...given); };
+    await send(ada, [move('acc_joint', 'pot_food', 100)]);
+    assert.equal((await states()).at(-1), 'not-moved not-linked');
+    assert.equal(await updates(), before + 1);
+    moving.sleep = sleep;
   }],
 
   ['a refused second half leaves the money in the main balance, stops the list, and can be finished', async made => {
@@ -229,21 +301,38 @@ export const stories = [
     assert.equal((await states()).at(-1), 'done');
   }],
 
+  ['both adults can turn it on, each for their own accounts, and stop everything turns off both', async made => {
+    const { store, signIn } = made;
+    const { ada, ben, ask, press, see, move } = await ready(made);
+    await signIn(ben, { code: 'code-ben' });
+    assert.deepEqual(await ask(ben, 'turn-on'), { on: true });
+    assert.deepEqual((await see(ada)).transfers.on_adult_ids, ['ada', 'ben']);
+    const adas = move('pot_holiday', 'acc_ada', 100);
+    assert.deepEqual(await press(ben, [adas]), { refused: 'not-yours', id: adas.id });
+    await store.stopSync(ada);
+    await store.resumeSync(ada);
+    assert.deepEqual((await see(ada)).transfers.on_adult_ids, []);
+    for (const adult of [ada, ben]) assert.deepEqual(await press(adult, [move('acc_joint', 'pot_food', 100)]), { refused: 'off' });
+  }],
+
   ['nothing moves when everything is stopped, it is off, or the person has left', async made => {
     const { store, leave } = made;
-    const { ada, ben, ask, press, settle, states, move, put } = await ready(made);
+    const { ada, ben, ask, press, settle, see, states, move, put } = await ready(made);
     const one = () => [move('acc_joint', 'pot_food', 100)];
     assert.equal((await press(ben, one())).refused, 'off');
-    await ask(ben, 'turn-on');
-    const bens = one();
-    assert.deepEqual(await press(ben, bens), { refused: 'not-yours', id: bens[0].id });
+    assert.deepEqual(await ask(ben, 'turn-on'), { refused: 'not-connected' });
     // Stopped after the press and before the call.
     await press(ada, one());
     await store.stopSync(ben);
     await settle();
     assert.deepEqual(await states(), ['not-moved turned-off']);
     assert.equal((await press(ada, one())).refused, 'stopped');
+    assert.deepEqual(await ask(ada, 'turn-on'), { refused: 'stopped' });
+    // Starting again leaves it off for both.
     await store.resumeSync(ben);
+    assert.deepEqual((await see(ada)).transfers.on_adult_ids, []);
+    assert.equal((await press(ada, one())).refused, 'off');
+    await ask(ada, 'turn-on');
     await press(ada, one());
     await ask(ada, 'turn-off');
     await settle();
@@ -308,7 +397,7 @@ export const stories = [
     await store.takeLock(other, 120);
     const waits = [];
     const { sleep } = moving;
-    moving.sleep = async ms => { waits.push(ms); if (waits.length === 3) { await db.query("update private.pot_transfers set working_until = clock_timestamp() - interval '1 second'"); await store.releaseLock(other); } };
+    moving.sleep = async ms => { waits.push(ms); if (waits.length === 3) { await db.query("update private.pot_transfers set working_until = clock_timestamp() - interval '1 second'"); assert.equal(await store.releaseLock(other), false, 'waiting asked for another refresh'); } };
     await press(ada, [move('acc_joint', 'pot_food', 100)]);
     await settle();
     await lost;
@@ -336,6 +425,93 @@ export const stories = [
     assert.equal(put().length, 2);
   }],
 
+  ['stop everything, or a disconnect, between two halves sends nothing more and turns it off', async made => {
+    const { store, deps } = made;
+    const { ada, ben, connectionId, ask, press, settle, see, states, move, moving, put } = await ready(made);
+    const { mover } = moving;
+    // Does something once the first half has been made.
+    const between = act => { moving.mover = name => access => async call => { const answer = await mover(name)(access)(call); moving.mover = mover; await act(); return answer; }; };
+    const one = move('pot_bills', 'pot_food', 700), two = move('pot_bills', 'pot_food', 900);
+    between(() => store.stopSync(ben));
+    await press(ada, [one]);
+    await settle();
+    assert.equal(put().length, 1);
+    await store.resumeSync(ben);
+    assert.deepEqual((await see(ada)).transfers.on_adult_ids, []);
+    assert.deepEqual(await ask(ada, 'retry', { transfer_id: one.id }), { refused: 'off' });
+    await prompt(deps, connectionId);
+    assert.deepEqual(await states(), ['half-made turned-off']);
+    await ask(ada, 'turn-on');
+    assert.deepEqual(await ask(ada, 'retry', { transfer_id: one.id }), { started: true });
+    await settle();
+    assert.deepEqual([await states(), put().length], [['done'], 2]);
+
+    between(() => disconnect(deps, ada, connectionId, false));
+    await press(ada, [two]);
+    await settle();
+    assert.equal(put().length, 3);
+    assert.deepEqual((await see(ada)).transfers.on_adult_ids, []);
+    assert.deepEqual(await ask(ada, 'retry', { transfer_id: two.id }), { refused: 'off' });
+  }],
+
+  ['a move of North’s to or from a main balance is marked as its own, for as long as the bank’s move is kept', async made => {
+    const { bank, db, deps, signIn, stored } = made;
+    const { ada, ben, connectionId, send, see, states, move } = await ready(made);
+    const marked = async (member = ada) => (await see(member)).moves.filter(row => 'by_north' in row).map(row => [row.pence, row.by_north]).sort((a, b) => a[0] - b[0]);
+    assert.deepEqual(await marked(), []);
+    // The same amount just came in, which is what a guess would go by.
+    pay(bank, 'acc_joint', 2_760, new Date().toISOString());
+    bank.next = [undefined, undefined, undefined, undefined, undefined, { status: 400 }];
+    await send(ada, [move('acc_joint', 'pot_food', 2_760), move('pot_bills', 'acc_joint', 1_100), move('pot_bills', 'pot_food', 500), move('pot_food', 'pot_bills', 300)]);
+    assert.deepEqual(await states(), ['done', 'done', 'done', 'half-made bank-refused']);
+    const both = [[-1_100, true], [2_760, true]];
+    assert.deepEqual([await marked(), await marked(ben)], [both, both]);
+    // Off the list, read again, and then read afresh by a new sign-in: still marked.
+    await db.query("update private.pot_transfers set started_at = started_at - interval '40 days'");
+    await prompt(deps, connectionId);
+    assert.deepEqual([await states(), await marked()], [['half-made bank-refused'], both]);
+    await disconnect(deps, ada, connectionId, true);
+    assert.deepEqual(await marked(), []);
+    const again = await signIn(ada);
+    await db.query("update private.source_pots set north_pot_id = name, counts_from = now() - interval '1 day'");
+    assert.deepEqual(await marked(), both);
+    // One the bank later declines goes, and its mark with it.
+    const row = bank.lists.acc_joint.find(item => item.amount === -2_760 && String(item.metadata.external_id).includes('north-'));
+    assert.ok(await stored(row.id));
+    row.decline_reason = 'OTHER';
+    await prompt(deps, again);
+    assert.deepEqual(await marked(), [[-1_100, true]]);
+  }],
+
+  ['a half-made move can’t be finished through another sign-in, only left', async made => {
+    const { bank, deps, signIn } = made;
+    const { ada, connectionId, ask, send, see, states, move } = await ready(made);
+    const one = move('pot_bills', 'pot_food', 800);
+    bank.next = [undefined, { status: 400 }];
+    await send(ada, [one]);
+    assert.deepEqual(await states(), ['half-made bank-refused']);
+    await disconnect(deps, ada, connectionId, false);
+    const [shown] = (await see(ada)).transfers.list;
+    assert.deepEqual([shown.state, shown.can_retry, shown.can_leave], ['half-made', false, true]);
+    assert.deepEqual(await ask(ada, 'retry', { transfer_id: one.id }), { refused: 'off' });
+    assert.deepEqual(await ask(ada, 'turn-on'), { refused: 'not-connected' });
+    // Connected again, it starts off.
+    await signIn(ada);
+    assert.deepEqual((await see(ada)).transfers.on_adult_ids, []);
+    assert.deepEqual(await ask(ada, 'turn-on'), { on: true });
+    assert.deepEqual(await ask(ada, 'retry', { transfer_id: one.id }), { refused: 'not-linked' });
+    assert.deepEqual(await ask(ada, 'leave', { transfer_id: one.id }), { left: true });
+  }],
+
+  ['a bank that can’t be asked for a balance is sent nothing, and says so', async made => {
+    const { bank } = made;
+    const { ada, send, states, move, put } = await ready(made);
+    bank.interrupt.push({ path: '/balance', status: 429 });
+    await send(ada, [move('acc_joint', 'pot_food', 100), move('acc_joint', 'pot_bills', 100)]);
+    assert.deepEqual(await states(), ['not-moved bank-unreachable', 'not-moved not-reached']);
+    assert.equal(put().length, 0);
+  }],
+
   ['deleting what the bank said keeps the day’s count and shows nothing of it', async made => {
     const { deps } = made;
     const { ada, connectionId, send, see, move } = await ready(made);
@@ -345,3 +521,52 @@ export const stories = [
     assert.deepEqual([transfers.list, transfers.used_today_pence, transfers.seen], [[], 800, 1]);
   }],
 ];
+
+/** Requests at the same moment, each on a connection of its own, so this one is saved. */
+export const atOnce = ['the same press, the same list and the same retry, several at once, are each made once', async made => {
+  const { bank } = made;
+  const { ada, ask, press, settle, see, states, move, put, moving } = await ready(made);
+  const at = count => Array.from({ length: count });
+  const one = move('pot_bills', 'pot_food', 500), { seen } = (await see(ada)).transfers;
+  assert.deepEqual(await Promise.all(at(6).map(() => press(ada, [one], { seen }))), at(6).map(() => ({ started: true })));
+  await settle();
+  assert.deepEqual([await states(), put().length], [['done'], 2]);
+
+  // Six lists drawn from the same rows: one starts.
+  const drawn = (await see(ada)).transfers.seen;
+  const answers = await Promise.all(at(6).map(() => press(ada, [move('pot_food', 'pot_bills', 300)], { seen: drawn })));
+  await settle();
+  assert.deepEqual(answers.map(answer => answer.refused ?? 'started').sort(), [...at(5).fill('changed'), 'started']);
+  assert.deepEqual([await states(), put().length], [['done', 'done'], 4]);
+
+  bank.next = [{ status: 400 }];
+  const stuck = move('acc_joint', 'pot_food', 200);
+  await press(ada, [stuck]);
+  await settle();
+  assert.equal((await states()).at(-1), 'failed bank-refused');
+  const retries = await Promise.all(at(6).map(() => ask(ada, 'retry', { transfer_id: stuck.id })));
+  await settle();
+  assert.equal(retries.filter(answer => answer.started).length, 1);
+  assert.equal((await states()).at(-1), 'done');
+  assert.deepEqual(put().slice(4).map(call => call.form.dedupe_id), [`north-${stuck.id}-1`, `north-${stuck.id}-1`]);
+
+  // Turned on in the same moment as everything is stopped: whichever is first, starting again finds it off.
+  for (let turn = 0; turn < 10; turn += 1) {
+    await Promise.all([ask(ada, 'turn-on'), moving.store.stopSync(ada), ask(ada, 'turn-on')]);
+    await moving.store.resumeSync(ada);
+    assert.deepEqual((await see(ada)).transfers.on_adult_ids, []);
+  }
+  assert.deepEqual(await ask(ada, 'turn-on'), { on: true });
+
+  // Pressed while the bank is being read: it waits for that, and doesn't set it off again.
+  const reading = [];
+  const slow = { ...moving, store: { ...moving.store, saveRows: async (...given) => { await wait(300); return moving.store.saveRows(...given); }, startUpdate: async held => { reading.push(held); return moving.store.startUpdate(held); } } };
+  moving.sleep = wait;
+  const read = prompt(slow, (await see(ada)).connections[0].id);
+  while (!reading.length) await wait(20);
+  await press(ada, [move('acc_joint', 'pot_food', 100)]);
+  await settle();
+  await read;
+  assert.equal((await states()).at(-1), 'done');
+  assert.equal(reading.length, 1, 'waiting kept the refresh going');
+}];

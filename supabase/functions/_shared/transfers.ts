@@ -22,17 +22,19 @@ type Bank = { adapter: ProviderAdapter; move: Mover }
 /** Makes the moves someone has just pressed for, in the order they were listed. Only their own request calls this. */
 export async function makeMoves(deps: TransferDeps, jobs: Job[]): Promise<void> {
   const connections = [...new Set(jobs.map(job => job.connectionId))]
+  const asked = new Set<string>()
   let halted: Reason | undefined
   // One connection after another, so a stop in one list is a stop in all of it.
-  for (const connectionId of connections) halted = await moveThrough(deps, connectionId, jobs.filter(job => job.connectionId === connectionId), halted)
-  await confirm(deps, jobs)
+  for (const connectionId of connections) halted = await moveThrough(deps, connectionId, jobs.filter(job => job.connectionId === connectionId), halted, asked)
+  for (const connectionId of await confirm(deps, jobs)) asked.delete(connectionId)
+  for (const connectionId of asked) await prompt(deps, connectionId)
 }
 
 /**
  * Holds the connection as a refresh does, so its access isn't renewed under a move and two lists never run at once. Whatever
  * goes wrong, every move is told that nothing more will be sent for it.
  */
-async function moveThrough(deps: TransferDeps, connectionId: string, jobs: Job[], halted: Reason | undefined): Promise<Reason | undefined> {
+async function moveThrough(deps: TransferDeps, connectionId: string, jobs: Job[], halted: Reason | undefined, asked: Set<string>): Promise<Reason | undefined> {
   const held = { connectionId, holder: deps.random() }
   const until = deps.now().getTime() + LONGEST_MS
   const left = new Set(jobs)
@@ -53,16 +55,16 @@ async function moveThrough(deps: TransferDeps, connectionId: string, jobs: Job[]
     reason = 'not-reached'
     for (const job of left) await deps.transfers.endWork(job.id, reason).catch((fault: unknown) => { deps.log('fault', faultCode(fault)) })
   }
-  // Any refresh asked for meanwhile is made below.
-  await deps.store.releaseLock(held).catch((error: unknown) => { deps.log('fault', faultCode(error)) })
+  // A refresh asked for meanwhile was turned away, so it is made once this list is done.
+  if (await deps.store.releaseLock(held).catch((error: unknown) => { deps.log('fault', faultCode(error)) })) asked.add(connectionId)
   return reason
 }
 
-const refusalReason = ({ reason }: ProviderRefused): Reason => reason === 'approve-again' || reason === 'not-approved' ? 'approve-again' : 'no-answer'
+const refusalReason = ({ reason }: ProviderRefused): Reason => reason === 'approve-again' || reason === 'not-approved' ? 'approve-again' : 'bank-unreachable'
 
 /** The bank, with access that works, or why it can't be used. */
 async function openBank(deps: TransferDeps, held: Holder): Promise<Bank | Reason> {
-  for (let tries = 1; !await deps.store.takeLock(held, LOCK_SECONDS); tries += 1) {
+  for (let tries = 1; !await deps.transfers.tryLock(held, LOCK_SECONDS); tries += 1) {
     if (tries === LOCK_TRIES) return 'not-reached'
     await deps.sleep(1_000)
   }
@@ -114,13 +116,14 @@ async function hasEnough({ balances }: ProviderAdapter, job: Job, { direction, p
   return of('pot') >= job.pence && (job.halves.length === 1 || of('account') >= 0)
 }
 
-/** The bank's yes isn't enough: a move is done once a refresh finds it in the bank's record. A later refresh does as well. */
-async function confirm(deps: TransferDeps, jobs: Job[]) {
+/** The bank's yes isn't enough: a move is done once a refresh finds it in the bank's record. A later refresh does as well. Returns what it refreshed. */
+async function confirm(deps: TransferDeps, jobs: Job[]): Promise<string[]> {
   const ids = jobs.map(job => job.id), feeders = [...new Set(jobs.map(job => job.feederId))]
-  for (const ms of LOOK_AFTER_MS) {
-    if (!await deps.transfers.waiting(ids)) return
+  for (const [index, ms] of LOOK_AFTER_MS.entries()) {
+    if (!await deps.transfers.waiting(ids)) return index ? feeders : []
     await deps.sleep(ms)
     for (const feederId of feeders) await prompt(deps, feederId)
   }
   if (await deps.transfers.waiting(ids)) deps.log('transfer', 'still-waiting')
+  return feeders
 }

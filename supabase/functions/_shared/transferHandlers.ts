@@ -56,7 +56,8 @@ const ACTIONS: Record<string, Action> = {
   async 'turn-on'(deps, member, _, token) {
     const at = signedInAt(token), age = at === undefined ? Infinity : deps.now().getTime() - at
     if (age > SIGNED_IN_WITHIN_MS) return { refused: 'sign-in-again' }
-    if (!await deps.transfers.turnOn(member)) return { refused: 'unavailable' }
+    const turned = await deps.transfers.turnOn(member)
+    if ('refused' in turned) return refused(turned)
     deps.log('transfer', 'turned-on')
     return { on: true }
   },
