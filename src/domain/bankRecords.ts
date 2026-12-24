@@ -246,6 +246,13 @@ const ownTicks = (ticks: Ticks, saved: Ticks | undefined): Ticks => Object.value
   ? Object.fromEntries(Object.entries(ticks).flatMap(([key, tick]) => isFromBank(tick) ? saved?.[key] ? [[key, saved[key]]] : [] : [[key, tick]])) : ticks
 const isEmpty = (value: object | undefined) => !!value && !Object.keys(value).length
 
+function withoutOpen(edited: BudgetDocument): BudgetDocument {
+  if (!edited.openPayday) return edited
+  const next = { ...edited }
+  delete next.openPayday
+  return next
+}
+
 /** An edited budget with the saved ticks setup was told not to go by back where they were, unless there's one in their place. */
 function withUncounted(saved: BudgetDocument, edited: BudgetDocument): BudgetDocument {
   if (!edited.uncountedTicks) return edited
@@ -321,7 +328,7 @@ function savedEntries<T extends Entries>(edited: T, saved: Entries | undefined):
  * the checks they stood in for. The same object comes back when nothing is marked.
  */
 export function withoutBank(saved: BudgetDocument, edited: BudgetDocument): BudgetDocument {
-  const ticked = savedTicks(saved, withUncounted(saved, edited)), { card } = ticked
+  const ticked = savedTicks(saved, withUncounted(saved, withoutOpen(edited))), { card } = ticked
   if (!card) return ticked
   let next = savedStatements(ownRows(ownRows(ownRows(ownRows(card, 'moves', saved.card), 'potMoves', saved.card), 'gapMoves', saved.card), 'billPayments', saved.card), saved.card)
   if ('movedAhead' in next) { next = { ...next }; delete next.movedAhead }

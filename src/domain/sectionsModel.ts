@@ -340,7 +340,8 @@ export type OlderUnticked = { month: string; person: string; steps: PaydayStepLi
  * Payday's one live month and what's behind it. The live month is the earliest that isn't funded and isn't
  * behind us. A person's open steps are behind 7 days after their pay landed, or once their next month's pay has landed;
  * the joint moves, 7 days after the last pay landed, or once anyone's next month's pay has landed. What's behind in the
- * month before the live one stays unticked: nothing asks about it, and it never becomes a send.
+ * month before the live one stays unticked: nothing asks about it, and it never becomes a send. One with something of
+ * North's to see to (`openPayday`) isn't behind us yet.
  */
 export function paydayMonths(document: BudgetDocument, today: string): { live: Omit<PaydayState, 'olderUnticked'>; older: OlderUnticked[] } {
   const calendar = monthOf(today)
@@ -362,7 +363,7 @@ export function paydayMonths(document: BudgetDocument, today: string): { live: O
     ...state.people.filter(row => row.steps.some(open)).map(row => ({ person: row.person, steps: row.steps.filter(open), behind: behind(state, row) })),
     ...state.joint.steps.some(open) ? [{ person: HOUSEHOLD, steps: state.joint.steps.filter(open), behind: jointBehind(state) }] : [],
   ]
-  const live = months.find(state => !funded(state) && state.people.some(row => row.steps.length) && !parts(state).every(part => part.behind))
+  const live = months.find(state => !funded(state) && state.people.some(row => row.steps.length) && (state.month === document.openPayday || !parts(state).every(part => part.behind)))
     ?? months.find(state => !funded(state) && state.month >= calendar) ?? months[2]!
   // Asked once: only the month just before the live one. A month further back is never asked about again.
   const older = months.filter(state => state.month === shiftMonth(live.month, -1) && !funded(state))

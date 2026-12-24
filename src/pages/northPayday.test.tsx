@@ -3,6 +3,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, cleanup, fireEvent, screen, within } from '@testing-library/react'
 import type { BankMove } from '../domain/accountData'
+import { nameMoves } from '../domain/bankMoveNames'
+import { keepBankRecords } from '../domain/bankRecords'
 import type { BudgetDocument } from '../domain/budgetDocument'
 import type { BudgetItem } from '../domain/monthlyBudget'
 import { confirmCame } from '../domain/liveOn'
@@ -12,8 +14,8 @@ import type { MoveEnd, Transfer, Transfers } from '../domain/northMoves'
 import { paydaySteps, setStepTick } from '../domain/transferTicks'
 import type { AccountRows, MoveToMake } from '../state/accountsApi'
 import type { Bank } from '../state/bank'
-import { bankMove } from '../test/bank'
-import { bankData, JOINT_POTS, paidIn } from '../test/linkedHousehold'
+import { bankMove, without } from '../test/bank'
+import { bankData, JOINT_POTS, paidIn, withSpare } from '../test/linkedHousehold'
 import { liveOnExample } from '../test/liveOnExample'
 import { editEveryMonth } from '../test/months'
 import { BEN, rowsFor, SCOPE, transfers } from '../test/northMoves'
@@ -196,6 +198,110 @@ describe('the joint pot moves', () => {
   })
 })
 
+describe('one North made after payday’s own days', () => {
+  // Pay landed by 30 November at the latest, so any amount by hand has stopped counting.
+  const LATE = { joint: true, today: '2026-12-04', readAt: at(9, 40, 34) } as Options, late = (id: string, pence: number, minute = 41, more: Partial<BankMove> = {}) => bankMove(id, 'bills', pence, at(9, minute, 34), { byNorth: true, ...more })
+  beforeEach(() => { vi.setSystemTime(new Date(2026, 11, 4, 9, 45)) })
+  it('still counts when the plan then asks for more, and only the rest is due', async () => {
+    open(sentAllBut(), { ...LATE, moves: [late('own', 96558)] })
+    expect(row(BILLS)).toHaveTextContent('Moved 09:41')
+    shift({ bills: 500 })
+    expect(screen.queryByText(/not counted/)).toBeNull()
+    expect(row('£5.00 more to Bills')).toHaveTextContent('£965.58 moved, £5.00 less than planned')
+    await press('Move', row('£5.00 more to Bills'))
+    expect(sent()).toMatchObject([{ pence: 500 }])
+  })
+  it('counts its top-up as well, and still does if the plan goes back', () => {
+    open(sentAllBut(), { ...LATE, moves: [late('own', 96558), late('more', 500, 43)] })
+    expect(row('£970.58 to Bills')).toHaveTextContent('£5.00 more than planned')
+    shift({ bills: 500 })
+    expect(row('£970.58 to Bills')).toHaveTextContent('Moved 09:43')
+    expect(row('£970.58 to Bills')).not.toHaveTextContent('planned')
+    expect(screen.queryByText(/not counted/)).toBeNull()
+    expect(actions()).toEqual(['Move the other 2 · £1,911.83'])
+  })
+  it('asks for nothing more when the plan then asks for less', () => {
+    open(sentAllBut(), { ...LATE, moves: [late('own', 96558)] })
+    shift({ bills: -500 })
+    expect(row('£965.58 to Bills')).toHaveTextContent('£5.00 more than planned')
+    expect(actions()).toEqual(['Move the other 2 · £1,911.83'])
+  })
+  it('counts for the rest of what a person moved in time, and before what they moved late', () => {
+    const hand = (pence: number, day: number) => bankMove('hand', 'bills', pence, at(9, 30, day))
+    const { say } = open(sentAllBut(), { ...LATE, moves: [hand(90000, 30), late('own', 6558)] })
+    expect(row(BILLS)).toHaveTextContent('Moved')
+    // The exact rest by hand counts only once North's own has.
+    say({ moves: [hand(90000, 34), late('own', 6558)] })
+    expect(row(BILLS)).toHaveTextContent('Moved')
+    expect(actions()).toEqual(['Move the other 2 · £1,911.83'])
+  })
+  it('is counted once beside a tick on the same move, and North offers no more until that’s undone', async () => {
+    const { say } = open(sentAllBut(), LATE)
+    await tick(BILLS)
+    say({ moves: [late('own', 96558)] })
+    expect(row(BILLS)).not.toHaveTextContent('planned')
+    expect(actions()).toEqual(['Move the other 2 · £1,911.83'])
+    shift({ bills: 500 })
+    expect(buttons('£5.00 more to Bills')).toEqual(['Copy £5.00', 'Leave it at £965.58', 'Undo £965.58'])
+    await press('Undo £965.58')
+    // The bank's record alone now: the same £965.58, and only the rest to make.
+    expect(row('£5.00 more to Bills')).toHaveTextContent('£965.58 moved')
+    await press('Move', row('£5.00 more to Bills'))
+    expect(sent()).toMatchObject([{ pence: 500 }])
+  })
+  it('isn’t offered again once its pot is no longer linked, and is kept as it was', () => {
+    const saved_ = sentAllBut(), data = bankData([late('own', 96558)], { at: at(9, 45, 34), pots: JOINT_POTS, pence: 400000 }), left = without(data, ['bills'])
+    const kept = keepBankRecords(saved_, data, left, 'ada', new Date(at(9, 45, 34)))!
+    expect(kept.ticks![MONTH]![KEY]).toMatchObject({ amountPence: 96558 })
+    open(kept, { ...LATE, pots: ['groceries', 'holidays'] })
+    expect(buttons(BILLS)).not.toContain('Move')
+    expect(actions()).toEqual(['Move both · £1,911.83'])
+    cleanup()
+    // Linked again, the bank's move and what was kept of it are one.
+    open(kept, { ...LATE, moves: [late('own', 96558)] })
+    expect(row(BILLS)).not.toHaveTextContent('planned')
+    expect(actions()).toEqual(['Move the other 2 · £1,911.83'])
+  })
+  it('counts for the payday whose days it was made in', () => {
+    const next = ['ada', 'ben'].reduce((document_, id) => setPayDate(document_, '2027-01', id, '2026-12-28'), sentAllBut())
+    const nameOf = (day: number) => nameMoves(next, bankData([late('own', 96558, 41, { at: at(9, 41, day) })], { at: at(9, 45, 60), pots: JOINT_POTS })).map(({ planned }) => planned && 'month' in planned ? planned.month : undefined)
+    expect([20, 54, 55].map(nameOf)).toEqual([['2026-11'], ['2026-12'], ['2027-01']])
+  })
+})
+
+describe('a payday from over a week ago', () => {
+  // Its pay landed on 30 November at the latest, so with nothing of North's to see to it's behind us by 8 December.
+  const OLD = { joint: true, today: '2026-12-08', readAt: at(9, 40, 38) } as Options, startedAt = at(9, 40, 34)
+  beforeEach(() => { vi.setSystemTime(new Date(2026, 11, 8, 9, 45)) })
+  const isOpen = (saved_: BudgetDocument, options: Options) => { onClose.mockClear(); open(saved_, options); const is = !onClose.mock.calls.length; cleanup(); return is }
+  it('is closed when North has nothing to see to, whatever is still to make', () => {
+    for (const more of [{}, { moves: [move('bills')] }, { list: [transfer('t', 'bills', PLAN.bills!, 'done', { startedAt })] }, { list: [transfer('t', 'bills', PLAN.bills!, 'left', { startedAt })] }]) expect(isOpen(sentAllBut(), { ...OLD, ...more })).toBe(false)
+  })
+  it.each(['moving', 'confirming', 'unsure', 'failed'] as const)('stays while one of North’s is %s, for your own moves too', state => {
+    const list = [transfer('t', 'bills', PLAN.bills!, state, { startedAt })]
+    expect(isOpen(sentAllBut(), { ...OLD, list })).toBe(true)
+    expect(isOpen(sentAllBut(), { ...OLD, joint: false, list })).toBe(true)
+    // Not with moving money off, nor for one of Amex's, or of a payday before this one.
+    for (const more of [{ list, more: { onAdultIds: [] } }, { list, patch: (rows: AccountRows) => ({ ...rows, stopped: { at: at(9, 0) } }) }, { list: list.map(row => ({ ...row, process: 'amex' as const })) }, { list: list.map(row => ({ ...row, startedAt: at(9, 0, 10) })) }]) expect(isOpen(sentAllBut(), { ...OLD, ...more })).toBe(false)
+  })
+  it('stays until the question about North’s own money is answered', async () => {
+    const own = bankMove('own', 'spare', 4000, at(9, 0, 34), { byNorth: true }), options = { ...OLD, pots: [...JOINT_POTS, 'spare'], moves: [own] }
+    expect(isOpen(withSpare(sentAllBut()), { ...options, more: { onAdultIds: [] } })).toBe(false)
+    open(withSpare(sentAllBut()), options)
+    expect(actions()).toEqual(['None are done'])
+    await press('None are done')
+    // The screen in front of them stays as it is, and won't open again.
+    expect(actions()).toEqual(['Move all 3 · £2,877.41'])
+    const answered = saved(); cleanup()
+    expect(answered).not.toHaveProperty('openPayday')
+    expect(isOpen(answered, options)).toBe(false)
+  })
+  it('goes once the next payday’s days begin', () => {
+    const next = ['ada', 'ben'].reduce((document_, id) => setPayDate(document_, '2027-01', id, '2026-12-11'), sentAllBut()), list = [transfer('t', 'bills', PLAN.bills!, 'unsure', { startedAt })]
+    expect(isOpen(next, { ...OLD, list })).toBe(false)
+  })
+})
+
 describe('one the bank can’t be asked about now', () => {
   const old = { lastGoodAt: () => new Date(2026, 10, 30, 7).toISOString() }
   it.each([['the joint moves', { joint: true }, BILLS], ['your own', OWN, SPENDING]] as [string, Options, string][])('isn’t offered or given to copy, on %s', (_, options, text) => {
@@ -251,11 +357,12 @@ describe('money moved by hand that no move counts', () => {
     expect(screen.getByRole('list', { name: 'Moved by hand since 24 November' })).toHaveTextContent('Into Bills25 November£500.00')
     expect(actions()).toEqual(['Move all 3 · £2,877.41'])
   })
-  const own = bankMove('own', 'bills', 4000, at(9, 0, 25), { byNorth: true })
+  // North made it for a step that has since gone, so its pot has none.
+  const own = bankMove('own', 'spare', 4000, at(9, 0, 25), { byNorth: true }), SPARE = { joint: true, pots: [...JOINT_POTS, 'spare'] }, spare = () => withSpare(sentAllBut())
   const ALREADY = 'Tick any that are already done. If only part of one is, move the rest yourself first.'
   it('holds every Move when it was North’s own, until someone says none are done', async () => {
-    const { say } = open(sentAllBut(), { joint: true, moves: [own] })
-    expect(screen.getByRole('list', { name: /^Moved by hand/ })).toHaveTextContent('Into Bills, by North25 November, not counted in these moves£40.00')
+    const { say } = open(spare(), { ...SPARE, moves: [own] })
+    expect(screen.getByRole('list', { name: /^Moved by hand/ })).toHaveTextContent('Into Spare, by North25 November, not counted in these moves£40.00')
     expect(screen.getByText(ALREADY)).toBeInTheDocument()
     expect([BILLS, GROCERIES, HOLIDAYS].map(buttons)).toEqual([[], [], []])
     expect(actions()).toEqual(['None are done'])
@@ -269,7 +376,7 @@ describe('money moved by hand that no move counts', () => {
     expect(actions()).toEqual(['None are done'])
   })
   it('is answered by the last tick, or for the rest once some are ticked', async () => {
-    open(sentAllBut(), { joint: true, moves: [own] })
+    open(spare(), { ...SPARE, moves: [own] })
     await tick(BILLS)
     expect(actions()).toEqual(['The other 2 aren’t done'])
     expect(saved().byHandSeen).toBeUndefined()
@@ -279,10 +386,21 @@ describe('money moved by hand that no move counts', () => {
     expect(actions()).toEqual(['Back to Home'])
   })
   it('moves nothing when North’s own shows as uncounted only once the bank is asked', async () => {
-    const { whenAsked } = open(sentAllBut(), { joint: true })
+    const { whenAsked } = open(spare(), SPARE)
     whenAsked({ moves: [own] })
     await press('Move all 3 · £2,877.41')
     expect(api.sendMoves).not.toHaveBeenCalled()
+    expect(actions()).toEqual(['None are done'])
+  })
+})
+
+describe('one North made for a step that now uses another pot', () => {
+  it('holds every Move until someone answers, as the new pot asks for it all', async () => {
+    const own = move('bills')
+    open(sentAllBut(), { joint: true, moves: [own] })
+    act(() => change(document => { editEveryMonth(document.budget, items => items.map(item => item.destination.kind === 'pot' && item.destination.potId === 'bills' ? { ...item, destination: { kind: 'pot', potId: 'groceries' } } : item)); return { ...document } }))
+    expect(screen.getByRole('list', { name: /^Moved by hand/ })).toHaveTextContent('Into Bills, by North30 November, not counted in these moves£965.58')
+    expect(buttons('£1,291.05 to Groceries')).toEqual([])
     expect(actions()).toEqual(['None are done'])
   })
 })
@@ -451,8 +569,8 @@ describe('your own pot moves', () => {
     expect(sent()).toMatchObject([{ pence: 116042 }])
   })
   it('are answered for by the last tick', async () => {
-    const own = bankMove('own', 'ada-spend', 4000, at(9, 0, 25), { byNorth: true })
-    open(sentAllBut(), { ...OWN, moves: [own] })
+    const own = bankMove('own', 'spare', 4000, at(9, 0, 25), { byNorth: true })
+    open(withSpare(sentAllBut(), 'ada'), { ...OWN, pots: ['ada-spend', 'spare'], moves: [own] })
     await tick(SPENDING)
     expect(saved().byHandSeen).toEqual({ 'payday:own': own.at })
     expect(actions()).toEqual(['Next'])
@@ -466,9 +584,9 @@ describe('your own pot moves', () => {
     expect(api.sendMoves).not.toHaveBeenCalled()
   })
   it('hold for North’s own money that no move counts, however old, until someone answers', async () => {
-    const own = bankMove('own', 'ada-spend', 4000, new Date(2026, 9, 10, 9).toISOString(), { byNorth: true })
-    open(sentAllBut(), { ...OWN, moves: [own], countsFrom: '2026-08-01T00:00:00.000Z' })
-    expect(screen.getByRole('list', { name: /^Moved by hand/ })).toHaveTextContent('Into Spending, by North10 October, not counted in these moves£40.00')
+    const own = bankMove('own', 'spare', 4000, new Date(2026, 9, 10, 9).toISOString(), { byNorth: true })
+    open(withSpare(sentAllBut(), 'ada'), { ...OWN, pots: ['ada-spend', 'spare'], moves: [own], countsFrom: '2026-08-01T00:00:00.000Z' })
+    expect(screen.getByRole('list', { name: /^Moved by hand/ })).toHaveTextContent('Into Spare, by North10 October, not counted in these moves£40.00')
     expect(buttons(SPENDING)).toEqual([])
     expect(actions()).toEqual(['It isn’t done', 'Skip for now'])
     await press('It isn’t done')

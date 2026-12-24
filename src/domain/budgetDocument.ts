@@ -66,6 +66,8 @@ export interface BudgetDocument {
   byHandSeen?: ByHandSeen
   /** In memory only: the saved ticks `applyBank` took off, for `withoutBank` to put back. */
   uncountedTicks?: UncountedTick[]
+  /** In memory only: the payday `keepPayday` keeps open. `withoutBank` takes it off. */
+  openPayday?: string
 }
 
 interface V2Line { id: string; category?: string; categoryId?: string; ownerName?: string; name: string; entryAmountPence: number; frequency: 'monthly' | 'annually'; amountPence: number; potId: string; funding: 'proportional' | 'equal' | 'custom' | 'single'; singleFunderId?: string; customShares?: Record<string, number> }

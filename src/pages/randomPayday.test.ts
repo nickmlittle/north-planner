@@ -5,7 +5,6 @@ import { movedByStep } from '../domain/bankMakes'
 import { nameMoves } from '../domain/bankMoveNames'
 import { withoutBank } from '../domain/bankRecords'
 import type { BudgetDocument } from '../domain/budgetDocument'
-import { seeByHand } from '../domain/byHandSeen'
 import { localDate } from '../domain/cardTracker'
 import { paydayByHand } from '../domain/movedByHand'
 import { moveList, type AskedMove, type Transfer } from '../domain/northMoves'
@@ -30,7 +29,7 @@ function chooser(seed: number) {
 function play(seed: number, hasHands: boolean) {
   const { below, chance, pick } = chooser(seed), moves: BankMove[] = [], sent: Transfer[] = [], arrives = new Map<string, boolean>(), log: string[] = [], gone: Record<string, number> = { bills: 0, groceries: 0, holidays: 0 }
   // The day before pay, when the payday's moves already count.
-  let saved = paidIn(), now = new Date(2026, 10, 27, 9), count = 0, presses = 0, ticked = 0, asked = 0
+  let saved = paidIn(), now = new Date(2026, 10, 27, 9), count = 0, presses = 0, ticked = 0
   /** What someone last said was done, until they undo it. */
   const said = new Set<string>()
   const later = (most: number) => { now = new Date(now.getTime() + (1 + below(most)) * 60000) }, note = (text: string) => { log.push(`${now.toISOString().slice(5, 16)} ${text}`) }
@@ -49,23 +48,12 @@ function play(seed: number, hasHands: boolean) {
   const settle = (row: Transfer) => { if (arrives.get(row.id)) { row.bankMoves = [push(potOf(row.id), row.pence, { byNorth: true })]; row.state = 'done' } else { row.state = 'failed'; row.canRetry = row.canLeave = true } note(`the bank says ${row.id} is ${row.state}`) }
 
   const tick = (stepKey: string) => { save(document => tickLinked(document, MONTH, paydayMonth(document, MONTH, localDate(now)).joint.steps.filter(step => step.id === stepKey), now, 'ada').document); said.add(potOf(stepKey)); ticked += 1; note(`tick ${stepKey}`) }
-  /** Someone who ticks only what's truly done, and finishes what's done in part first. */
-  const answer = () => {
-    asked += 1
-    for (const row of look().rows.filter(each => each.is === 'todo')) {
-      const left = (look().steps.find(step => step.id === row.key)?.amount ?? 0) - gone[row.potId]!
-      if (left === row.pence) continue
-      if (left > 0) { note(`hand ${row.potId} the last ${left}`); push(row.potId, left) }
-      if (look().rows.some(each => each.key === row.key && each.is === 'todo')) tick(row.key)
-    }
-    const { byHand } = look()
-    save(document => seeByHand(document, 'payday', byHand.moves)); note('the rest aren’t done')
-  }
-
   while (localDate(now) < '2026-12-20') {
     later(pick([20, 200, 24 * 60]))
     const { steps, rows, byHand, list } = look(), what = below(hasHands ? 12 : 6), todo = list.moves.filter(move => move.is === 'todo'), planOf = (potId: string) => steps.find(step => step.to === potId)?.amount ?? 0
-    if (!byHand.isNew) for (const move of todo) {
+    // Every one of North's counts, however late, so it never has its own to ask about.
+    if (byHand.isNew) fail('asks about its own money')
+    for (const move of todo) {
       const potId = potOf(move.key), left = planOf(potId) - gone[potId]!
       if (said.has(potId)) fail(`offers ${move.pence} for ${potId}, which someone said was done`)
       // Money moved by hand that North couldn't count is on the list, for whoever presses to see.
@@ -74,9 +62,7 @@ function play(seed: number, hasHands: boolean) {
     }
     if (rows.some(row => said.has(row.potId) && row.is !== 'ticked')) fail('forgot what someone said was done')
     if (what < 3) {
-      if (list.button?.kind === 'answer') { answer(); continue }
       if (list.button?.kind !== 'all') continue
-      if (byHand.isNew) fail('moves with something of its own to ask about')
       if (sent.some(row => ['moving', 'confirming', 'unsure'].includes(row.state))) fail('moves while money may be on its way')
       presses += 1
       for (const move of chance(70) ? list.button.moves : [pick(list.button.moves)]) {
@@ -106,7 +92,7 @@ function play(seed: number, hasHands: boolean) {
       save(document => setStepTick(document, MONTH, key(potId), null)); said.delete(potId); note(`undo ${potId}`)
     }
   }
-  return { presses, ticked, asked }
+  return { presses, ticked }
 }
 
 /** More can be played with RUNS and FROM. */
@@ -115,10 +101,9 @@ it.each([
   { hasHands: false, name: 'only ever moves what’s due when nobody moves any by hand' },
   { hasHands: true, name: 'never offers what someone said was done, or more than is left without showing what it hasn’t counted' },
 ])('$name', ({ hasHands }) => {
-  let presses = 0, ticked = 0, asked = 0
-  for (let seed = FROM; seed < FROM + RUNS; seed += 1) { const did = play(seed, hasHands); presses += did.presses; ticked += did.ticked; asked += did.asked }
+  let presses = 0, ticked = 0
+  for (let seed = FROM; seed < FROM + RUNS; seed += 1) { const did = play(seed, hasHands); presses += did.presses; ticked += did.ticked }
   // It has to have been worth playing.
   expect(presses).toBeGreaterThan(RUNS)
-  expect(asked).toBeGreaterThan(RUNS / 4)
   if (hasHands) expect(ticked).toBeGreaterThan(RUNS / 2)
 }, 120000)

@@ -107,6 +107,15 @@ it.each([
   expect(JSON.stringify(editor.document)).toBe(JSON.stringify(renamed(real, 'Edited')))
 })
 
+it('keeps a payday open for the screens while a move of North’s isn’t over with, and never saves that', async () => {
+  const unsure = { ...transfer('t', 'bills', 100, 'unsure', '2026-11-09T10:00:00.000Z'), process: 'payday' as const }
+  api.readAccountRows.mockResolvedValue(loaded(bank(41000, undefined, { transfers: transfers([unsure]) })))
+  const { real, editor, current } = await open()
+  expect(current().state.document!.openPayday).toBe('2026-11')
+  act(() => current().state.setDocument(renamed(current().state.document!, 'Ours')))
+  expect(editor.document).toEqual(renamed(real, 'Ours'))
+})
+
 it('saves nothing for a change that changes nothing', async () => {
   const { real, editor, current } = await open()
   act(() => current().state.setDocument(document => document))

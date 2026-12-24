@@ -17,6 +17,10 @@ export function paidIn(document: BudgetDocument = baselineDocument(), month = '2
   return { ...document, payConfirmations: { ...document.payConfirmations, [month]: { ada: { at }, ben: { at } } } } as BudgetDocument
 }
 
+/** The budget with one more pot, Spare, that no payday step pays into. */
+export const withSpare = (document: BudgetDocument, accountId = 'joint'): BudgetDocument =>
+  ({ ...document, budget: { ...document.budget, pots: [...document.budget.pots, { ...document.budget.pots.find(pot => pot.id === 'bills')!, id: 'spare', name: 'Spare', accountId }] } })
+
 export const withBank = (document: BudgetDocument, data: AccountData, today: string): BudgetDocument => applyBank(document, data, today)
 
 /** The budget with these bank moves already said to be for a payday step, by the move's ID. */

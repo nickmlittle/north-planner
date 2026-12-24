@@ -256,7 +256,7 @@ function nameSteps(document: BudgetDocument, data: AccountData, moves: readonly 
       : [{ move, potId: move.potId!, date: dateOf(move), pence: move.pence, label: move.moves[0]!.label, goesOn: moves.some(row => halves(move, row)) }]
     const potId = intoPot(move), owners = isWhole(move) ? ownersOf(document, move.potId!) : undefined
     return potId && potId !== hub && move.potId !== hub && !isPair(move) && !move.name && !move.answer && !returned.has(move) && (!owners || owners.length === 1)
-      ? [{ move, potId, date: dateOf(move), pence: Math.abs(move.pence), label: move.moves.find(row => row.pence > 0)!.label, ...owners ? { ownerId: owners[0]! } : {} }] : []
+      ? [{ move, potId, date: dateOf(move), pence: Math.abs(move.pence), label: move.moves.find(row => row.pence > 0)!.label, ...move.moves.every(row => row.byNorth) ? { byNorth: true } : {}, ...owners ? { ownerId: owners[0]! } : {} }] : []
   })
   const done = new Map<PaydayStepWindow, number>(), ledger = extraLedger(document, data), said = new Map<string, string[]>()
   for (const move of moves) {

@@ -4,6 +4,7 @@ import { FRESH_MS, stalePots } from '../domain/bankMakes'
 import { applyBank, keepBankRecords, withoutBank } from '../domain/bankRecords'
 import type { BudgetDocument } from '../domain/budgetDocument'
 import { localDate } from '../domain/cardTracker'
+import { keepPayday } from '../domain/paydayMoves'
 import { connectable } from '../domain/providers'
 import { readAccountRows, refresh as askBank, type AccountRows, type RefreshOutcome, type SourceRef } from './accountsApi'
 import type { Bank, BankUpdate } from './bank'
@@ -35,7 +36,9 @@ type Book = { key: string; rows: AccountRows | null; asked: number; applied: num
 const unread = { rows: null, asked: 0, applied: 0, readFor: null, updating: null } satisfies Partial<Book>
 
 const nextMidnight = (time: Date) => new Date(time.getFullYear(), time.getMonth(), time.getDate() + 1)
-const withBank = (document: BudgetDocument, rows: AccountRows | null, today: string) => rows ? applyBank(document, accountDataFor(rows, document), today) : document
+function withBank(document: BudgetDocument, rows: AccountRows | null, today: string, data = rows ? accountDataFor(rows, document) : NO_ACCOUNT_DATA): BudgetDocument {
+  return rows ? keepPayday(applyBank(document, data, today), data, rows, today) : document
+}
 
 /** A draft and the budget it started from, with the bank applied. An unresolved save stays exactly as it was sent. */
 const draftWithBank = (draft: HouseholdBudgetDraft, apply: (document: BudgetDocument) => BudgetDocument): HouseholdBudgetDraft =>
@@ -224,7 +227,7 @@ export function useBankView<S extends ReturnType<typeof useSharedHouseholdBudget
   }, [on, view.at, now])
 
   const data = useMemo(() => rows && inner ? accountDataFor(rows, inner) : NO_ACCOUNT_DATA, [rows, inner])
-  const document = useMemo(() => rows && inner ? applyBank(inner, data, today) : null, [rows, inner, data, today])
+  const document = useMemo(() => rows && inner ? withBank(inner, rows, today, data) : null, [rows, inner, data, today])
   const drafts = useMemo(() => innerDrafts.map(draft => draftWithBank(draft, budget => withBank(budget, rows, today))), [innerDrafts, rows, today])
 
   // An hour after the bank was read, North stops asking for money. Just before then it looks again, once.

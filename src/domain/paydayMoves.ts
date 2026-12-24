@@ -1,13 +1,17 @@
+import type { AccountData } from './accountData'
 import { bankMakesStep } from './bankMakes'
 import { NEAR_DAYS } from './bankPayday'
 import { isFromBank } from './bankRecords'
 import type { BudgetDocument } from './budgetDocument'
-import { addDays, cardTracker, localDate, shiftMonth } from './cardTracker'
+import { addDays, cardTracker, localDate, monthOf, shiftMonth } from './cardTracker'
+import { monthPaydayPlans } from './monthStages'
+import { paydayByHand } from './movedByHand'
+import type { Transfers, TransferState } from './northMoves'
 import { arrivalDate } from './payConfirmation'
 import { stepOpen, toMake, type PaydayMonthState } from './paydayFlow'
 import { HOUSEHOLD } from './personTransfers'
 import type { PaydayStepLine } from './sectionsModel'
-import type { StepTick } from './transferTicks'
+import { paydaySteps, type StepTick } from './transferTicks'
 
 /**
  * Which of a payday's moves North may make when someone presses, and what each waits for. What a move comes to is the
@@ -42,3 +46,22 @@ export function isPaydayOpen(document: BudgetDocument, month: string, personId: 
   const last = payers(document, personId).flatMap(id => arrivalDate(document, month, id) ?? []).sort().at(-1)
   return !!from && !!last && today >= from && (next ? today < next : today <= addDays(last, NEAR_DAYS))
 }
+
+/**
+ * The budget with the payday North still has something to see to: a move that isn't over with, or money of its own that no
+ * step counts and nobody has answered for. That payday isn't behind us until the next one's days begin. The same object
+ * comes back when there's none, or moving money is off.
+ */
+export function keepPayday(document: BudgetDocument, data: AccountData, rows: { stopped?: unknown; transfers?: Pick<Transfers, 'onAdultIds' | 'list'> } | null | undefined, today: string): BudgetDocument {
+  const list = rows?.transfers?.list ?? [], calendar = monthOf(today)
+  if (rows?.stopped || !rows?.transfers?.onAdultIds.length) return document
+  // The latest first, as one still under way belongs to the last payday whose days had begun.
+  const openPayday = [1, 0, -1].map(by => shiftMonth(calendar, by)).find(month => [HOUSEHOLD, ...payers(document, HOUSEHOLD)].some(personId => {
+    const from = paydayFrom(document, month, personId)
+    if (!from || !isPaydayOpen(document, month, personId, today)) return false
+    const steps = paydaySteps(monthPaydayPlans(document, month).plans).flatMap(({ kind, personId: id, potId, accountId }) => kind === 'move' && id === personId && potId ? [{ potId, accountId }] : [])
+    return list.some(row => row.process === 'payday' && UNFINISHED.has(row.state) && localDate(new Date(row.startedAt)) >= from) || paydayByHand(document, data, from, steps).isNew
+  }))
+  return openPayday ? { ...document, openPayday } : document
+}
+const UNFINISHED: ReadonlySet<TransferState> = new Set(['moving', 'confirming', 'half-made', 'unsure', 'failed'])

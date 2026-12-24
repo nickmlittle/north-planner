@@ -12,7 +12,8 @@ import { paydaySteps } from './transferTicks'
 /**
  * Which of the bank's moves made which payday step. A step is open until the bank's own moves make it, whatever was ticked
  * by hand. From payday until three days after, whatever goes into its pot counts towards it. Outside that, only exactly what
- * it still needs does. Where two steps could be meant, nothing is matched.
+ * it still needs does. Where two steps could be meant, nothing is matched. North's own was asked for as a step, so it
+ * always counts, whatever the plan asks for since.
  *
  * Pay above, or below, the amount someone lives on has steps too, which can want money out of a pot.
  */
@@ -37,7 +38,7 @@ export type PaydayStepWindow = {
   settledAfter: string
 }
 /** `pence` is less than £0 out of the pot, and `goesOn` when the same amount then arrived somewhere else. `ownerId`: whose own pot it left, when that was in another account. It counts for a household step or one of theirs. */
-export type PaydayMove = { potId: string; date: string; pence: number; label: BankMove['label']; ownerId?: string; goesOn?: boolean }
+export type PaydayMove = { potId: string; date: string; pence: number; label: BankMove['label']; ownerId?: string; goesOn?: boolean; byNorth?: boolean }
 
 /** The payday steps into these pots for the months from `first` to `last`. A step with no pay day set has no window. `said` has the steps answered, by month. */
 export function paydayWindows(document: BudgetDocument, potIds: ReadonlySet<string>, first: string, last: string, said: ReadonlyMap<string, readonly string[]> = new Map()): PaydayStepWindow[] {
@@ -107,10 +108,11 @@ export function matchPayday<T extends PaydayMove>(steps: readonly PaydayStepWind
     const step = only(open(move).filter(row => isExact(row, move)))
     return step && move.label === 'person' && move.date > step.settledAfter ? step : undefined
   }
-  /** The oldest that can be known. Late ones wait until the payday's own have been. */
+  const norths = (move: T) => move.byNorth ? only(steps.filter(step => !step.extra && isFor(step, move) && move.date >= step.from && move.date < step.before)) : undefined
+  /** The oldest that can be known: North's own first, as they leave less for the rest. Late ones wait until the payday's own have been. */
   const next = () => {
-    const left = moves.filter(move => !made.has(move) && (move.label === 'person' || move.label === 'salary-sorter'))
-    for (const find of [onPayday, late]) for (const move of left) {
+    const left = moves.filter(move => !made.has(move) && (move.byNorth || move.label === 'person' || move.label === 'salary-sorter'))
+    for (const find of [norths, onPayday, late]) for (const move of left) {
       const step = find(move)
       if (step) return { move, step }
     }
