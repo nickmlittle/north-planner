@@ -1037,9 +1037,11 @@ it('words the waiting row for the one reading it', () => {
   expect(within(region('Household')).getByText('Joint pot moves').closest('li')).toHaveTextContent('Household · waiting for your pay')
 })
 
-/** 24 December: both have said their pay is in, and Ada's own moves were ticked yesterday. */
+/** 24 December: both have said their pay is in, and Ada's own moves were ticked yesterday. They're paid enough for the plan to fit, so "Make January fit" doesn't lead. */
 const jointReady = (adaLast = false) => {
-  let doc = confirmPay({ ...seed(), payDates: { '2027-01': { ada: '2026-12-23', ben: '2026-12-24' } } } as BudgetDocument, '2027-01', 'ben', new Date(adaLast ? '2026-12-23T08:00:00Z' : '2026-12-24T09:00:00Z'), 'ben')
+  const paid = seed()
+  for (const source of paid.budget.incomeSources) source.baseAmountPence = source.baseAmountPence * 13 / 10
+  let doc = confirmPay({ ...paid, payDates: { '2027-01': { ada: '2026-12-23', ben: '2026-12-24' } } } as BudgetDocument, '2027-01', 'ben', new Date(adaLast ? '2026-12-23T08:00:00Z' : '2026-12-24T09:00:00Z'), 'ben')
   doc = confirmPay(doc, '2027-01', 'ada', new Date(adaLast ? '2026-12-24T09:00:00Z' : '2026-12-23T09:00:00Z'), 'ada')
   const mine = paydaySteps(monthPaydayPlans(doc, '2027-01').plans).filter(step => step.personId === 'ada')
   return { ...doc, ticks: { '2027-01': Object.fromEntries(mine.map(step => [step.key, { amountPence: step.amountPence, at: '2026-12-23T12:00:00Z' }])) } } as BudgetDocument
@@ -1069,9 +1071,10 @@ it('ready: covering a short pot keeps the joint card, with Undo in a toast', () 
   window.localStorage.setItem('north.transferPerson', 'ada')
   desktop()
   vi.useFakeTimers({ toFake: ['performance'] })
-  // More pay each, so the plan fits and "Make January fit" is not what would lead.
-  const doc = jointReady()
-  for (const source of doc.budget.incomeSources) source.baseAmountPence = source.baseAmountPence * 13 / 10
+  // December's Broadband is still to come, and the pot can't pay it.
+  let doc = jointReady()
+  editEveryMonth(doc.budget, items => items.map(item => item.name === 'Broadband' ? { ...item, bill: { ...item.bill!, day: 28 } } : item))
+  doc = checkPotBalance(doc, 'bills', 1000, new Date('2026-12-24T07:00:00Z'))
   render(<Live initial={doc} today="2026-12-24" onOpen={vi.fn()}/>)
   fireEvent.click(within(potRow('Bills')).getAllByRole('button')[0]!)
   const sheet = screen.getByRole('dialog', { name: 'Bills' })
