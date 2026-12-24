@@ -13,6 +13,19 @@
 .step--moving .step__text { font-weight: 600; }
 :is(.step--stuck, .step--moving, .step--held) { grid-template-columns: 16px minmax(0, 1fr) auto; }
 
+/* The person's own tick. The box is 20px and its label is the 44px target. */
+.step__tick { position: relative; width: 16px; height: var(--body-line); display: grid; place-items: center; cursor: pointer; }
+.step__tick::before { content: ''; position: absolute; inset: 50% auto auto 50%; width: var(--target); height: var(--target); translate: -50% -50%; }
+.step__tick input { width: 20px; height: 20px; margin: 0; accent-color: var(--fern); cursor: pointer; }
+
+/* What was moved by hand: a plain list, with nothing to press. */
+.hand__name { margin: 0; font: var(--type-body); font-weight: 600; }
+.hand { display: grid; gap: var(--space-2); margin-block-start: var(--space-2); }
+.hand li { display: flex; justify-content: space-between; gap: var(--space-3); font-variant-numeric: tabular-nums lining-nums; }
+.hand__what { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: var(--space-2); }
+.moves-card > .moves-hand { padding: var(--space-4) var(--card-padding-inline); }
+.hand-card { padding: var(--space-4) var(--space-5); }
+
 /* The button belongs to the list above it, so no hairline parts them. */
 .moves-card > li.moves-all { border-top: 0; padding-block-start: 0; display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-2); }
 .moves-card > li.moves-all:has(.funnel-why) { gap: var(--space-3); }
