@@ -213,7 +213,7 @@ function amexPage() {
     <div class="home-grid moves-page"><section class="section"><div class="section-head"><h2 class="section-title">Moves</h2></div>
       <ul class="moves-card card"><li class="moves-lead"><p class="move-card__amount${finished ? ' status status--item' : ''}">${finished ? `${CHECK}£261.79 moved into the Amex pot` : `Move ${total} into the Amex pot`}</p><p class="supporting">What ${2 + moves.reduce((n, m) => n + m.rows.length, 0)} Amex rows took from your pots</p></li>
       ${HAND.length ? `<li class="moves-hand">${byHand()}</li>` : ''}
-      ${north().length ? part('Monzo Joint', state === 'hand' ? TICK : north().every(settled) || OFF() || state === 'approve' ? '' : 'North can move these for you', north().map(row).join('')) : ''}
+      ${north().length ? part('Monzo Joint', state === 'hand' ? TICK : !all('todo').length || OFF() || state === 'approve' ? '' : 'North can move these for you', north().map(row).join('')) : ''}
       ${press ? `<li class="moves-all">${press}</li>` : ''}
       ${locked ? part('Yours to move in Monzo', 'North ticks this when Monzo shows it.', locked) : ''}
       ${part('Monzo Ada', finished ? '' : 'Yours to send, as it’s from your own account. North ticks this when Monzo shows it.', finished ? sent('£58.20 from Spending', 'Moved 09:46') : yours('£58.20 from Spending', '', 58.2, false))}
