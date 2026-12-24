@@ -1,0 +1,46 @@
+/* North makes the moves: what the other examples don't draw yet. */
+
+/* A move on its way: a turning arc in the marker's place. It stands still with reduced motion; the word says it either way. */
+.turning { animation: turning 1s linear infinite; }
+@keyframes turning { to { transform: rotate(1turn); } }
+@media (prefers-reduced-motion: reduce) { .turning { animation: none; } }
+
+/* A move that needs someone: the marker is the alert icon and the reason takes the line under the text, in Ink. */
+.step--stuck .step__marker { color: var(--status-attention); }
+.step--stuck .step__text { font-weight: 600; }
+.step__why { flex-basis: 100%; font: var(--type-small); text-wrap: pretty; }
+.step--held .step__marker { color: var(--control-border); }
+.step--moving .step__text { font-weight: 600; }
+:is(.step--stuck, .step--moving, .step--held) { grid-template-columns: 16px minmax(0, 1fr) auto; }
+
+/* The button belongs to the list above it, so no hairline parts them. */
+.moves-card > li.moves-all { border-top: 0; padding-block-start: 0; display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-2); }
+.moves-card > li.moves-all:has(.funnel-why) { gap: var(--space-3); }
+/* On desktop Stop after this one shares the button's row; on the phone it goes under it. */
+.moves-press { display: flex; align-items: center; gap: var(--space-2); }
+.moves-press .button--quiet { margin: 0; padding-inline: var(--space-3); }
+.button:disabled { background: var(--linen); color: var(--text-muted); cursor: default; }
+@media (max-width: 767px) { .moves-press { width: 100%; flex-direction: column; } .moves-press .button:not(.button--quiet) { width: 100%; } }
+
+/* A row opens to the purchases it covers. */
+.step__open { grid-column: 2 / -1; display: grid; justify-items: start; gap: var(--space-3); margin-block-start: var(--space-2); }
+.step__open .step__rows { width: 100%; display: grid; gap: var(--space-1); margin: 0; }
+
+/* Payday, as Do my transfers has it: Back above, the main button full width, one quiet way on beneath. */
+.funnel-back { display: flex; min-height: var(--body-line); margin-block-end: calc(var(--space-3) - var(--space-5)); }
+.funnel-page .funnel-actions { flex-direction: column; }
+.funnel-page .funnel-actions .button { width: 100%; flex: none; }
+.funnel-page .funnel-actions > .button--quiet { width: auto; align-self: center; margin-block-start: 0; }
+.funnel-why { display: flex; gap: var(--space-2); }
+.funnel-why svg { height: var(--body-line); color: var(--text-muted); }
+.funnel-why.is-stuck svg { color: var(--status-attention); }
+
+/* A payday row with nothing under its text centres on its button. */
+.funnel-list .step:not(:has(.step__actions)):has(.step__sent) { align-items: center; }
+.funnel-list .step:not(:has(.step__actions)) .step__sent { grid-row: 1; }
+
+/* A pot opens its panel, so its tracker is a button here. */
+button.tracker { width: 100%; border: 0; background: none; font: inherit; text-align: start; cursor: pointer; }
+
+/* A quiet button that has been pressed turns Moss, without the filled one's Linen. */
+.button--quiet:disabled { background: none; }
