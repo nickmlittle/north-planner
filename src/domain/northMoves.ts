@@ -198,7 +198,7 @@ export function moveList({ asked, transfers, process, viewer, stopped = false, p
     if (transfer && isUnfinished(transfer)) {
       const state = underWay(transfer)
       // The same key moves the same amount, so it can't be tried again once less is asked for.
-      if (state.is === 'failed' && (transfer.pence > pence || asks)) delete state.canTry
+      if (state.is === 'failed' && (transfer.pence > pence || asks || onItsWay)) delete state.canTry
       return { key, pence: transfer.pence, ...state }
     }
     if (!on || unable || way === 'theirs') return { key, pence, is: 'plain' }
@@ -227,7 +227,7 @@ export function moveList({ asked, transfers, process, viewer, stopped = false, p
   const all = [...moves, ...extra], todo = moves.filter(move => move.is === 'todo')
   const sent = pressed && !pressed.retry && !pressed.ids.every(id => transfers.list.some(row => row.id === id))
 
-  const open = moves.filter(move => move.is === 'todo' || move.is === 'failed').length, isAsking = asks && open > 0
+  const open = moves.filter(move => move.is === 'todo' || move.is === 'failed').length, isAsking = asks && open > 0 && !onItsWay
   const button = (): ListButton | undefined => {
     if (sent) return { kind: 'moving', place: 1, count: pressed.ids.length, canStop: false }
     if (pressed?.retry) return { kind: 'moving', place: 1, count: 1, canStop: false }

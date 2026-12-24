@@ -65,3 +65,24 @@ it('uses nothing moved by hand before the tick when North moves more within the 
   const at = amexScene(); at.on(1); at.buy(5000); at.on(1, 10); at.straight(5000)
   at.on(3); at.buy(1500); at.on(3, 10); at.tick(); at.on(3, 10, 10); at.buy(3500); at.on(3, 10, 20); at.north(3500); expect(at.left()).toEqual([])
 })
+
+it.each(MADE)('uses nothing for an earlier purchase, moved by %s, when that’s sorted again', (_, how) => {
+  const at = amexScene(); at.on(1); at.buy(5000); at.on(1, 10); at[how](5000); at.on(2); at.buy(3000); at.on(2, 10); at.tick(); expect(at.left()).toEqual([])
+  at.on(3); at.sortAgain(() => 0); expect(at.left()).toEqual([])
+  at.sortAgain(() => 0, 'holidays'); at.on(4); at.buy(5000); expect(at.left().filter(row => row.includes('groceries'))).toEqual([])
+})
+
+it('uses what went by the main balance long before the tick', () => {
+  const at = amexScene('holidays'); at.on(1); at.buy(3000); at.on(1, 9, 30); at.push('groceries', -9000); at.push('amex-pot', 3000); at.on(1, 20); at.tick()
+  at.on(4); at.buy(3000, 'holidays'); expect(at.left()).toEqual(['pot:holidays 3000'])
+})
+
+it('uses nothing moved straight to finish the one it ticked, when an earlier purchase is sorted again', () => {
+  const at = amexScene(); at.on(1); at.buy(5000); at.on(2, 10); at.push('groceries', -9000); at.on(2, 10, 5); at.push('amex-pot', 4000); at.on(2, 10, 20); at.straight(1000); expect(at.left()).toEqual(['pot:groceries 4000'])
+  at.on(2, 10, 30); at.tick(); expect(at.left()).toEqual([]); at.on(5); at.buy(2000); at.north(2000); at.on(6); at.sortAgain(() => 0); expect(at.left()).toEqual([])
+})
+
+it('counts one ticked while its pot was being linked as it always has, from the oldest money', () => {
+  const at = amexScene(); at.on(1); at.buy(3000); at.on(1, 10); at.straight(3000); at.on(2); at.tickUnlinked(); at.on(3); at.buy(3000)
+  expect(at.left()).toEqual(['pot:groceries 3000'])
+})

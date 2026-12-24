@@ -4,10 +4,7 @@ import type { BudgetDestination } from '../domain/monthlyBudget'
 import { isMade, lastMovedAt, type MoveRow, type MovesModel } from '../domain/moves'
 import type { AskedMove } from '../domain/northMoves'
 import type { AccountRows } from './accountsApi'
-import { moveEnds } from './bankRows'
-import type { HouseholdBudgetScope } from './householdBudgetApi'
-
-type Viewer = Pick<HouseholdBudgetScope, 'membershipId' | 'adultId'>
+import { moveEnds, type Viewer } from './bankRows'
 
 /** The moves inside the Amex pot's own account: the only ones North could make. */
 export const homeRows = (model: MovesModel): MoveRow[] => [...model.accounts.flatMap(account => account.rows), ...model.backTo].filter(row => !row.transfer)

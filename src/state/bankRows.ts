@@ -152,8 +152,9 @@ export function linkedOnly(rows: AccountRows): AccountRows {
   return { ...rows, accounts, pots, readings: rows.readings.filter(row => linked.has(row.sourceId)), moves: rows.moves.filter(row => linked.has(row.potId)) }
 }
 
+export type Viewer = Pick<HouseholdBudgetScope, 'membershipId' | 'adultId'>
 /** Two places money moves between, as the server knows them, and whether this adult can have North move it. */
-export function moveEnds(rows: AccountRows, document: Budget, viewer: Pick<HouseholdBudgetScope, 'membershipId' | 'adultId'>, from: BudgetDestination, to: BudgetDestination): Pick<AskedMove, 'from' | 'to' | 'way' | 'held'> {
+export function moveEnds(rows: AccountRows, document: Budget, viewer: Viewer, from: BudgetDestination, to: BudgetDestination): Pick<AskedMove, 'from' | 'to' | 'way' | 'held'> {
   const sources = linkedSources(rows, document)
   const [a, b] = [from, to].map(end => {
     const at = potFirst(document.budget, end)

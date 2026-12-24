@@ -52,6 +52,12 @@ describe('what was moved by hand', () => {
     at.north(9000); at.on(5); at.buy(-3000); expect(at.left()).toEqual(['pot:groceries 3000'])
   })
 
+  it('keeps showing what a tick was about, and asks until that’s answered', () => {
+    const at = amexScene(); at.on(1); at.buy(3000); at.buy(2000, 'holidays'); at.on(1, 10); at.push('groceries', -9000); at.push('amex-pot', 3000)
+    const before = at.byHand(); expect(before).toEqual(['asks', '2026-12-01', '9000 from groceries', '3000 to amex-pot'])
+    at.on(1, 11); at.tick(); expect(at.byHand()).toEqual(before); at.untick(); expect(at.byHand()).toEqual(before)
+  })
+
   it('leaves out what someone has explained on Home', () => {
     const at = amexScene(); at.on(1); at.buy(3000); const { providerId } = at.push('groceries', -1000)
     at.answer(providerId, { kind: 'spent' }); expect(at.byHand()).toEqual(['quiet', '2026-12-01'])
@@ -67,8 +73,31 @@ describe('what was moved by hand', () => {
     const at = amexScene(); at.on(1); at.buy(3000); const half = at.half(3000)
     expect(at.byHand()).toEqual(['quiet', '2026-12-01'])
     half.state = 'left'; expect(at.byHand()).toEqual(['asks', '2026-12-01', '3000 from groceries North'])
-    at.on(5); at.north(1000); expect(at.byHand()).toEqual(['asks', '2026-12-05', '3000 from groceries North'])
-    at.on(6); at.tick(); at.on(7); at.buy(1000); expect(at.byHand()).toEqual(['quiet', '2026-12-05'])
+    at.on(5); at.north(1000); expect(at.byHand()).toEqual(['asks', '2026-12-01', '3000 from groceries North'])
+    at.on(6); at.tick(); at.seen(); at.on(7); at.buy(1000); expect(at.byHand()).toEqual(['quiet', '2026-12-05'])
+  })
+
+  it('keeps North’s own money that was left half-way until someone has answered, though what’s left to move is newer', () => {
+    const at = amexScene(); at.on(1); at.buy(2000); const half = at.half(2000); half.state = 'left'
+    at.on(3); at.buy(5000); at.on(3, 10); at.straight(5000)
+    expect(at.left()).toEqual(['pot:groceries 2000']); expect(at.byHand()).toEqual(['asks', '2026-12-01', '2000 from groceries North'])
+    at.seen(); expect(at.byHand()[0]).toBe('quiet')
+  })
+
+  it('asks about North’s own money that was left half-way when it’s first listed, though something newer has been answered for', () => {
+    const at = amexScene(); at.on(1); at.buy(1000, 'holidays'); const half = at.half(1000, 'holidays'); half.state = 'left'
+    at.on(2); at.buy(-1000, 'holidays'); at.buy(3000); at.push('groceries', -500); expect(at.byHand()).toEqual(['asks', '2026-12-01', '500 from groceries'])
+    at.seen(); at.on(3); at.buy(3500, 'holidays'); expect(at.byHand()[0]).toBe('asks'); expect(at.byHand()).toContain('1000 from holidays North')
+    at.seen(); expect(at.byHand()[0]).toBe('quiet')
+    at.on(4); at.push('groceries', -700); expect(at.byHand()[0]).toBe('asks')
+  })
+
+  it('keeps what’s newer than the last answer, though what’s left to move is newer still, until someone has answered', () => {
+    const at = amexScene(); at.on(1); at.buy(1000); at.push('groceries', -500); at.seen()
+    at.on(2); at.buy(3000); at.push('groceries', -9000); at.push('amex-pot', 3000)
+    at.on(5); at.buy(4500); at.on(5, 10); at.straight(5500)
+    expect(at.left()).toEqual(['pot:groceries 3000']); expect(at.byHand()).toEqual(['asks', '2026-12-02', '9000 from groceries', '3000 to amex-pot'])
+    at.seen(); expect(at.byHand()).toEqual(['quiet', '2026-12-05'])
   })
 })
 

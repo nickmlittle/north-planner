@@ -24,6 +24,14 @@ export function amexScene(main?: string) {
   return {
     on: (day: number, hour = 9, minute = 0) => { now = new Date(2026, 11, day, hour, minute) },
     buy: (pence: number, potId = 'groceries') => { const id = `t${count += 1}`; saved = { ...saved, card: { ...saved.card!, transactions: [...saved.card!.transactions, { ...like, id, date: today(), statementKey: 'amex:2026-12-24', description: id, amountPence: pence, kind: pence > 0 ? 'purchase' : 'refund', sort: { lines: [{ amountPence: pence, destination: { kind: 'pot', potId } }], by: 'person', at: now.toISOString() } }] } } },
+    /** A purchase sorted again, to the same pot or another. Gives back what it was for, and where. */
+    sortAgain: (pick: (count: number) => number, potId?: string) => {
+      const rows = saved.card!.transactions.filter(row => /^t\d+$/.test(row.id)), row = rows[pick(rows.length)]
+      if (!row) return undefined
+      const line = row.sort!.lines[0]!, was = (line.destination as { potId: string }).potId
+      saved = { ...saved, card: { ...saved.card!, transactions: saved.card!.transactions.map(each => each === row ? { ...row, sort: { lines: [{ ...line, destination: { kind: 'pot', potId: potId ?? was } }], by: 'person', at: now.toISOString() } } : each) } }
+      return { was, pence: line.amountPence }
+    },
     /** Between two pots it's a pair. To or from the main balance it's one row, marked. */
     north: (pence: number, potId = 'groceries') => { const pairId = `north-${count += 1}`; made('done', potId === main ? [push('amex-pot', pence, { byNorth: true })] : [push(potId, -pence, { pairId }), push('amex-pot', pence, { pairId })]) },
     /** North took it out, and it hasn't gone in. The caller settles it by setting `state`. */
@@ -36,6 +44,8 @@ export function amexScene(main?: string) {
     seen: () => { saved = seeByHand(saved, 'amex', listed().moves) },
     byHand: () => { const { since, moves, isNew } = listed(); return [isNew ? 'asks' : 'quiet', since, ...moves.map(move => [move.pence, move.from && `from ${move.from}`, move.to && `to ${move.to}`, move.byNorth && 'North'].filter(Boolean).join(' '))] },
     tick: (potId = 'groceries') => { const row = all().find(each => each.key === `pot:${potId}` && !isMade(each))!; saved = withoutBank(saved, tickMove(doc(), row.key, 'ada', now, today(), row)) },
+    /** Ticked before its pot was linked, or while it was being. */
+    tickUnlinked: (potId = 'groceries') => { saved = tickMove(saved, `pot:${potId}`, 'ada', now, today()) },
     untick: () => { saved = withoutBank(saved, untickMove(doc(), saved.card!.moves!.filter(move => move.ticked).at(-1)!.id)) },
     /** What's still to move, as North would be asked for it. */
     open: () => { const document = doc(), { accounts, backTo } = movesModel(document, today()); return [...accounts.flatMap(account => account.rows), ...backTo].filter(row => !isMade(row)).map(row => ({ key: row.key, pence: row.pence, isBack: backTo.includes(row), movedAt: lastMovedAt(document, row.key) })) },

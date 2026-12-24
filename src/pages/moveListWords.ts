@@ -21,10 +21,10 @@ export function whyText(move: ListedMove, { from, to, account, bank }: MoveNames
   const amount = pounds(move.pence), mine = move.transfer?.adultId === viewer
   switch (move.is) {
     case 'held': return move.waitsFor && `Waits for the ${textOf(move.waitsFor)}.`
-    case 'half-made': return move.noFinish ? `It left ${from}, and North can’t finish it now. If it isn’t in ${to}, move it there from ${account}’s main balance. Then press ${LEAVE}.`
+    case 'half-made': return move.noFinish ? `It left ${from}, and North can’t finish it now. If it isn’t in ${to}, move it there from ${account}’s main balance. Once it’s there, press ${LEAVE}.`
       : `It left ${from} but isn’t in ${to} yet. ${move.transfer!.reason === 'too-little-money' ? `The ${amount} went to ${account}’s main balance, which now holds too little to finish.` : `The ${amount} is in ${account}’s main balance.`}${mine ? '' : ` ${nameOf(move.transfer!.adultId)} can finish it.`}`
     case 'unsure': return `${bank} hasn’t said if this went${move.transfer!.canLeave ? `, and doesn’t show it. To move it yourself, press ${LEAVE} first.` : '. North is checking, so don’t move it yourself yet.'}`
-    case 'failed': return move.transfer!.reason === 'no-answer' ? `${bank} didn’t answer, and its record shows nothing moved.` : move.transfer!.reason === 'bank-refused' ? `${bank} said no.${move.transfer!.canLeave ? ` If ${from} is locked, press ${LEAVE} and move it in ${bank}.` : ''}` : move.transfer!.reason === 'too-little-money' ? `${bank} said there wasn’t enough money, so nothing moved.` : move.transfer!.canLeave ? `North can’t tell if this went. Before you move it in ${bank}, press ${LEAVE}.` : `North can’t tell yet if this went, so don’t move it yourself.`
+    case 'failed': return move.transfer!.reason === 'no-answer' ? `${bank} didn’t answer, and its record shows nothing moved.` : move.transfer!.reason === 'bank-refused' ? `${bank} said no, so nothing moved.${move.transfer!.canLeave ? ` If ${from} is locked, press ${LEAVE} and move it in ${bank}.` : ''}` : move.transfer!.reason === 'too-little-money' ? `${bank} said there wasn’t enough money, so nothing moved.` : move.transfer!.canLeave ? `North can’t tell if this went. Before you move it in ${bank}, press ${LEAVE}.` : `North can’t tell yet if this went, so don’t move it yourself.`
     case 'short': return move.short ? `${capital(from)} holds ${pounds(move.short.heldPence)}, ${pounds(move.short.shortPence)} short, so nothing moved.` : `${bank} said there wasn’t enough money, so nothing moved.`
     case 'yours': return move.why === 'over-move-limit' ? `Over your ${pounds(perMovePence)} limit for one move.` : move.why === 'left' ? mine ? 'You left this one for yourself.' : `This one was left to move in ${bank}.`
       : move.why === 'not-linked' ? 'This isn’t linked, so North can’t move it.' : 'It’s in another account, so North can’t move it.'
@@ -90,7 +90,7 @@ export const spokenText = (list: MoveListControls, textOf: (move: ListedMove) =>
 /**
  * For half a second after the list changes, whoever changed it, a press can only be meant for what was there before.
  */
-export const useListSettled = (list: MoveListControls) => useSettled([list.button?.kind ?? '', ...[...list.moves, ...list.extra].map(move => `${move.key} ${move.is} ${move.pence}`)].join('|'))
+export const useListSettled = (list: MoveListControls, byHand: readonly HandMove[]) => useSettled([list.button?.kind ?? '', ...byHand.map(move => move.key), ...[...list.moves, ...list.extra].map(move => `${move.key} ${move.is} ${move.pence}`)].join('|'))
 
 /** A press takes its own button away. Focus then goes to the list's button, or whatever has taken its place, or else the list itself (`tabIndex={-1}`), not to the top of the page. */
 export function useListFocus(list: RefObject<HTMLElement | null>) {

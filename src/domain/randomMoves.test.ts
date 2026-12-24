@@ -16,7 +16,7 @@ function play(seed: number, hasHands: boolean) {
   const { below, chance, pick } = chooser(seed), at = amexScene(), sent: Transfer[] = [], log: string[] = [], isBackOf = new Map<string, boolean>()
   /** What's due into the Amex pot from each, and what has truly gone or is on its way there. */
   const due: Record<string, number> = {}, gone: Record<string, number> = {}, passing: { potId: string; pence: number }[] = []
-  let minute = 0, count = 0, presses = 0, asked = 0
+  let minute = 0, count = 0, presses = 0, asked = 0, isSortedAgain = false
   const later = (most: number) => { minute += 1 + below(most); at.on(1 + Math.floor(minute / DAY), Math.floor(minute % DAY / 60), minute % 60) }
   const note = (text: string) => { log.push(`${at.now().toISOString().slice(5, 16)} ${text}`) }
   const potOf = (key: string) => key.replace(/^pot:/, ''), add = (sums: Record<string, number>, potId: string, pence: number) => { sums[potId] = (sums[potId] ?? 0) + pence }
@@ -33,7 +33,7 @@ function play(seed: number, hasHands: boolean) {
   /** Whether moving this could move money again. By hand, some can have gone that North hasn't counted. Then it can ask for less than is left, and for more only with the list showing at least that much that could be it. */
   const isWrong = ({ key, pence }: ListedMove) => {
     const { potId, sign } = laneOf(key), left = sign * remains(potId)
-    if (!hasHands) return pence !== left
+    if (!hasHands) return isSortedAgain ? pence > Math.max(0, left) : pence !== left
     const shown = at.byHand().slice(2).filter(row => row!.includes(potId) || row!.includes('amex-pot')).reduce((sum, row) => sum + parseInt(row!), 0)
     return pence - Math.max(0, left) > shown
   }
@@ -88,7 +88,7 @@ function play(seed: number, hasHands: boolean) {
   while (minute < LAST) {
     later(pick([20, 200, DAY]))
     if (chance(60)) carryOn()
-    const { open, asks, list } = look(), what = below(hasHands ? 12 : 9), halfs = [...list.moves, ...list.extra]
+    const { open, asks, list } = look(), what = chance(8) ? 12 : below(hasHands ? 12 : 9), halfs = [...list.moves, ...list.extra]
     // Whatever is offered is what's truly left, unless there's something to ask about first, or the list shows what it was.
     if (!asks) for (const move of list.moves) if (move.is === 'todo' && isWrong(move)) fail(`offers ${move.pence} for ${move.key}, with ${remains(laneOf(move.key).potId)} to go, and doesn’t ask`)
     if (what < 2) { const potId = pick(POTS), pence = (1 + below(9)) * 500 * (chance(15) ? -1 : 1); note(`buy ${pence} ${potId}`); at.buy(pence, potId); add(due, potId, pence) }
@@ -117,14 +117,19 @@ function play(seed: number, hasHands: boolean) {
       if (chance(50)) at.straight(pence, potId)
       else { at.push(from, -size); if (chance(80)) { later(60); at.push(to, size) } else passing.push({ potId, pence }) }
       add(gone, potId, pence)
+    } else if (what === 12) {
+      const to = hasHands ? undefined : pick([undefined, ...POTS]), row = at.sortAgain(below, to)
+      if (row) { isSortedAgain = true; note(`sort ${row.pence} for ${row.was} again, to ${to ?? 'the same'}`); add(due, row.was, -row.pence); add(due, to ?? row.was, row.pence) }
     } else if (chance(50)) { note('hand out of groceries, for something else'); at.push('groceries', -(1 + below(9)) * 500) }
   }
   return { presses, asked }
 }
 
 /**
- * More can be played with RUNS and FROM. About one in 800 with hands goes further than this allows: a refund moved back by
- * hand, listed and asked about, that nobody says on Home went to its pot, so a later refund is offered with it still in.
+ * More can be played with RUNS and FROM. About one in 300 with hands goes further than this allows, none by repeating a
+ * move of North's: a refund moved back by hand that nobody says on Home went to its pot, money from another pot of the same
+ * amount as someone puts in to finish a move North left part-way, or, before anyone has ever answered, a line the list no
+ * longer reaches back to.
  */
 const RUNS = Number(process.env.RUNS ?? 20), FROM = Number(process.env.FROM ?? 1)
 it.each([

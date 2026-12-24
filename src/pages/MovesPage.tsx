@@ -131,7 +131,7 @@ export function MovesPage({ document, setDocument, onDone, onOpenMonth, onSettin
   const endsOf = (row: MoveRow) => bankRows && scope && cardMoveEnds(document, model, row, bankRows, scope)
   const asked = bankRows && theBank && scope ? askedCardMoves(document, model, bankRows, scope) : []
   const byHand = theBank && scope ? cardByHand(document, theBank.data, model, bankRows?.transfers?.list ?? []) : { moves: [], isNew: false }
-  const list = useMoveList('amex', asked, today, { made: home.some(isMade), asks: byHand.isNew, ticked: home.filter(row => row.tickId).length }), settled = useListSettled(list)
+  const list = useMoveList('amex', asked, today, { made: home.some(isMade), asks: byHand.isNew, ticked: home.filter(row => row.tickId).length }), settled = useListSettled(list, byHand.moves)
   const listed = new Map(list.shown ? list.moves.map(move => [move.key, move]) : [])
   // A pot can have sent some today and be due some back: two rows with one key, and only the open one is on the list.
   const listedFor = (row: MoveRow) => isMade(row) ? undefined : listed.get(row.key), openRow = (key: string) => home.find(row => row.key === key && !isMade(row))

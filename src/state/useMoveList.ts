@@ -237,7 +237,7 @@ export function useMoveList(process: MoveProcess, asked: readonly AskedMove[], t
   // A list that stopped part-way for another reason says so on the move it stopped at.
   const isLost = (reason: string | undefined) => reason === 'not-reached' || reason === 'no-answer' || reason === 'bank-unreachable'
   const some = last.some(row => row.state !== 'not-moved'), wasLost = isOver && (last.some(row => row.state === 'not-moved' && row.reason === 'bank-unreachable') || !some && isLost(last[0]!.reason))
-  const said = readOutcome(outcome, mine) ?? (wasChanged ? { kind: 'changed' as const, ...last.some(row => row.state !== 'not-moved' && row.state !== 'failed') ? { some: true as const } : {} } : wasLost ? { kind: 'not-reached' as const, some } : undefined)
+  const said = readOutcome(outcome?.kind === 'asks' && !asks ? undefined : outcome, mine) ?? (wasChanged ? { kind: 'changed' as const, ...last.some(row => row.state !== 'not-moved' && row.state !== 'failed') ? { some: true as const } : {} } : wasLost ? { kind: 'not-reached' as const, some } : undefined)
   const { shown } = list
   return {
     ...list, shown: shown || !!said, ...said ? { outcome: said } : {}, ...own ? { connection: own } : {}, viewer, stopping, move, again, leave, stop,

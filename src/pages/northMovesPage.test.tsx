@@ -281,7 +281,7 @@ it('says how short a pot is, tries it again as a new move, and helps find the re
 
 it('gives a refused move back to the person, or tries the same one again', async () => {
   const failed = transfer('g', 'groceries', 6240, 'failed', at(9, 48), { reason: 'bank-refused' }), { answer } = open([failed])
-  expect(row(GROCERIES)).toHaveTextContent('Made-up bank said no. If Groceries is locked, press Leave it to me and move it in Made-up bank.')
+  expect(row(GROCERIES)).toHaveTextContent('Made-up bank said no, so nothing moved. If Groceries is locked, press Leave it to me and move it in Made-up bank.')
   expect(main()).toBe('Try £62.40 again')
   api.retryMove.mockResolvedValue({ kind: 'refused', reason: 'not-yet' })
   await press('Try £62.40 again')
@@ -631,7 +631,7 @@ it('says the rest didn’t move when someone makes one by hand part-way through,
 
 it('gives a half-made move that can’t be finished a way to be cleared', async () => {
   open([transfer('g', 'groceries', 6240, 'half-made', at(9, 40), { canRetry: false })])
-  expect(row(GROCERIES)).toHaveTextContent('It left Groceries, and North can’t finish it now. If it isn’t in the Amex pot, move it there from Monzo Joint’s main balance. Then press Leave it to me.')
+  expect(row(GROCERIES)).toHaveTextContent('It left Groceries, and North can’t finish it now. If it isn’t in the Amex pot, move it there from Monzo Joint’s main balance. Once it’s there, press Leave it to me.')
   expect(main()).toBeUndefined()
   await press('Leave it to me')
   expect(api.leaveMove).toHaveBeenCalledExactlyOnceWith(SCOPE, 'g')
@@ -769,13 +769,16 @@ it('leaves a ticked move out, asks of the rest, and brings it back when it’s u
   expect(main()).toBe('Move both · £82.39')
 })
 
-it('has nothing to ask of the rest once the only pot money left has been ticked, until it’s unticked', async () => {
+it('keeps everything over the boxes as it was when one is ticked, so the next box stays where it is', async () => {
   open([], { moves: TOOK })
+  const over = () => [window.document.querySelector('.moves-lead')!.textContent, ...byHand()], before = over()
+  expect(before[0]).toContain('£140.59')
   await tick(GROCERIES)
-  expect(main()).toBe('Move £19.99')
-  await tick(GROCERIES)
-  expect(byHand()).toHaveLength(1)
-  expect(main()).toBe('None are done')
+  expect(over()).toEqual(before)
+  expect(main()).toBe('The other one isn’t done')
+  await tick(BILLS)
+  expect(over()).toEqual(before)
+  expect(main()).toBeUndefined()
 })
 
 it('asks nothing more once everything has been ticked, and sends nothing', async () => {
@@ -828,4 +831,36 @@ it('keeps a row’s focus when it’s ticked', async () => {
   box(GROCERIES)!.focus()
   await tick(GROCERIES)
   expect(window.document.activeElement).toBe(box(GROCERIES))
+})
+
+it('stops saying to look at what’s new once that’s been answered', async () => {
+  const { say } = open()
+  update.mockImplementation(async () => { say([], TOOK); return 'good' as const })
+  await press('Move both · £82.39')
+  expect(line()).toContain('Look at what’s new first')
+  await later()
+  await press('None are done')
+  expect(line()).toBeUndefined()
+})
+
+it('takes no answer from a press meant for before something new was listed', async () => {
+  const { page, say } = open([], { moves: TOOK })
+  say([], [...TOOK, bankMove('p', 'bills', -500, dayAt(8, 10))])
+  await press('None are done')
+  expect(page.saved.byHandSeen).toBeUndefined()
+  await later()
+  await press('None are done')
+  expect(page.saved.byHandSeen).toEqual({ amex: dayAt(8, 10) })
+})
+
+it.each(['unsure', 'half-made'] as const)('asks nothing and tries nothing again while another is %s, and asks once it’s over', state => {
+  const refused = transfer('g', 'groceries', 6240, 'failed', at(9, 40), { reason: 'bank-refused' }), out = transfer('b', 'bills', 1999, state, at(9, 41), { adultId: 'ben', canRetry: false, bankMoves: [{ sourceAccountId: 'account', providerId: 'h' }] })
+  const half = bankMove('h', 'bills', -1999, at(9, 41), { northHalf: true }), { say } = open([refused, out])
+  expect(main()).toBeUndefined()
+  expect(buttons(GROCERIES)).toEqual(['Leave it to me'])
+  const hand = bankMove('o', 'groceries', -500, at(9, 45))
+  say([refused, out], [half, hand])
+  expect(main()).toBeUndefined()
+  say([refused, { ...out, state: 'left', canLeave: false }], [half, hand])
+  expect(main()).toBe('None are done')
 })
