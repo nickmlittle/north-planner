@@ -72,13 +72,14 @@ returns timestamptz language sql immutable set search_path = '' as $$
 $$;
 
 -- Whether the account's record has been read past then, and doesn't show it. That is enough to try again with the same key.
--- Before a new key may be used, every try that could have happened has had two minutes to show, however later ones were answered.
+-- Before a new key may be used, every try that could have happened has had ten minutes to show, however later ones were answered.
+-- A new key is the one way to move the same money twice, and waiting for it costs little.
 create function private.half_is_clear(half private.transfer_halves, for_new_key boolean)
 returns boolean language sql stable set search_path = '' as $$
   select half.seen_at is null and half.attempted_at is not null and coalesce((
     select account.read_up_to > private.half_settles_at(half) and (not for_new_key or (
-        (half.unclear_at is null or account.read_up_to > half.unclear_at + interval '2 minutes')
-        and (half.answer = 'refused' or account.read_up_to > coalesce(half.answered_at, half.attempted_at + interval '30 seconds') + interval '2 minutes')))
+        (half.unclear_at is null or account.read_up_to > half.unclear_at + interval '10 minutes')
+        and (half.answer = 'refused' or account.read_up_to > coalesce(half.answered_at, half.attempted_at + interval '30 seconds') + interval '10 minutes')))
       from private.pot_transfers as transfer join private.source_accounts as account on account.id = transfer.source_account_id where transfer.id = half.transfer_id), false);
 $$;
 

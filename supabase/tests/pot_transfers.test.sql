@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 \ir household_helpers.sql
-select plan(40);
+select plan(43);
 
 -- Who can reach the moves North makes. What the functions do is proved in scripts/transfer-stories.mjs, through the server's own code.
 create temporary table made_tables (name text);
@@ -61,13 +61,16 @@ select is(tests.clear_after('refused', '1 second', '5 seconds', false), false, '
 select is(tests.clear_after('refused', '1 second', '7 seconds', false), true, 'one read well after it does');
 select is(tests.clear_after('refused', '1 second', '7 seconds', true), true, 'and is enough for a new key');
 select is(tests.clear_after('refused', '1 second', '7 seconds', true, '-30 seconds'), false, 'but not when an earlier try was unclear');
-select is(tests.clear_after('refused', '1 second', '91 seconds', true, '-30 seconds'), true, 'until that one has had two minutes');
+select is(tests.clear_after('refused', '1 second', '569 seconds', true, '-30 seconds'), false, 'or for ten minutes after it');
+select is(tests.clear_after('refused', '1 second', '571 seconds', true, '-30 seconds'), true, 'and no longer than that');
 select is(tests.clear_after(null, null, '34 seconds', false), false, 'a call with no answer is given as long as it may have been out');
 select is(tests.clear_after(null, null, '36 seconds', false), true, 'and may then be tried again');
-select is(tests.clear_after(null, null, '149 seconds', true), false, 'but not with a new key');
-select is(tests.clear_after(null, null, '151 seconds', true), true, 'for two minutes more');
+select is(tests.clear_after(null, null, '629 seconds', true), false, 'but not with a new key');
+select is(tests.clear_after(null, null, '631 seconds', true), true, 'for ten minutes more');
 select is(tests.clear_after('accepted', '1 second', '120 seconds', false), false, 'a yes is believed for two minutes');
 select is(tests.clear_after('accepted', '1 second', '122 seconds', false), true, 'and no longer');
+select is(tests.clear_after('accepted', '1 second', '600 seconds', true), false, 'but a new key waits ten after one');
+select is(tests.clear_after('accepted', '1 second', '602 seconds', true), true, 'and then is allowed');
 
 -- Waiting for the connection leaves whoever has it alone.
 select is(private.try_refresh_lock('77000000-0000-0000-0000-000000000031', '77000000-0000-0000-0000-000000000051', 60), true, 'a free connection is taken');

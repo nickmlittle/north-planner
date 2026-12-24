@@ -35,7 +35,7 @@ export async function ready({ rows, db, bank, deps, join, signIn, database, apar
   await db.query("update private.source_accounts set north_account_id = id::text, counts_from = now() - interval '1 day'");
   const ids = Object.fromEntries((await rows('select map.provider_pot_id as name, map.source_pot_id as id from private.source_pot_connections as map union all select provider_account_id, source_account_id from private.source_account_connections')).map(row => [row.name, row.id]));
   // Waiting makes everything older, so a story takes no time.
-  const age = ms => db.query("update private.transfer_halves set attempted_at = attempted_at - $1 * interval '1 millisecond', answered_at = answered_at - $1 * interval '1 millisecond'", [ms]);
+  const age = ms => db.query("update private.transfer_halves set attempted_at = attempted_at - $1 * interval '1 millisecond', answered_at = answered_at - $1 * interval '1 millisecond', unclear_at = unclear_at - $1 * interval '1 millisecond'", [ms]);
   const work = [];
   // What a press began waits for `settle`, so a story can change something in between.
   // Several presses at once each have a gate, and all of them open together.
@@ -188,7 +188,7 @@ export const stories = [
     assert.deepEqual(await states(), ['done']);
   }],
 
-  ['a try that may have happened keeps a new key waiting two minutes, however a retry is answered', async made => {
+  ['a try that may have happened keeps a new key waiting ten minutes, however a retry is answered', async made => {
     const { bank, deps } = made;
     const { ada, connectionId, age, ask, press, settle, states, move, moving, held, put } = await ready(made);
     for (const status of [400, 429]) {
@@ -209,6 +209,8 @@ export const stories = [
       await age(7_000);
       await prompt(deps, connectionId);
       assert.equal((await states()).at(-1), 'failed bank-refused');
+      assert.deepEqual(await ask(ada, 'leave', { transfer_id: one.id }), { refused: 'not-yet' });
+      await age(9 * 60_000);
       assert.deepEqual(await ask(ada, 'leave', { transfer_id: one.id }), { refused: 'not-yet' });
       show();
       await prompt(deps, connectionId);
