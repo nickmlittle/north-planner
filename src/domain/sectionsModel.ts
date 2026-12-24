@@ -1,7 +1,7 @@
 import type { BudgetDocument } from './budgetDocument'
 import { onlyExtraPots } from './liveOn'
 import { budgetTransfers } from './budgetTransfers'
-import { bankMakesPlanStep } from './bankMakes'
+import { bankMakesPlanStep, isClosed } from './bankMakes'
 import { laterBills } from './billPayments'
 import { billSum, potBills, potCard, type BillSum } from './billSum'
 import { monthSpending } from './cardSpending'
@@ -195,7 +195,8 @@ export function payCover(document: BudgetDocument, statementKey: string, today: 
   const holds = setAsideCheck(document, card.id, today)?.holdsPence ?? shouldHold(document, card.id)
   const cover = coverWith({ ...bill, billPence: billPence ?? bill.billPence, inPotPence }, holds - inPotPence)
   // Money that left the pot and is still to explain may have paid this very bill, so nothing is asked for yet.
-  return cover.shortPence && cardTracker(document).movedAhead?.isUnexplained ? { ...cover, shortPence: 0 } : cover
+  // One closed at the bank is unlinked, not topped up.
+  return cover.shortPence && (cardTracker(document).movedAhead?.isUnexplained || isClosed(document, card.setAside!.potId)) ? { ...cover, shortPence: 0 } : cover
 }
 
 /**

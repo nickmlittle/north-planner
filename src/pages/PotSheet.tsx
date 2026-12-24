@@ -201,11 +201,12 @@ export function PotSheet({ document, setDocument, potId, month, today, staleThro
   // With nothing in it, where spending is heading says nothing useful.
   const empty = low === 'empty' || low === 'short'
   const amexPot = document.budget.pots.find(pot => pot.id === tracked?.setAside?.potId)?.name
-  const why = reason(detail, today, low, amexPot ? `the ${amexPot} pot` : `the ${card}`)
-  const missing = staleThrough && detail.usesCard ? `${plural(daysBetween(staleThrough, today), 'day')} of ${card} spending ${daysBetween(staleThrough, today) === 1 ? 'isn’t' : 'aren’t'} in yet, so ${name} may have less.` : ''
+  const closed = isClosed(document, potId), closedAt = `Closed at ${bankName(document, potId)}`
+  const why = closed ? `${lost}.` : reason(detail, today, low, amexPot ? `the ${amexPot} pot` : `the ${card}`)
+  const missing = !closed && staleThrough && detail.usesCard ? `${plural(daysBetween(staleThrough, today), 'day')} of ${card} spending ${daysBetween(staleThrough, today) === 1 ? 'isn’t' : 'aren’t'} in yet, so ${name} may have less.` : ''
   const old = state === 'unchecked' ? undefined : oldBalance
   // A linked pot's balance is the bank's, moves and all, so it says when that was read.
-  const closed = isClosed(document, potId), checked = closed ? `Closed at ${bankName(document, potId)}` : lost ?? (old || !detail.checkedAt ? '' : byBank ? `Checked ${timeWhen(detail.checkedAt, today)}` : `Checked ${longDay(localDate(new Date(detail.checkedAt)))}${detail.movedSinceCheck ? ', with moves since' : ''}`)
+  const checked = closed ? closedAt : lost ?? (old || !detail.checkedAt ? '' : byBank ? `Checked ${timeWhen(detail.checkedAt, today)}` : `Checked ${longDay(localDate(new Date(detail.checkedAt)))}${detail.movedSinceCheck ? ', with moves since' : ''}`)
   const names = destinationNames(document.budget, document.household.adults)
   // Two people can each have a "Spending" pot: then the title says whose this is.
   const title = document.budget.pots.filter(pot => pot.name === name).length > 1 ? names({ kind: 'pot', potId }) : name
@@ -313,10 +314,10 @@ export function PotSheet({ document, setDocument, potId, month, today, staleThro
       </div>
       : <div className="pot-detail">
         <div className="pot-answer">
-          <p ref={answerRef} tabIndex={-1} className="status status--item">{(short || low === 'short' || state === 'over') && <CircleAlert {...contentIcon}/>}{state === 'unchecked' && <Clock {...contentIcon}/>}{answer(detail, stale)}</p>
+          <p ref={answerRef} tabIndex={-1} className="status status--item">{(closed || short || low === 'short' || state === 'over') && <CircleAlert {...contentIcon}/>}{!closed && state === 'unchecked' && <Clock {...contentIcon}/>}{closed ? closedAt : answer(detail, stale)}</p>
           {old && <p className="supporting">{old.text}</p>}
           {why && <p>{why}</p>}
-          {paceNote && !empty && <p>{paceNote}</p>}
+          {paceNote && !empty && !closed && <p>{paceNote}</p>}
           {kind === 'bills' && sum.length > 0 && sum[0]!.pence < 0 && <p className="supporting">North works out less than nothing in {name}. Check its balance.</p>}
         </div>
         {old && <p><button type="button" className="button button--outline" onClick={old.onCheck}>Check balance</button></p>}
@@ -378,8 +379,8 @@ export function PotSheet({ document, setDocument, potId, month, today, staleThro
           <button type="button" className="button button--outline" onClick={pin.onToggle}>{pin.pinned ? 'Unpin from Home' : 'Pin to Home'}</button>
           <p className="supporting">{pin.note}</p>
         </div>}
-        {(missing || detail.inSpending || lost && (closed || kind === 'paced')) && <div className="pot-end">
-          {lost && (closed || kind === 'paced') && <p className="supporting">{lost}{closed ? '.' : lost.endsWith('…') ? '' : `, so ${name} may have less.`}</p>}
+        {(missing || detail.inSpending || lost && !closed && kind === 'paced') && <div className="pot-end">
+          {lost && !closed && kind === 'paced' && <p className="supporting">{lost}{lost.endsWith('…') ? '' : `, so ${name} may have less.`}</p>}
           {missing && <p className="supporting">{missing}</p>}
           {detail.inSpending && <button type="button" className="pot-link" onClick={onTransactions}>{linkLabel}</button>}
         </div>}

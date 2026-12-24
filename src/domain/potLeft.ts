@@ -1,3 +1,4 @@
+import { isClosed } from './bankMakes'
 import { isFromBank } from './bankRecords'
 import type { BudgetDocument } from './budgetDocument'
 import { monthSpending, type DestinationSpending } from './cardSpending'
@@ -28,7 +29,7 @@ export function lowPot({ leftPence, budgetLeft, shortPence }: PotLeft): 'lowered
   return shortPence ? 'short' : budgetLeft === undefined ? undefined : leftPence ? 'lowered' : 'empty'
 }
 
-/** Limits a budget's Left to what the pot holds: this month only, and only for a pot whose balance is the bank's reading. */
+/** Limits a budget's Left to what the pot holds: this month only, and only for a pot whose balance is the bank's reading. One closed there holds nothing, and is short of nothing. */
 export function limitLeft(document: Omit<Doc, 'household'>, potId: string, leftPence: number, month: string, today: string): PotLeft {
   const checked = checkedOf(document, potId)
   if (!checked || !isFromBank(checked) || month !== monthOf(today) || potGroup(document, potId) !== 'tracked') return { leftPence }
@@ -36,7 +37,7 @@ export function limitLeft(document: Omit<Doc, 'household'>, potId: string, leftP
   const holds = balancePence! - waitingPence
   return {
     ...leftPence > 0 && holds < leftPence ? { leftPence: Math.max(0, holds), budgetLeft: leftPence } : { leftPence },
-    ...holds < 0 ? { shortPence: -holds } : {},
+    ...holds < 0 && !isClosed(document, potId) ? { shortPence: -holds } : {},
   }
 }
 

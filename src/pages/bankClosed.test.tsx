@@ -54,6 +54,7 @@ it('says so in the pot, with nothing to find', () => {
   expect(screen.getByRole('list', { name: 'How this adds up' })).toHaveTextContent('In BillsClosed at Made-up bank£0.00')
   expect(screen.getByText(`${said('Bills')}.`)).toBeInTheDocument()
   expect(screen.queryByRole('button', { name: /^Find/ })).toBeNull()
+  expect(document.body).not.toHaveTextContent(/short/)
 })
 
 it('says so in a spending pot, and in Check pots', () => {
@@ -61,6 +62,7 @@ it('says so in a spending pot, and in Check pots', () => {
   const sheet = show(baselineDocument(), (document, setDocument) => <PotSheet document={document} setDocument={setDocument} potId="groceries" month="2026-12" today={today} onClose={noop} onTransactions={noop} onToast={noop} onCheck={noop}/>)
   sheet.set({ data: without('groceries') })
   expect(screen.getByText(`${said('Groceries')}.`)).toBeInTheDocument()
+  expect(document.body).not.toHaveTextContent('£0.00 left')
   expect(document.body).not.toHaveTextContent('may have less')
   cleanup()
   const check = show(baselineDocument(), (document, setDocument) => <CheckPots document={document} setDocument={setDocument} today={today} now={() => new Date()} onMoves={noop} onDone={noop}/>)

@@ -14,6 +14,8 @@ import { householdState } from './householdState'
 import { homeFocus } from './homeFocus'
 import { movesModel } from './moves'
 import { potBalance } from './potBalances'
+import { potLeft } from './potLeft'
+import { payCover } from './sectionsModel'
 import { topUpSources } from './topUp'
 
 /** A linked pot that's closed at the bank: it holds nothing, nothing is asked of it, and its money counts once. */
@@ -70,6 +72,13 @@ describe('a linked pot closed at the bank', () => {
     expect(homeFocus(householdState(applied, TODAY, 'ada', { stalePots: staleIn(applied, data) }), applied, TODAY, 'ada').lead.kind).not.toBe('short')
   })
 
+  it('is short of nothing, though purchases from it are still to move', () => {
+    const document = sorted(), applied = applyBank(document, bank(['groceries']), TODAY)
+    expect(potBalance(applied, 'groceries', TODAY).waitingPence).toBeGreaterThan(0)
+    expect(potLeft(applied, 'groceries', '2026-12', TODAY)).toMatchObject({ leftPence: 0 })
+    expect(potLeft(applied, 'groceries', '2026-12', TODAY)).not.toHaveProperty('shortPence')
+  })
+
   it('goes back to an empty typed pot once unlinked, whatever it held', () => {
     const document = baselineDocument(), data = bank(['bills']), kept = keepBankRecords(document, data, without(data, ['bills']), 'ada', new Date(NOW))!
     expect(cardTracker(kept).pots.bills!.checkedBalance).toMatchObject({ pence: 0, by: 'ada' })
@@ -88,6 +97,7 @@ describe('the card’s own pot, closed at the bank', () => {
     for (const potId of ['groceries', 'emergency']) expect(isStaleCardMove(applied, { kind: 'pot', potId }, stale)).toBe(true)
     expect(movesModel(applied, TODAY, undefined, stale).accounts).toEqual([])
     expect(tasks(applied, data).map(task => task.kind)).not.toEqual(expect.arrayContaining(['amex-gap']))
+    expect(payCover(applied, KEY!, TODAY)?.shortPence).toBe(0)
     expect(tasks(applied, data).map(task => task.title).join()).not.toMatch(/Move £|short/)
   })
 
