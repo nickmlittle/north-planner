@@ -153,7 +153,7 @@ describe('Do my transfers', () => {
     const page = open(mine(), linkedOwn()), before = page.saved
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Move £1,135.42 to your Spending')
     expect(fact('Ticked')).toBe('When Made-up bank shows it')
-    expect(screen.getAllByRole('button').map(button => button.textContent)).toEqual(['Close', 'Copy £1,135.42', 'Next', 'Back'])
+    expect(screen.getAllByRole('button').map(button => button.textContent)).toEqual(['Close', 'Back', 'Copy £1,135.42', 'Next'])
     press('Next'); press('Next')
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('1 of your moves isn’t in Made-up bank yet')
     expect(screen.getByText(TICKS_ONE)).toBeInTheDocument()

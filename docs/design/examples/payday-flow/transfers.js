@@ -53,7 +53,8 @@ function moveScreen(i) {
   const last = i === mine.length - 1
   const isSent = sent.has(i)
   const already = !isSent && m.went // Sent, and the plan has come down since.
-  $('body').innerHTML = `<div class="funnel-card card">
+  $('body').innerHTML = `<div class="funnel-back">${i > 0 ? '<button type="button" class="button button--quiet" id="back">Back</button>' : ''}</div>
+    <div class="funnel-card card">
       <p class="supporting">${isSent ? 'Sent 09:41' : already ? 'Already sent' : m.verb ?? 'Send'}</p>
       <p class="funnel-amount" id="amt">${money(already || m.amount)}</p>
       <p class="funnel-to">to ${m.to}</p>
@@ -63,7 +64,7 @@ function moveScreen(i) {
     </div>
     <div class="funnel-actions">
       ${isSent ? '<button type="button" class="button button--primary" id="next">Next</button>' : `<button type="button" class="button button--primary" id="sent">${already ? 'Got it' : 'Sent it'}</button>`}
-      ${already && !i ? '' : `<span class="row">${i > 0 ? '<button type="button" class="button button--quiet" id="back">Back</button>' : '<span></span>'}${already ? '' : isSent ? '<button type="button" class="button button--quiet" id="undo">Undo</button>' : `<button type="button" class="button button--quiet" id="skip">${last ? 'Skip to the end' : 'Skip for now'}</button>`}</span>`}
+      ${already ? '' : isSent ? '<button type="button" class="button button--quiet" id="undo">Undo</button>' : `<button type="button" class="button button--quiet" id="skip">${last ? 'Skip to the end' : 'Skip for now'}</button>`}
     </div>`
   const onward = () => go(last ? 'done' : String(i + 2))
   if (isSent) {
@@ -81,13 +82,12 @@ function doneScreen() {
   const left = mine.filter((_, i) => !sent.has(i))
   const ready = step === 'doneready' // Ben’s pay is in too, so the joint pot moves are open.
   // No seal while any is left: a big tick would read as success.
-  $('body').innerHTML = `${left.length ? '' : `<div>${SEAL}</div>`}
-    <div><h1 id="h">${left.length ? `${left.length} of your moves ${left.length === 1 ? 'is' : 'are'} still to send` : 'Your moves are done'}</h1>
+  $('body').innerHTML = `<div class="funnel-done-head">${left.length ? '' : SEAL}<h1 id="h">${left.length ? `${left.length} of your moves ${left.length === 1 ? 'is' : 'are'} still to send` : 'Your moves are done'}</h1>
     <p class="lede">${left.length ? 'Skipped ones stay on Home.' : ready ? 'The joint pot moves are ready.' : 'Joint pot moves wait for Ben’s pay on Thursday 24 December. They’ll be on Home as soon as it’s confirmed.'}</p></div>
-    <ul class="funnel-list card" style="padding:var(--space-2) var(--space-5)">${mine.map((m, i) => `<li class="${sent.has(i) ? 'is-done' : ''}"><span>${sent.has(i) ? DONE : CIRCLE}</span><span><strong>${money(m.amount)}</strong> to ${m.to}</span><span class="supporting">${sent.has(i) ? 'Sent' : 'To send'}</span></li>`).join('')}
+    <ul class="funnel-list funnel-list--done card">${mine.map((m, i) => `<li class="${sent.has(i) ? 'is-done' : ''}"><span>${sent.has(i) ? DONE : CIRCLE}</span><span><strong>${money(m.amount)}</strong> to ${m.to}</span><span class="supporting">${sent.has(i) ? 'Sent' : 'To send'}</span></li>`).join('')}
       <li class="${ready ? '' : 'is-waiting'}"><span>${ready ? CIRCLE : WAIT}</span><span><strong>Joint pot moves</strong></span><span class="supporting">${ready ? 'Ready' : 'Waiting for Ben’s pay'}</span></li></ul>
     <div class="funnel-actions">${ready
-      ? '<a class="button button--primary" href="transfers.html?step=joint">Do the joint pot moves</a><span class="row"><a class="button button--quiet" href="home.html?state=ready">Back to Home</a></span>'
+      ? '<a class="button button--primary" href="transfers.html?step=joint">Do the joint pot moves</a><a class="button button--quiet" href="home.html?state=ready">Back to Home</a>'
       : '<a class="button button--primary" href="home.html?state=waiting">Back to Home</a>'}</div>`
 }
 

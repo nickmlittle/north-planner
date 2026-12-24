@@ -111,7 +111,7 @@ it('Back onto a sent move shows when it was, with Next and Undo', () => {
   expect(heading()).toHaveAccessibleName('Send £704.75 to Monzo Joint Savings')
   press('Back')
   clock += 1000
-  fireEvent.click(document.querySelector<HTMLElement>('.funnel-actions .row button:last-child')!)
+  fireEvent.click(document.querySelector<HTMLElement>('.funnel-actions > .button--quiet')!)
   expect(ticks()).toEqual({})
   expect(heading()).toHaveAccessibleName('Send £2,215.45 to Monzo Joint')
   expect(heading()).toHaveFocus()
@@ -139,7 +139,7 @@ it('asks only for the difference when the plan went up after the move was sent',
   // Undo on the sent screen puts the earlier £2,000 back, so it isn't asked for again.
   press('Back')
   clock += 1000
-  fireEvent.click(document.querySelector<HTMLElement>('.funnel-actions .row button:last-child')!)
+  fireEvent.click(document.querySelector<HTMLElement>('.funnel-actions > .button--quiet')!)
   expect(ticks()['ada:fund:joint']!.amountPence).toBe(200000)
 })
 
@@ -383,7 +383,7 @@ it('hides the toast once its move is undone on screen, and only then', () => {
   press('Sent it')
   press('Back')
   press('Back')
-  const undo = () => { clock += 1000; fireEvent.click(document.querySelector<HTMLElement>('.funnel-actions .row button:last-child')!) }
+  const undo = () => { clock += 1000; fireEvent.click(document.querySelector<HTMLElement>('.funnel-actions > .button--quiet')!) }
   undo()
   expect(toast().getByText('£704.75 sent')).toBeInTheDocument()
   press('Skip for now')
@@ -436,7 +436,7 @@ it('keeps the next move’s tick when a double tap lands on its Undo', () => {
 it('stays on the next move when a double tap lands on its Back or Skip', () => {
   open()
   press('Sent it')
-  tapUnder('Back')
+  fireEvent.click(document.querySelector<HTMLElement>('.funnel-back button')!)
   expect(heading()).toHaveAccessibleName('Send £704.75 to Monzo Joint Savings')
   tapUnder('Skip for now')
   expect(heading()).toHaveAccessibleName('Send £704.75 to Monzo Joint Savings')
@@ -444,7 +444,7 @@ it('stays on the next move when a double tap lands on its Back or Skip', () => {
   tapUnder('Skip for now')
   expect(heading()).toHaveAccessibleName('Send £698.72 to Starling Ada')
   clock += 500
-  tapUnder('Back')
+  fireEvent.click(document.querySelector<HTMLElement>('.funnel-back button')!)
   expect(heading()).toHaveAccessibleName('Send £704.75 to Monzo Joint Savings')
 })
 
@@ -1551,5 +1551,11 @@ it('says Sent on the button for a moment before the next move arrives, where mot
     act(() => { vi.advanceTimersByTime(SENT_MS) })
     expect(heading().textContent).not.toBe(first)
     expect(screen.getByRole('button', { name: 'Sent it' })).not.toHaveClass('is-sent')
+    // A second tap lands on the next move's Sent it, and the button's moment outlasts the half second that ignores it.
+    clock += 200
+    fireEvent.click(screen.getByRole('button', { name: 'Sent it' }))
+    clock += SENT_MS
+    act(() => { vi.advanceTimersByTime(SENT_MS) })
+    expect(Object.keys(ticks())).toEqual(['ada:fund:joint'])
   } finally { vi.useRealTimers(); Element.prototype.animate = animate; vi.unstubAllGlobals() }
 })
