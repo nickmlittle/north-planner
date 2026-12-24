@@ -54,6 +54,8 @@ export interface MovedAhead {
   people: Array<{ personId: string; pence: number }>
   isUnexplained?: true
   hasQuestions?: true
+  /** The bank's moves into the pot, by the ID of the record each makes, that no purchase or record accounts for in full. */
+  uncounted?: string[]
 }
 
 /**
@@ -147,6 +149,8 @@ export interface SetAsideMove {
   by?: string
   /** One Moves row ticked as you go: the destination key of the pot or account it moved from. Absent for Moved (all). */
   ticked?: string
+  /** Ticked on a linked pot's row, for money the bank shows but can't say what it was for. Not one ticked before its pot was linked. */
+  onLinked?: true
   transactions: Array<{ transactionId: string; lines: MovedLine[] }>
 }
 

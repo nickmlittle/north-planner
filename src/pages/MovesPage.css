@@ -7,6 +7,10 @@
 .moves-page .moves-card .pay-row { row-gap: 0; padding-block: var(--space-4); }
 .moves-page .moves-card .steps { gap: var(--space-4); margin-block-start: var(--space-3); }
 .moves-all { padding: var(--space-4); }
+/* The button belongs to the list above it, so no hairline parts them. When that list is in two parts, one keeps it from looking like the second's. */
+.moves-card > li.moves-press { padding: var(--space-4); }
+.moves-card > li.moves-press:not(.moves-press--both) { border-top: 0; padding-block-start: 0; }
+.moves-page .moves-by-hand { padding: var(--space-4) var(--card-padding-inline); }
 .moves-page .step__text { overflow-wrap: anywhere; }
 
 /* What a step covers opens under it, across its full width, with the amounts in one column. A lone row is named instead.

@@ -1,5 +1,5 @@
 import { isoTime, senderOf, type NamedMove } from './bankMoveNames'
-import { linkedAdults, linkOf, type AccountData } from './accountData'
+import { isByNorth, linkedAdults, linkOf, type AccountData } from './accountData'
 import { BEFORE_LINK, HELD_AT_LINK, bankIdOf, recordKey } from './bankRecords'
 import type { BudgetDocument } from './budgetDocument'
 import { loopMoveRows } from './cardLoop'
@@ -13,20 +13,21 @@ import { accountOf } from './setAside'
  * each time from the saved budget, in a fixed order, so both adults get the same result.
  * - Money covers its own source's purchases, oldest first. A refund comes off what that source still has to move, and
  *   the rest of it goes back; money back out of the Amex pot settles that, or else undoes what was last moved ahead.
- * - A move someone recorded by hand uses the bank money it was for, so it isn't counted twice.
+ * - A move someone recorded by hand uses the bank money it was for, so it isn't counted twice. It never uses money North
+ *   moved. Between linked pots it leaves what earlier purchases need, and can use money that came by way of the main balance.
  * - What's left has been moved ahead of its purchases being sorted.
  * - A record kept from one of these moves (`keepBankRecords`) counts for nothing here while the bank shows the move. Only
  *   what it doesn't have yet is made.
  */
 
-/** A move made by hand uses money that reaches the pot up to this long after it. */
+/** A move made by hand uses money that reaches the pot up to this long after it. Of its own pot's, a tick uses only that: any before it is taken to have been counted by then. */
 const TICKED_BEFORE_MS = 60 * 60_000
 
 /** Money from one bank move, or agreed when a pot was linked, not accounted for yet. */
-type Lot = { id: string; at: string; left: number }
+type Lot = { id: string; at: string; left: number; byNorth?: boolean; /** A tick used it, which only a person can say was right. */ ticked?: boolean }
 /** A place money comes from: a pot or a main balance, or all of one adult's linked accounts when the bank doesn't say which pot. */
 type Pool = { in: Lot[]; out: Lot[] }
-type Pending = { transactionId: string; line: MovedLine; left: number }
+type Pending = { transactionId: string; line: MovedLine; left: number; sortedAt: string }
 
 const total = (rows: readonly { left: number }[]) => rows.reduce((sum, row) => sum + row.left, 0)
 const byTime = (a: { at: string }, b: { at: string }) => a.at < b.at ? -1 : a.at > b.at ? 1 : 0
@@ -95,19 +96,20 @@ export function allocateSetAside(document: BudgetDocument, data: AccountData, na
     else row.out -= pence
     sent.set(personId, row)
   }
-  const put = (pool: Pool, id: string, at: string, pence: number) => {
-    if (pence) (pence > 0 ? pool.in : pool.out).push({ id, at, left: Math.abs(pence) })
+  const put = (pool: Pool, id: string, at: string, pence: number, byNorth = false) => {
+    if (pence) (pence > 0 ? pool.in : pool.out).push({ id, at, left: Math.abs(pence), byNorth })
   }
 
   // ——— What the bank shows ———
   for (const link of data.links) if (usable.has(link.potId) && link.potId !== potId) put(sourcePool({ kind: 'pot', potId: link.potId }), idOf(link.provider, `${BEFORE_LINK}${link.potId}`), isoTime(link.countsFrom), Math.max(0, link.movedBeforePence))
-  put(sourcePool({ kind: 'account', accountId: accountOf(budget, { kind: 'pot', potId })! }), idOf(hub.provider, `${HELD_AT_LINK}${potId}`), isoTime(hub.countsFrom), Math.max(0, hub.heldAtStartPence))
+  const mainBalance: BudgetDestination = { kind: 'account', accountId: accountOf(budget, { kind: 'pot', potId })! }
+  put(sourcePool(mainBalance), idOf(hub.provider, `${HELD_AT_LINK}${potId}`), isoTime(hub.countsFrom), Math.max(0, hub.heldAtStartPence))
   for (const move of named) {
     if (move.potId !== potId && move.otherPotId !== potId && !(move.answer?.kind === 'between-pots' && move.answer.otherPotId === potId)) continue
     const from = setAsideSource(document, data, move, potId)
     if (!from) continue
     const pence = move.potId === potId ? move.pence : -move.pence, id = idOf(move.provider, recordKey(move, data, potId))
-    if ('source' in from) put(sourcePool(from.source), id, move.at, pence)
+    if ('source' in from) put(sourcePool(from.source), id, move.at, pence, move.moves.every(isByNorth))
     else if (linked.has(from.personId)) put(adultPool(from.personId), id, move.at, pence)
     else send(from.personId, pence)
   }
@@ -117,14 +119,27 @@ export function allocateSetAside(document: BudgetDocument, data: AccountData, na
   const shown = new Set([...sources.values(), ...adults.values()].flatMap(pool => [...pool.in, ...pool.out]).map(lot => lot.id))
   const before = (tracker.moves ?? []).filter(move => shown.has(bankIdOf(move) ?? '')), byPerson = (tracker.moves ?? []).filter(move => !before.includes(move))
 
+  // ——— What's to move ———
+  const order = new Map(tracker.transactions.map((row, index) => [row.id, index]))
+  const rows = loopMoveRows(before.length ? { ...document, card: { ...tracker, moves: byPerson } } : document, card.id, today).sort((a, b) => a.transaction.date.localeCompare(b.transaction.date) || order.get(a.transaction.id)! - order.get(b.transaction.id)!)
+  const pending: Pending[] = rows.flatMap(row => row.lines.filter(line => !isHub(line.destination)).map(line => ({ transactionId: row.transaction.id, line, left: Math.abs(line.amountPence), sortedAt: isoTime(row.transaction.sort!.at) })))
+  /** What a tick on a linked row uses of one source's money, latest first: none that was needed, after what went the other way, for what else had been sorted by then. North moves nothing a tick was for, so what it moved since is for something else. */
+  const takeFor = (key: string, side: 'in' | 'out', at: string, until: string, pence: number, since = '') => {
+    const [lots, others] = (side === 'in' ? ['in', 'out'] as const : ['out', 'in'] as const).map(each => (sources.get(key)?.[each] ?? []).filter(lot => lot.at <= (lot.byNorth ? at : until))) as [Lot[], Lot[]]
+    const needed = pending.reduce((sum, row) => row.sortedAt <= at && keyOf(row.line.destination) === key ? sum + row.line.amountPence : sum, 0) * (side === 'in' ? 1 : -1)
+    const used = take(lots.filter(lot => !lot.byNorth && lot.at >= since).reverse(), Math.min(pence, Math.max(0, total(lots) - total(others) - needed)))
+    for (const { lot } of used) lot.ticked = true
+    return used.reduce((sum, part) => sum + part.pence, 0)
+  }
+
   // ——— What's recorded by hand ———
   const fronted = frontedRows(tracker)
   const byHand = [
-    ...byPerson.filter(move => move.cardId === card.id).map(move => ({ at: isoTime(move.at), lines: move.transactions.filter(row => !paidBackBy(fronted, row.transactionId, move.at)).flatMap(row => row.lines).filter(line => !isHub(line.destination)) })),
-    ...(tracker.gapMoves ?? []).filter(gap => gap.cardId === card.id).map(gap => ({ at: isoTime(gap.at), lines: [{ destination: gap.destination, amountPence: -gap.pence }] })),
+    ...byPerson.filter(move => move.cardId === card.id).map(move => ({ at: isoTime(move.at), isTick: !!move.onLinked, lines: move.transactions.filter(row => !paidBackBy(fronted, row.transactionId, move.at)).flatMap(row => row.lines).filter(line => !isHub(line.destination)) })),
+    ...(tracker.gapMoves ?? []).filter(gap => gap.cardId === card.id).map(gap => ({ at: isoTime(gap.at), isTick: false, lines: [{ destination: gap.destination, amountPence: -gap.pence }] })),
   ].sort(byTime)
   const ticked = new Map<string, { in: number; out: number }>()
-  for (const { at, lines } of byHand) {
+  for (const { at, isTick, lines } of byHand) {
     const until = new Date(Date.parse(at) + TICKED_BEFORE_MS).toISOString()
     const nets = new Map<string, { destination: BudgetDestination; pence: number }>(), people = new Map<string, number>()
     for (const line of lines) {
@@ -136,8 +151,13 @@ export function allocateSetAside(document: BudgetDocument, data: AccountData, na
       const pot = destination.kind === 'pot' ? linkOf(data, destination.potId) : undefined
       if (at < isoTime((pot ?? hub).countsFrom)) continue
       const side = pence > 0 ? 'in' : 'out', owner = ownerOf(destination)
+      if (isTick && accountOf(budget, destination) === mainBalance.accountId) {
+        const main = keyOf(mainBalance), own = takeFor(key, side, at, until, Math.abs(pence), key === main ? '' : at)
+        if (key !== main) takeFor(main, side, at, until, Math.abs(pence) - own)
+        continue
+      }
       const lots = [...sources.get(key)?.[side] ?? [], ...owner ? adults.get(owner)?.[side] ?? [] : []]
-      take(lots.filter(lot => lot.at <= until), Math.abs(pence))
+      take(lots.filter(lot => lot.at <= until && !lot.byNorth), Math.abs(pence))
     }
     if (at >= isoTime(hub.countsFrom)) for (const [personId, pence] of people) {
       const row = ticked.get(personId) ?? { in: 0, out: 0 }
@@ -148,9 +168,6 @@ export function allocateSetAside(document: BudgetDocument, data: AccountData, na
   }
 
   // ——— Sharing it out ———
-  const order = new Map(tracker.transactions.map((row, index) => [row.id, index]))
-  const rows = loopMoveRows(before.length ? { ...document, card: { ...tracker, moves: byPerson } } : document, card.id, today).sort((a, b) => a.transaction.date.localeCompare(b.transaction.date) || order.get(a.transaction.id)! - order.get(b.transaction.id)!)
-  const pending: Pending[] = rows.flatMap(row => row.lines.filter(line => !isHub(line.destination)).map(line => ({ transactionId: row.transaction.id, line, left: Math.abs(line.amountPence) })))
   const done = new Map<string, { at: string; transactions: Map<string, MovedLine[]> }>()
   const add = (id: string, at: string, transactionId: string, line: MovedLine) => {
     const move = done.get(id) ?? { at, transactions: new Map<string, MovedLine[]>() }, lines = move.transactions.get(transactionId) ?? []
@@ -212,5 +229,6 @@ export function allocateSetAside(document: BudgetDocument, data: AccountData, na
     return pence ? [{ personId, pence }] : []
   })
   const held = [...from].sort(([a, first], [b, second]) => byTime(first, second) || (a < b ? -1 : 1)).map(([, row]) => row)
-  return { moves: moves.sort((a, b) => byTime(a, b) || (a.id < b.id ? -1 : 1)), ...held.length || people.length ? { movedAhead: { cardId: card.id, from: held, people } } : {} }
+  const uncounted = [...sources.values(), ...adults.values()].flatMap(pool => pool.in).filter(lot => lot.left || lot.ticked).map(lot => lot.id)
+  return { moves: moves.sort((a, b) => byTime(a, b) || (a.id < b.id ? -1 : 1)), ...held.length || people.length || uncounted.length ? { movedAhead: { cardId: card.id, from: held, people, ...uncounted.length ? { uncounted } : {} } } : {} }
 }

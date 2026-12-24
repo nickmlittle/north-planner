@@ -6,6 +6,7 @@ import { validCardTracker, type CardTracker } from './cardTracker'
 import { readPriceReminders, type PriceReminders } from './priceReminders'
 import { validBillsState, type BillsState } from './recurringBills'
 import { readBankMoveAnswers, type BankMoveAnswers } from './bankMoveAnswers'
+import { readByHandSeen, type ByHandSeen } from './byHandSeen'
 import { itemVersions } from './datedItems'
 import { defaultMonthlyBudget, dropBadGoals, validCopiedBudget, validDestination, validMonthlyBudget, type BudgetItem, type CopiedBudget, type IncomePolicyValue, type MonthlyBudget } from './monthlyBudget'
 import { copiesFromItems, itemsFromCopies, sameEveryMonth, type MonthlyCopies } from './monthlyCopies'
@@ -61,6 +62,8 @@ export interface BudgetDocument {
   priceReminders?: PriceReminders
   /** What someone said a bank move was, when North couldn't tell. Optional like `card`: the move may no longer be read. */
   bankMoveAnswers?: BankMoveAnswers
+  /** How far someone has answered for what was moved by hand, by list. Optional like `card`. */
+  byHandSeen?: ByHandSeen
   /** In memory only: the saved ticks `applyBank` took off, for `withoutBank` to put back. */
   uncountedTicks?: UncountedTick[]
 }
@@ -116,8 +119,8 @@ export function decodeBudgetDocument(raw: unknown): BudgetDocument | null {
   if (!dated) return null
   const read = dropBadGoals(dated.budget)
   const document = read === dated.budget ? dated : { ...dated, budget: read }
-  // Ignore saved monthly plan checks when decoding a budget. A bad pin, price reminder or answer about a bank move is dropped too: it must not lock a budget.
-  if ('planChecks' in value || 'pins' in value || 'priceReminders' in value || 'bankMoveAnswers' in value || !payConfirmations || !payDates) {
+  // Ignore saved monthly plan checks when decoding a budget. A bad pin, price reminder, answer about a bank move or time something was seen is dropped too: it must not lock a budget.
+  if ('planChecks' in value || 'pins' in value || 'priceReminders' in value || 'bankMoveAnswers' in value || 'byHandSeen' in value || !payConfirmations || !payDates) {
     const rest = { ...document } as Record<string, unknown>
     delete rest.planChecks
     if (!payConfirmations) delete rest.payConfirmations
@@ -131,6 +134,9 @@ export function decodeBudgetDocument(raw: unknown): BudgetDocument | null {
     const answers = readBankMoveAnswers(value.bankMoveAnswers)
     if (answers) rest.bankMoveAnswers = answers
     else delete rest.bankMoveAnswers
+    const seen = readByHandSeen(value.byHandSeen)
+    if (seen) rest.byHandSeen = seen
+    else delete rest.byHandSeen
     return foldMainBalance(rest as unknown as BudgetDocument)
   }
   return foldMainBalance(document)

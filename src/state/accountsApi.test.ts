@@ -1,5 +1,5 @@
 import { beforeEach, expect, it, vi } from 'vitest'
-import { approveAgain, checkConnection, connect, disconnect, endLinks, finishSetup, finishSignIn, isHouseholdAdmin, readAccountRows, readSetup, refresh, resumeEverything, saveSetupDraft, stopEverything, undoSetup } from './accountsApi'
+import { approveAgain, checkConnection, connect, disconnect, endLinks, finishSetup, finishSignIn, isHouseholdAdmin, leaveMove, pauseMoves, readAccountRows, readSetup, refresh, resumeEverything, retryMove, saveSetupDraft, sendMoves, stopEverything, undoSetup } from './accountsApi'
 
 const backend = vi.hoisted(() => ({ rpc: vi.fn(), from: vi.fn(), functions: { invoke: vi.fn() } }))
 vi.mock('./supabase', () => ({ supabase: backend }))
@@ -160,4 +160,51 @@ it('knows a household admin from their own membership, and takes anything else f
   expect(answers).toEqual([true, false, false, false])
   expect(backend.from).toHaveBeenCalledWith('household_memberships')
   expect(eq).toHaveBeenCalledWith('id', scope.membershipId)
+})
+
+const transfers = {
+  on_adult_ids: ['ada'], per_move_pence: 1000000, per_day_pence: 5000000, used_today_pence: 6240, seen: 1, record: 'as-read',
+  list: [{ id: 't-1', process: 'amex', adult_id: 'ada', from: { kind: 'pot', source_id: 'pot-1' }, to: { kind: 'account', source_id: 'account-1' }, pence: 6240, started_at: '2027-03-10T09:00:00+00:00', state: 'half-made', reason: 'some-new-reason', can_retry: true, can_leave: false, bank_moves: [] }],
+}
+
+it('reads the moves North was asked to make, with any reason, and none from a server that has none', async () => {
+  const read = async (given: unknown) => { backend.rpc.mockResolvedValue(ok({ ...rows, transfers: given })); const answer = await readAccountRows(scope); return answer.kind === 'loaded' ? answer.transfers : answer.kind }
+  expect(await read(transfers)).toEqual({
+    onAdultIds: ['ada'], perMovePence: 1000000, perDayPence: 5000000, usedTodayPence: 6240, seen: 1, record: 'as-read',
+    list: [{ id: 't-1', process: 'amex', adultId: 'ada', from: { kind: 'pot', sourceId: 'pot-1' }, to: { kind: 'account', sourceId: 'account-1' }, pence: 6240, startedAt: '2027-03-10T09:00:00+00:00', state: 'half-made', reason: 'some-new-reason', canRetry: true, canLeave: false, bankMoves: [] }],
+  })
+  expect(await read(undefined)).toBeUndefined()
+  // A state it doesn't know could be money on its way, so nothing is shown from it.
+  expect(await read({ ...transfers, list: [{ ...transfers.list[0], state: 'lost' }] })).toBe('failed')
+  expect(await read({ ...transfers, seen: null })).toBe('failed')
+  expect(await read({ ...transfers, record: undefined })).toBe('failed')
+})
+
+it('asks the function that moves money, and no other, and says which move was refused', async () => {
+  const from = { seen: 4, record: 'as-read', revision: 7 }
+  const invoke = backend.functions.invoke, move = { id: 'm-1', from: { kind: 'pot' as const, sourceId: 'pot-1' }, to: { kind: 'account' as const, sourceId: 'account-1' }, pence: 500 }
+  invoke.mockResolvedValue(ok({ started: true }))
+  await expect(sendMoves(scope, 'amex', from, [move])).resolves.toEqual({ kind: 'done' })
+  expect(invoke).toHaveBeenLastCalledWith('transfers', { body: { ...sent, action: 'send', process: 'amex', seen: 4, record: 'as-read', budget_revision: 7, moves: [{ id: 'm-1', from: { kind: 'pot', source_id: 'pot-1' }, to: { kind: 'account', source_id: 'account-1' }, pence: 500 }] } })
+  await expect(retryMove(scope, 't-1', from)).resolves.toEqual({ kind: 'done' })
+  expect(invoke).toHaveBeenLastCalledWith('transfers', { body: { ...sent, action: 'retry', transfer_id: 't-1', record: 'as-read', budget_revision: 7 } })
+  invoke.mockResolvedValue(ok({ left: true }))
+  await expect(leaveMove(scope, 't-1')).resolves.toEqual({ kind: 'done' })
+  invoke.mockResolvedValue(ok({ paused: true }))
+  await expect(pauseMoves(scope, 'payday')).resolves.toEqual({ kind: 'done' })
+  expect(invoke).toHaveBeenLastCalledWith('transfers', { body: { ...sent, action: 'pause', process: 'payday' } })
+  invoke.mockResolvedValue(ok({ refused: 'over-move-limit', id: 'm-1' }))
+  await expect(sendMoves(scope, 'amex', from, [move])).resolves.toEqual({ kind: 'refused', reason: 'over-move-limit', id: 'm-1' })
+  // Anything but a plain yes isn't one.
+  invoke.mockResolvedValue(ok({}))
+  await expect(sendMoves(scope, 'amex', from, [move])).resolves.toEqual({ kind: 'failed' })
+})
+
+it('keeps the bank’s own moves behind each one, and North’s mark on those to or from a main balance', async () => {
+  const seen = { source_account_id: 'account-1', provider_id: 'tx-1' }, row = { source_account_id: 'account-1', provider_id: 'tx-1', source_pot_id: 'pot-1', pence: 500, at: '2027-03-10T09:00:00+00:00', label: 'person', from_other_account: false, after_payment_in: false }
+  backend.rpc.mockResolvedValue(ok({ ...rows, moves: [row, { ...row, provider_id: 'tx-2', by_north: true }, { ...row, provider_id: 'tx-3', north_half: true }], transfers: { ...transfers, list: [{ ...transfers.list[0], bank_moves: [seen] }] } }))
+  const read = await readAccountRows(scope)
+  if (read.kind !== 'loaded') throw new Error(read.kind)
+  expect(read.transfers!.list[0]!.bankMoves).toEqual([{ sourceAccountId: 'account-1', providerId: 'tx-1' }])
+  expect(read.moves.map(move => [move.byNorth, move.northHalf])).toEqual([[undefined, undefined], [true, undefined], [undefined, true]])
 })

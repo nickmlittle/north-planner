@@ -500,6 +500,36 @@ button.card-action { width: 100%; border: 0; background: none; font: inherit; fo
 /* Whether the last copy worked stays beside its Copy until another copy, so it's still there after a trip to the bank. */
 .step__copy-state { display: inline-flex; align-items: center; gap: var(--space-1); color: var(--moss); }
 .step__copy-state:empty { display: none; }
+/* A move North makes. On its way: a turning arc in the marker's place, which stands still with reduced motion, because the
+   word says it either way. One that needs someone has the alert icon, and the reason under its text, in Ink. */
+.step:is(.step--moving, .step--held, .step--stuck) { grid-template-columns: 16px minmax(0, 1fr) auto; }
+.step--held .step__marker { color: var(--control-border); }
+.step--moving .step__text, .step--stuck .step__text { font-weight: var(--weight-medium); }
+.step--stuck .step__marker { color: var(--status-attention); }
+.step__why { flex-basis: 100%; font: var(--type-small); text-wrap: pretty; }
+.turning { animation: turning 1s linear infinite; }
+@media (prefers-reduced-motion: reduce) { .turning { animation: none; } }
+/* The person's own tick, that a move is already done. Its label is the target, and it lines up with the other rows' markers. */
+.step__tick { position: relative; width: 16px; height: var(--body-line); display: grid; place-items: center; cursor: pointer; }
+.step__tick::before { content: ''; position: absolute; inset: 50% auto auto 50%; width: var(--target); height: var(--target); translate: -50% -50%; }
+.step__tick input { width: 20px; height: 20px; margin: 0; accent-color: var(--fern); cursor: pointer; }
+/* What was moved by hand: a plain list, with nothing to press. */
+.moved-by-hand__title { margin: 0; font: var(--type-body); font-weight: var(--weight-medium); }
+.moved-by-hand { display: grid; gap: var(--space-2); margin-block-start: var(--space-2); }
+.moved-by-hand li { display: flex; justify-content: space-between; gap: var(--space-3); font-variant-numeric: tabular-nums lining-nums; }
+.moved-by-hand__what { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: var(--space-2); min-width: 0; overflow-wrap: anywhere; }
+/* The button for the whole list, under the line that says why it isn't the usual one. Stop after this one shares its row, and goes under it on the phone. */
+.move-press { display: grid; gap: var(--space-3); }
+.move-press__why { display: flex; gap: var(--space-2); text-wrap: pretty; }
+.move-press__why svg { flex: none; height: var(--body-line); color: var(--status-attention); }
+.move-press__buttons { display: flex; align-items: center; gap: var(--space-2); }
+.move-press__buttons .button--quiet { margin: 0; padding-inline: var(--space-3); }
+.move-press .button[aria-disabled="true"] { color: var(--moss); cursor: default; text-decoration: none; }
+.move-press .button--primary[aria-disabled="true"] { background: var(--track); }
+@media (max-width: 767px) {
+  .move-press__buttons { flex-direction: column; }
+  .move-press__buttons .button:not(.button--quiet) { width: 100%; }
+}
 /* The list starts with its progress, which is also the button that shows the done steps: what it holds names it, and its
    chevron and expanded state say it opens. */
 .steps-toggle { --button-line: var(--small-line); font: var(--type-small); font-weight: var(--weight-medium); align-self: start; }
@@ -579,3 +609,6 @@ button.card-action { width: 100%; border: 0; background: none; font: inherit; fo
 }
 
 }
+
+/* A move on its way (`.turning`). Keyframes can't be nested. */
+@keyframes turning { to { transform: rotate(1turn); } }

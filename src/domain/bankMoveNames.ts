@@ -1,4 +1,4 @@
-import { closingMove, linkedAdults, linkOf, readingOf, withoutUncounted, type AccountData, type BankMove, type PotLink } from './accountData'
+import { closingMove, isByNorth, linkedAdults, linkOf, readingOf, withoutUncounted, type AccountData, type BankMove, type PotLink } from './accountData'
 import { settleBills, type CouldBe } from './bankBills'
 import { extraLedger, towardsExtra, type ExtraLedger } from './bankExtra'
 import { answerKey, sameAnswer, type MoveAnswer } from './bankMoveAnswers'
@@ -74,6 +74,8 @@ const isWhole = (move: NamedMove) => !!move.otherPotId
 const isPair = (move: NamedMove) => move.moves.some(row => row.pairId)
 /** The pot the money went into, when it's one of ours. */
 const intoPot = (move: NamedMove) => move.pence > 0 ? move.potId : move.otherPotId
+/** North took it out for another pot, and it's still in the main balance as far as the bank shows. Nobody is asked what it was. */
+const isNorthsHalf = (move: NamedMove) => !isWhole(move) && move.moves.every(row => row.northHalf)
 const setAsideCard = (document: Pick<BudgetDocument, 'card'>): CardAccount | undefined => cardTracker(document).cards.find(card => card.setAside)
 
 /** Whose account a pot is in. */
@@ -127,7 +129,7 @@ function cardBills(document: Pick<BudgetDocument, 'card'>, card: CardAccount): C
 
 /** Names the card's payments: money out of its pot for exactly what a closed bill came to. */
 function namePayments(document: BudgetDocument, card: CardAccount, moves: readonly NamedMove[]): NamedMove[] {
-  const isPayment = (move: NamedMove) => move.potId === card.setAside!.potId && move.pence < 0 && !move.answer && !isPair(move)
+  const isPayment = (move: NamedMove) => move.potId === card.setAside!.potId && move.pence < 0 && !move.answer && !isPair(move) && !move.moves.some(isByNorth)
   if (!moves.some(isPayment)) return [...moves]
   const paid = new Set(moves.flatMap(({ answer }) => answer?.kind === 'planned' && 'statementKey' in answer ? [answer.statementKey] : []))
   const bills = cardBills(document, card)
@@ -153,13 +155,13 @@ function byMainBalance(document: BudgetDocument, data: AccountData, hub: string 
   const linked = linkedAdults(document, data)
   return (out, into) => {
     const [left, arrived] = [out.moves[0]!, into.moves[0]!], owners = ownersOf(document, out.potId!), sender = senderOf(into), isAcross = left.sourceAccountId !== arrived.sourceAccountId, ms = msBetween(out, into)
-    if ([out, into].some(move => isWhole(move) || isPair(move)) || out.pence >= 0 || into.pence !== -out.pence || left.label !== 'person' || !left.accepted !== !arrived.accepted || ms < 0) return false
+    if ([out, into].some(move => isWhole(move) || isPair(move) || move.moves.some(row => row.byNorth)) || out.pence >= 0 || into.pence !== -out.pence || left.label !== 'person' || !left.accepted !== !arrived.accepted || ms < 0) return false
     if (isAcross) return !!sender && linked.has(sender) && owners.includes(sender) && ms <= (owners.length === 1 ? ON_THE_WAY_MS : ACROSS_MS)
     return into.potId === hub && out.potId !== hub && arrived.label === 'person' && !arrived.fromOtherAccount && !arrived.afterPaymentIn && ms <= ON_THE_WAY_MS
   }
 }
 /** Money that went back into the pot it left from that account's main balance, so it didn't go on anywhere. */
-const isBack: Halves = (out, into) => out.potId === into.potId && !isPair(into) && out.pence < 0 && into.pence === -out.pence && into.moves[0]!.label === 'person' && !into.moves[0]!.fromOtherAccount && msBetween(out, into) >= 0 && msBetween(out, into) <= ON_THE_WAY_MS
+const isBack: Halves = (out, into) => out.potId === into.potId && !isPair(into) && !into.moves[0]!.byNorth && out.pence < 0 && into.pence === -out.pence && into.moves[0]!.label === 'person' && !into.moves[0]!.fromOtherAccount && msBetween(out, into) >= 0 && msBetween(out, into) <= ON_THE_WAY_MS
 
 /**
  * A move someone said was between two pots takes in the other pot's side of it, so that isn't asked about too. Of several the
@@ -202,7 +204,7 @@ type OtherHalf = { half: NamedMove; wentOn: boolean; apart: number }
 const likelier = (a: OtherHalf, b: OtherHalf) => Number(b.wentOn) - Number(a.wentOn) || a.apart - b.apart
 /** The same amount the other way in another pot that day, or either side of midnight, or by way of a main balance: the likeliest first. */
 const otherHalves = (move: NamedMove, moves: readonly NamedMove[], halves: Halves): OtherHalf[] =>
-  moves.filter(half => half.potId !== move.potId && !isWhole(half) && half.pence === -move.pence)
+  moves.filter(half => half.potId !== move.potId && !isWhole(half) && !half.moves.some(row => row.byNorth) && half.pence === -move.pence)
     .map(half => ({ half, wentOn: halves(move, half) || halves(half, move), apart: Math.abs(msBetween(half, move)) }))
     .filter(({ half, wentOn, apart }) => wentOn || dateOf(half) === dateOf(move) || apart <= ACROSS_MS).sort(likelier)
 
@@ -320,6 +322,7 @@ function nameReturned(document: BudgetDocument, data: AccountData, moves: readon
 /** What a move is by where the money went, once it isn't the card's payment or a payday step. */
 function nameByPlace(document: BudgetDocument, linked: ReadonlyMap<string, unknown>, move: NamedMove, hub: string | undefined): MoveName | undefined {
   if (isWhole(move)) return move.potId === hub || move.otherPotId === hub ? 'set-aside' : 'between-pots'
+  if (move.potId === hub && move.moves[0]!.byNorth) return 'set-aside'
   if (move.pence < 0) return undefined
   const sender = senderOf(move)
   // The other half is in a pot that isn't linked: theirs to tick, when they have nothing linked.
@@ -403,7 +406,7 @@ export function unnamedMoves(document: BudgetDocument, data: AccountData, today:
     })
   }
   const isClosed = (move: NamedMove) => [move.potId, move.otherPotId].some(potId => potId && linkOf(data, potId)?.closedAt)
-  return moves.filter(move => !isClosed(move) && (!move.name || move.couldBe?.some(({ date }) => date > today)) && !doubted.has(answerKey(move)) && (move.answer || !move.moves.some(row => row.accepted) && !waits(move)))
+  return moves.filter(move => !isClosed(move) && !isNorthsHalf(move) && (!move.name || move.couldBe?.some(({ date }) => date > today)) && !doubted.has(answerKey(move)) && (move.answer || !move.moves.some(row => row.accepted) && !waits(move)))
 }
 
 /** The bank's own word for these says enough, so nobody is asked about one, but for a bill that could be more than one of the plan's, or isn't what the plan has. */
@@ -413,7 +416,7 @@ const SAYS_ENOUGH: ReadonlySet<string> = new Set(['bill', 'round-up', 'salary-so
 export const saysEnough = (move: NamedMove, cardPots: ReadonlySet<string | undefined>) => !move.couldBe && move.moves.some(({ label }) => SAYS_ENOUGH.has(label) && !(label === 'bill' && move.pence < 0 && cardPots.has(move.potId)))
 
 /** Money in or out of the Amex pot that nobody has explained, and that someone is asked about. */
-export const isPotUnexplained = (move: NamedMove, hub: string | undefined) => !!hub && [move.potId, move.otherPotId].includes(hub) && !move.name && (!!move.answer || !move.moves.some(row => row.accepted)) && !saysEnough(move, new Set([hub]))
+export const isPotUnexplained = (move: NamedMove, hub: string | undefined) => !!hub && !isNorthsHalf(move) && [move.potId, move.otherPotId].includes(hub) && !move.name && (!!move.answer || !move.moves.some(row => row.accepted)) && !saysEnough(move, new Set([hub]))
 
 /** The adults a move is asked of: a personal account's owner alone, or for a joint one, either. Money sent across is asked about where it arrived. */
 export function askedOf(document: Pick<BudgetDocument, 'budget' | 'household'>, move: NamedMove): string[] {

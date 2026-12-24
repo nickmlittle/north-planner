@@ -45,11 +45,18 @@ export type BankMove = {
   /** The same amount had just come into the main balance from another account, and who paid it, when that's known. */
   afterPaymentIn?: boolean
   paymentInBy?: string
+  /** North made it, between this pot and its account's main balance. */
+  byNorth?: true
+  /** North took it out for another pot, and the bank doesn't show it arriving. */
+  northHalf?: true
   /** From before `countsFrom`, and agreed when the pot was linked. */
   accepted?: MoveAnswer | true
 }
 
 export type AccountData = { links: PotLink[]; readings: BankReading[]; moves: BankMove[] }
+
+/** North made it. The server names the two halves of one between pots after the move it saved. */
+export const isByNorth = (move: Pick<BankMove, 'byNorth' | 'northHalf' | 'pairId'>): boolean => !!move.byNorth || !!move.northHalf || !!move.pairId?.startsWith('north-')
 
 export const NO_ACCOUNT_DATA: AccountData = { links: [], readings: [], moves: [] }
 

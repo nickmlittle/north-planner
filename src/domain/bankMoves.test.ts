@@ -247,7 +247,7 @@ describe('sharing the bank’s money out over purchases', () => {
     const document = two(), early = moved(document, [['a', 5000, day(5)], ['b', 10000, day(6)]])
     expect(amex(early)).toMatchObject({ state: 'matches', gapPence: 0, movedAheadPence: 3000, shouldHoldPence: 15000 })
     expect(gapTask(early)).toBe(false)
-    expect(early.card!.movedAhead).toEqual({ cardId: 'amex', from: [{ source: pot('groceries'), pence: 3000, at: day(6) }], people: [] })
+    expect(early.card!.movedAhead).toEqual({ cardId: 'amex', from: [{ source: pot('groceries'), pence: 3000, at: day(6) }], people: [], uncounted: ['bank:made-up:b'] })
     // The pot's own sum has it as already moved.
     const parts = potLines(early, '2026-12', TODAY).find(line => line.potId === 'groceries')!.monzo!, sum = potSum(early, 'groceries', '2026-12', TODAY)
     expect(sum.movedAheadPence).toBe(3000)

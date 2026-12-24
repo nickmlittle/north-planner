@@ -2,11 +2,14 @@ import type { AccountData, BankMove, BankReading, PotLink } from '../domain/acco
 import { readMoveAnswer } from '../domain/bankMoveAnswers'
 import { isoTime } from '../domain/bankMoveNames'
 import type { BudgetDocument } from '../domain/budgetDocument'
+import { potFirst, type BudgetDestination } from '../domain/monthlyBudget'
+import type { AskedMove, MoveEnd, Way } from '../domain/northMoves'
 import type { LinkedPot } from '../domain/freshness'
 import { undoEffect } from '../domain/setup/afterwards'
 import type { SetupData } from '../domain/setup/setupData'
 import type { AccountConnection, AccountRows, MoveRow, ReadingRow, SetupRows, SourceAccountRow, SourcePotRow, SourceRef } from './accountsApi'
 import type { Bank } from './bank'
+import type { HouseholdBudgetScope } from './householdBudgetApi'
 
 /** The server's rows, as the money rules read them. */
 
@@ -53,9 +56,11 @@ export function accountDataFor(rows: AccountRows, document: Budget): AccountData
 
 // North counts in pounds only.
 const readingsOf = (rows: readonly ReadingRow[]): BankReading[] => rows.filter(row => row.currency === 'GBP').map(({ sourceId, pence, trueAt, confirmedAt }) => ({ sourceId, pence, trueAt: isoTime(trueAt), confirmedAt: isoTime(confirmedAt) }))
-const movesOf = (rows: readonly MoveRow[]): BankMove[] => rows.map(({ accountId, providerId, potId, pence, at, label, pairId, fromOtherAccount, sentBy, afterPaymentIn, paymentInBy, accepted }) => ({
-  sourceAccountId: accountId, providerId, sourcePotId: potId, pence, at: isoTime(at), label, fromOtherAccount, afterPaymentIn,
-  ...pairId ? { pairId } : {}, ...sentBy ? { sentBy } : {}, ...paymentInBy ? { paymentInBy } : {},
+const movesOf = (rows: readonly MoveRow[]): BankMove[] => rows.map(({ accountId, providerId, potId, pence, at, label, pairId, fromOtherAccount, sentBy, afterPaymentIn, paymentInBy, byNorth, northHalf, accepted }) => ({
+  sourceAccountId: accountId, providerId, sourcePotId: potId, pence, at: isoTime(at), label, fromOtherAccount,
+  // What had just been paid in says nothing about a move North was asked for.
+  afterPaymentIn: afterPaymentIn && !byNorth,
+  ...pairId ? { pairId } : {}, ...sentBy ? { sentBy } : {}, ...paymentInBy && !byNorth ? { paymentInBy } : {}, ...byNorth ? { byNorth } : {}, ...northHalf ? { northHalf } : {},
   // Agreed is agreed, even when what it was can't be read.
   ...accepted === undefined ? {} : { accepted: readMoveAnswer(accepted) ?? true },
 }))
@@ -145,4 +150,40 @@ export function linkedOnly(rows: AccountRows): AccountRows {
   const accounts = rows.accounts.filter(row => row.northAccountId || pots.some(pot => pot.accountId === row.id))
   const linked = new Set([...pots, ...accounts.filter(row => row.northAccountId)].map(row => row.id))
   return { ...rows, accounts, pots, readings: rows.readings.filter(row => linked.has(row.sourceId)), moves: rows.moves.filter(row => linked.has(row.potId)) }
+}
+
+export type Viewer = Pick<HouseholdBudgetScope, 'membershipId' | 'adultId'>
+/** Two places money moves between, as the server knows them, and whether this adult can have North move it. */
+export function moveEnds(rows: AccountRows, document: Budget, viewer: Viewer, from: BudgetDestination, to: BudgetDestination): Pick<AskedMove, 'from' | 'to' | 'way' | 'held'> {
+  const sources = linkedSources(rows, document)
+  const [a, b] = [from, to].map(end => {
+    const at = potFirst(document.budget, end)
+    if (at.kind === 'pot') return sources.find(source => source.potId === at.potId)
+    const row = rows.accounts.find(account => account.northAccountId === at.accountId)
+    return row && { row, account: row }
+  })
+  if (!a || !b || a.row.closed || b.row.closed) return { way: 'not-linked' }
+  const end = ({ row, account }: Pick<Source, 'row' | 'account'>): MoveEnd => ({ kind: row === account ? 'account' : 'pot', sourceId: row.id })
+  const accountOf = ({ row }: Pick<Source, 'row'>) => 'accountId' in row ? row.accountId : row.id
+  const reading = rows.readings.find(row => row.sourceId === a.row.id && row.currency === 'GBP')
+  const known = { from: end(a), to: end(b), ...reading ? { held: { pence: reading.pence, at: reading.confirmedAt } } : {} }
+  if (accountOf(a) !== accountOf(b)) return { ...known, way: 'across-accounts' }
+  // Another adult's own account can come without its row, and is never this one's to move money in.
+  if (!a.account || !a.account.joint && a.account.ownerAdultId !== viewer.adultId) return { ...known, way: 'theirs' }
+  return { ...known, way: wayIn(ownConnection(rows, viewer.membershipId, a.row.provider)) }
+}
+const wayIn = (connection: AccountConnection | undefined): Way => connection?.state === 'active' && connection.signedIn ? 'open' : connection?.state === 'needs-approval' || connection?.state === 'awaiting-approval' && connection.lastGoodUpdateAt ? 'approve-again' : 'theirs'
+/** This adult's own connection to a bank, which their moves go through whoever's feeds the account. */
+const ownConnection = (rows: AccountRows, membershipId: string, provider: string): AccountConnection | undefined =>
+  rows.connections.find(row => row.membershipId === membershipId && row.provider === provider && row.state !== 'ended')
+
+/** This adult's own connection to the bank these moves are at. */
+export function connectionAt(rows: AccountRows, membershipId: string, ends: readonly (MoveEnd | undefined)[]): AccountConnection | undefined {
+  const provider = [...rows.accounts, ...rows.pots].find(row => ends.some(end => end?.sourceId === row.id))?.provider
+  return provider === undefined ? undefined : ownConnection(rows, membershipId, provider)
+}
+/** One end of a move North made, as the budget has it. Nothing once it isn't linked. */
+export function placeAt(rows: AccountRows, document: Budget, end: MoveEnd): BudgetDestination | undefined {
+  const potId = linkedSources(rows, document).find(source => source.row.id === end.sourceId)?.potId, accountId = rows.accounts.find(row => row.id === end.sourceId)?.northAccountId
+  return potId ? { kind: 'pot', potId } : accountId ? { kind: 'account', accountId } : undefined
 }

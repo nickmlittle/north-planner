@@ -26,6 +26,8 @@ export type SharedBudgetState = {
   access: SharedBudgetAccess
   document: BudgetDocument | null
   save: SharedBudgetSave
+  /** The saved budget `document` is, or null while it has changes that aren't saved. */
+  revision: number | null
   /** Some unsaved work exists only in this tab's memory. */
   localOnly: boolean
   problem: SharedBudgetProblem | null
@@ -39,7 +41,7 @@ export type SharedBudgetState = {
 const delay = 500
 /** Coming back fires focus, visibilitychange and online, close together and in any order. */
 const oneReturn = 1000
-const opening: SharedBudgetState = { access: 'loading', document: null, save: 'saved', localOnly: false, problem: null, drafts: [], heldDraftId: null, draftsUnreadable: false }
+const opening: SharedBudgetState = { access: 'loading', document: null, revision: null, save: 'saved', localOnly: false, problem: null, drafts: [], heldDraftId: null, draftsUnreadable: false }
 const same = (a: BudgetDocument, b: BudgetDocument) => JSON.stringify(a) === JSON.stringify(b)
 
 function browserStorage(): Storage | null {
@@ -145,7 +147,7 @@ function createEditor(scope: HouseholdBudgetScope) {
       const stored = (list.kind === 'storage-error' ? [] : list.drafts)
         .filter(draft => !memory.some(newer => newer.id === draft.id))
       snapshot = {
-        access, document, problem,
+        access, document, problem, revision: !dirty && base ? base.revision : null,
         save: held ? 'conflict' : inFlight ? 'saving' : attempt ? 'uncertain' : rejected ? 'rejected' : dirty ? 'unsaved' : 'saved',
         localOnly: (dirty && !durable) || unstored.length > 0,
         drafts: [...stored.filter(draft => held || (draft.id !== draftId && draft.id !== source?.id)), ...memory],

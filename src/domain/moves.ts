@@ -19,7 +19,7 @@ import { accountOf as accountIn, billPaid, dismissedParts, movesByPot, undoMove,
  * meanwhile stays to move.
  *
  * A row between linked pots is the bank's to record: its moves show as done for the day they're made, or as part of an
- * open row, and no tick here records one.
+ * open row. Moves offers a tick for one only while North can move money, for what the bank can't show was for it.
  *
  * A purchase stays here once its bill is paid, until it's moved or marked as covered another way (`dismissMove`).
  */
@@ -76,6 +76,9 @@ const movesFor = (document: Pick<BudgetDocument, 'budget' | 'card'>, cardId: str
   ...(cardTracker(document).moves ?? []).filter(move => move.cardId === cardId && move.transactions.some(row => row.lines.some(line => destinationKey(line.destination) === key))),
   ...(cardTracker(document).dismissedMoves ?? []).filter(row => row.cardId === cardId && accountOf(document, row.destination) === accountOf(document, destination)),
 ].map(row => row.id).join(' ')
+/** ISO: when money was last moved for purchases between this pot or account and the Amex pot, however it was. */
+export const lastMovedAt = (document: Pick<BudgetDocument, 'card'>, key: string): string | undefined =>
+  (cardTracker(document).moves ?? []).filter(move => move.transactions.some(row => row.lines.some(line => destinationKey(line.destination) === key))).map(move => move.at).sort((a, b) => Date.parse(a) - Date.parse(b)).at(-1)
 /** The month of a transaction's bill, once it's paid. */
 const paidBill = (tracker: CardTracker, transaction: CardTransaction) => {
   const closeDate = billPaid(tracker, transaction.statementKey) ? parseStatementKey(transaction.statementKey)?.closeDate : undefined
@@ -102,9 +105,9 @@ function toMoveBeside(document: BudgetDocument, cardId: string, today: string, h
 }
 
 const rowsOf = (model: MovesModel) => [...model.accounts.flatMap(account => account.rows), ...model.backTo]
-/** Holds the open rows of what's on screen. The same map comes back when nothing changes. */
-export function holdRows(held: HeldRows, model: MovesModel): HeldRows {
-  const open = rowsOf(model).filter(row => !isMade(row))
+/** Holds the open rows of what's on screen, for someone making them in their bank. `isHeld` leaves out the ones North makes, which must be for what's due now. The same map comes back when nothing changes. */
+export function holdRows(held: HeldRows, model: MovesModel, isHeld: (row: MoveRow) => boolean = () => true): HeldRows {
+  const open = rowsOf(model).filter(row => !isMade(row) && isHeld(row))
   return open.length === held.size && open.every(row => held.get(row.key) === row) ? held : new Map(open.map(row => [row.key, row]))
 }
 
@@ -254,8 +257,8 @@ export function tickAllMoves(document: BudgetDocument, by: string, now: Date, to
  */
 export function tickMove(document: BudgetDocument, key: string, by: string, now: Date, today = localDate(now), shown: MoveRow | undefined = rowsOf(movesModel(document, today)).find(row => row.key === key && !isMade(row))): BudgetDocument {
   const card = potCard(document)
-  if (!card || !shown || bankMakesCardMove(document, shown.destination) || !stillShown(document, card.id)(shown)) return document
-  return record(document, { id: crypto.randomUUID(), cardId: card.id, at: now.toISOString(), transactions: withUnmoved(toMoveBeside(document, card.id, today, [shown]), card, movedLines([shown])) }, by, key)
+  if (!card || !shown || !stillShown(document, card.id)(shown)) return document
+  return record(document, { id: crypto.randomUUID(), cardId: card.id, at: now.toISOString(), transactions: withUnmoved(toMoveBeside(document, card.id, today, [shown]), card, movedLines([shown])), ...bankMakesCardMove(document, shown.destination) ? { onLinked: true } : {} }, by, key)
 }
 
 /** Before a bill, instead of an amount, while what's still to move for it rests on a pot that can't be checked. */

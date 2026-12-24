@@ -13,6 +13,10 @@ export type SharedEditing = {
   /** Linked now or before. They can be renamed, not removed. */
   protectedAdultIds: string[]
   capture: () => EditBase | null
+  /** The saved budget on screen. Absent while it has changes that aren't saved. */
+  revision?: number
+  /** Reads the saved budget again, for when the server says it has moved on. */
+  reread?: () => Promise<void>
   apply: (base: EditBase, update: SetStateAction<BudgetDocument>) => ApplyResult
 }
 
@@ -20,10 +24,10 @@ export const SharedEditingContext = createContext<SharedEditing | null>(null)
 export const useSharedEditing = () => useContext(SharedEditingContext)
 
 export function sharedEditing(
-  editor: { captureEditBase: SharedEditing['capture']; applyFromBase: SharedEditing['apply'] },
+  editor: { captureEditBase: SharedEditing['capture']; applyFromBase: SharedEditing['apply']; revision?: number | null; refresh?: () => Promise<void> },
   people: Pick<SharedEditing, 'adultId' | 'scope' | 'activeAdultIds' | 'protectedAdultIds'>,
 ): SharedEditing {
-  return { ...people, capture: editor.captureEditBase, apply: editor.applyFromBase }
+  return { ...people, capture: editor.captureEditBase, ...editor.revision != null ? { revision: editor.revision } : {}, ...editor.refresh ? { reread: editor.refresh } : {}, apply: editor.applyFromBase }
 }
 
 export const heldMessage = 'The shared budget changed, so North kept this as a draft and didn’t save it to the shared budget. Close this and open it again to make the change.'

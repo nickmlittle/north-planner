@@ -33,7 +33,7 @@ const KEPT = 'kept:'
 /** What had already reached the card's pot when it was linked. It's dated from then, because when it moved isn't kept. */
 export const BEFORE_LINK = 'before:', HELD_AT_LINK = 'held:'
 export const isFromBeforeLink = ({ id }: { id: string }): boolean => id.startsWith(BANK_MARK) && [BEFORE_LINK, HELD_AT_LINK].some(key => id.slice(id.indexOf(':', BANK_MARK.length) + 1).startsWith(key))
-const recordId = (provider: string, key: string) => `${BANK_MARK}${provider}:${key}`
+export const recordId = (provider: string, key: string) => `${BANK_MARK}${provider}:${key}`
 const keptId = (id: string) => `${KEPT}${id.slice(BANK_MARK.length)}`
 /** The `id` a kept record had, and has again while the bank still shows its move. Nothing for any other. */
 export const bankIdOf = (record: { id: string }): string | undefined => record.id.startsWith(KEPT) ? `${BANK_MARK}${record.id.slice(KEPT.length)}` : undefined
