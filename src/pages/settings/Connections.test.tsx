@@ -217,7 +217,7 @@ it('links nothing until Finish is pressed, and offers only pots that can be link
   fireEvent.change(food, { target: { value: 'meals' } })
   expect(api.finishSetup).not.toHaveBeenCalled()
   await press('Finish')
-  expect(api.finishSetup).toHaveBeenCalledWith(scopeOf('ada'), 'setup-1', { lookedBackAt: at(9, 12), links: [{ kind: 'pot', sourceId: 'pot-1', northId: 'meals' }], acceptedMoves: [], movedBefore: [], heldAtStart: [] })
+  expect(api.finishSetup).toHaveBeenCalledWith(scopeOf('ada'), 'setup-1', { lookedBackAt: at(9, 12), links: [{ kind: 'pot', sourceId: 'pot-1', northId: 'meals' }], acceptedMoves: [], movedBefore: [], heldAtStart: [], uncountedTicks: [] })
 })
 
 it('keeps the choices when the server has moved on, and reads it again', async () => {

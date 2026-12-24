@@ -12,7 +12,7 @@ const rows: AccountRows = {
     { id: 'own', provider: 'made-up', connectionId: 'of-ada', kind: 'current', currency: 'GBP', joint: false, closed: false, ownerAdultId: 'ada' },
   ],
   pots: [
-    { id: 'pot-bills', accountId: 'joint', provider: 'made-up', name: 'Bills', closed: false, spentFromDirectly: false, unexplainedPence: 40, northPotId: 'bills', countsFrom: '2026-11-01T10:00:00+01:00', movedBeforePence: 300, heldAtStartPence: 700 },
+    { id: 'pot-bills', accountId: 'joint', provider: 'made-up', name: 'Bills', closed: false, spentFromDirectly: false, unexplainedPence: 40, northPotId: 'bills', countsFrom: '2026-11-01T10:00:00+01:00', movedBeforePence: 300, heldAtStartPence: 700, uncountedTicks: [{ month: '2026-11', stepKey: 'household:move:bills' }] },
     // Ben's own pot, linked. His account isn't, so it isn't listed.
     { id: 'pot-ben', accountId: 'of-bens', provider: 'made-up', ownerAdultId: 'ben', closed: false, spentFromDirectly: false, unexplainedPence: 0, northPotId: 'ben-spend', countsFrom: '2026-11-01T09:00:00Z' },
     { id: 'pot-private', accountId: 'own', provider: 'made-up', name: 'Private', ownerAdultId: 'ada', closed: false, spentFromDirectly: false, unexplainedPence: 0 },
@@ -29,7 +29,7 @@ const document = baselineDocument()
 it('gives a linked pot its link, reading and moves, with every time in the form North’s own records use', () => {
   const data = accountDataFor(rows, document)
   expect(data.links).toEqual([
-    { potId: 'bills', provider: 'made-up', sourceId: 'pot-bills', countsFrom: '2026-11-01T09:00:00.000Z', movedBeforePence: 300, heldAtStartPence: 700, unexplainedPence: 40 },
+    { potId: 'bills', provider: 'made-up', sourceId: 'pot-bills', countsFrom: '2026-11-01T09:00:00.000Z', movedBeforePence: 300, heldAtStartPence: 700, unexplainedPence: 40, uncountedTicks: [{ month: '2026-11', stepKey: 'household:move:bills' }] },
     { potId: 'ben-spend', provider: 'made-up', sourceId: 'pot-ben', countsFrom: '2026-11-01T09:00:00.000Z', movedBeforePence: 0, heldAtStartPence: 0, unexplainedPence: 0 },
   ])
   expect(data.readings).toEqual([{ sourceId: 'pot-bills', pence: 41000, trueAt: '2026-11-09T09:00:00.123Z', confirmedAt: '2026-11-10T09:00:00.000Z' }])

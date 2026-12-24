@@ -43,7 +43,7 @@ function take(lots: readonly Lot[], pence: number): Array<{ lot: Lot; pence: num
 }
 
 /** Whether a move put money in the card's set-aside pot, or took it out, and whose or which pot's it was. */
-function setAsideSource(document: BudgetDocument, data: AccountData, move: NamedMove, potId: string): { source: BudgetDestination } | { personId: string } | undefined {
+export function setAsideSource(document: BudgetDocument, data: AccountData, move: NamedMove, potId: string): { source: BudgetDestination } | { personId: string } | undefined {
   const { answer, name } = move, main = { source: { kind: 'account' as const, accountId: accountOf(document.budget, { kind: 'pot', potId })! } }
   if (answer?.kind === 'refund-back') return main
   // Either half can have been answered, so the other pot can be either.

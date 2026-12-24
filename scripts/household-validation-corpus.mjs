@@ -349,6 +349,8 @@ export const namedCases = [
   ['money held ahead', set(['card', 'movedAhead'], { cardId: 'amex', from: [], people: [] }), false],
   ['null money held ahead', set(['card', 'movedAhead'], null), false],
   ['money held ahead outside the card', set(['movedAhead'], {}), true],
+  ['ticks taken off in memory', set(['uncountedTicks'], []), false],
+  ['null ticks taken off in memory', set(['uncountedTicks'], null), false],
   ['a kept move from the bank', set(['card', 'moves', 0, 'id'], 'kept:made-up:1'), true],
   ['the bank mark in another case', set(['card', 'moves', 0, 'id'], 'Bank:made-up:1'), true],
   ['a bank mark that is only the start', set(['card', 'moves', 0, 'id'], 'bank'), true],

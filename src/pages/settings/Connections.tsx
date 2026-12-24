@@ -324,7 +324,7 @@ function Linking({ document, scope, connection, rows, onLinked }: { document: Bu
   const finish = async (event: FormEvent) => {
     event.preventDefault()
     setSaving(true); setProblem(undefined)
-    const answer = await finishSetup(scope, setup.setup.id, { lookedBackAt: setup.setup.lookedBackAt, links, acceptedMoves: [], movedBefore: [], heldAtStart: [] })
+    const answer = await finishSetup(scope, setup.setup.id, { lookedBackAt: setup.setup.lookedBackAt, links, acceptedMoves: [], movedBefore: [], heldAtStart: [], uncountedTicks: [] })
     if (answer.kind === 'done') { setChosen({}); await onLinked() }
     else setProblem(TRY_AGAIN)
     await read()

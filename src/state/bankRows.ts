@@ -1,9 +1,10 @@
-import type { AccountData, BankMove, PotLink } from '../domain/accountData'
+import type { AccountData, BankMove, BankReading, PotLink } from '../domain/accountData'
 import { readMoveAnswer } from '../domain/bankMoveAnswers'
 import { isoTime } from '../domain/bankMoveNames'
 import type { BudgetDocument } from '../domain/budgetDocument'
 import type { LinkedPot } from '../domain/freshness'
-import type { AccountConnection, AccountRows, SourceAccountRow, SourcePotRow, SourceRef } from './accountsApi'
+import type { SetupData } from '../domain/setup/setupData'
+import type { AccountConnection, AccountRows, MoveRow, ReadingRow, SetupRows, SourceAccountRow, SourcePotRow, SourceRef } from './accountsApi'
 import type { Bank } from './bank'
 
 /** The server's rows, as the money rules read them. */
@@ -32,19 +33,32 @@ export function accountDataFor(rows: AccountRows, document: Budget): AccountData
   const links = linkedSources(rows, document).flatMap(({ potId, row, account }): PotLink[] => row.countsFrom ? [{
     potId, provider: row.provider, sourceId: row.id, countsFrom: isoTime(row.countsFrom), movedBeforePence: row.movedBeforePence ?? 0,
     heldAtStartPence: 'heldAtStartPence' in row ? row.heldAtStartPence ?? 0 : 0, unexplainedPence: 'unexplainedPence' in row ? row.unexplainedPence : 0, ...account?.missingFrom ? { hasGap: true as const } : {},
+    ...'uncountedTicks' in row && row.uncountedTicks ? { uncountedTicks: row.uncountedTicks } : {},
   }] : [])
   const linked = new Set(links.map(link => link.sourceId))
   return {
     links,
-    // North counts in pounds only.
-    readings: rows.readings.filter(row => linked.has(row.sourceId) && row.currency === 'GBP')
-      .map(({ sourceId, pence, trueAt, confirmedAt }) => ({ sourceId, pence, trueAt: isoTime(trueAt), confirmedAt: isoTime(confirmedAt) })),
-    moves: rows.moves.filter(row => linked.has(row.potId)).map(({ accountId, providerId, potId, pence, at, label, pairId, fromOtherAccount, sentBy, afterPaymentIn, paymentInBy, accepted }): BankMove => ({
-      sourceAccountId: accountId, providerId, sourcePotId: potId, pence, at: isoTime(at), label, fromOtherAccount, afterPaymentIn,
-      ...pairId ? { pairId } : {}, ...sentBy ? { sentBy } : {}, ...paymentInBy ? { paymentInBy } : {},
-      // Agreed is agreed, even when what it was can't be read.
-      ...accepted === undefined ? {} : { accepted: readMoveAnswer(accepted) ?? true },
-    })),
+    readings: readingsOf(rows.readings.filter(row => linked.has(row.sourceId))),
+    moves: movesOf(rows.moves.filter(row => linked.has(row.potId))),
+  }
+}
+
+// North counts in pounds only.
+const readingsOf = (rows: readonly ReadingRow[]): BankReading[] => rows.filter(row => row.currency === 'GBP').map(({ sourceId, pence, trueAt, confirmedAt }) => ({ sourceId, pence, trueAt: isoTime(trueAt), confirmedAt: isoTime(confirmedAt) }))
+const movesOf = (rows: readonly MoveRow[]): BankMove[] => rows.map(({ accountId, providerId, potId, pence, at, label, pairId, fromOtherAccount, sentBy, afterPaymentIn, paymentInBy, accepted }) => ({
+  sourceAccountId: accountId, providerId, sourcePotId: potId, pence, at: isoTime(at), label, fromOtherAccount, afterPaymentIn,
+  ...pairId ? { pairId } : {}, ...sentBy ? { sentBy } : {}, ...paymentInBy ? { paymentInBy } : {},
+  // Agreed is agreed, even when what it was can't be read.
+  ...accepted === undefined ? {} : { accepted: readMoveAnswer(accepted) ?? true },
+}))
+
+/** What guided setup works from: what one adult's connection found since `since`, and what the household has linked already. Read the household's rows after setup's, so both have the bank's latest. */
+export function setupDataFor(found: SetupRows, household: AccountRows, document: Budget, adultId: string, since: string): SetupData {
+  return {
+    adultId, since: isoTime(since), lookedBackAt: found.setup.lookedBackAt, existing: accountDataFor(household, document),
+    accounts: found.accounts.map(({ id, provider, kind, currency, joint, closed, northAccountId }) => ({ id, provider, kind, currency, joint, closed, ...northAccountId ? { northAccountId } : {} })),
+    pots: found.pots.map(({ id, accountId, name, closed, northPotId }) => ({ id, accountId, closed, ...name ? { name } : {}, ...northPotId ? { northPotId } : {} })),
+    readings: readingsOf(found.readings), moves: movesOf(found.moves),
   }
 }
 

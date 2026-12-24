@@ -19,7 +19,10 @@ export type PotLink = {
   unexplainedPence: number
   /** Some of its moves couldn't be read back, so it can't be known what's missing. */
   hasGap?: true
+  /** Payday steps ticked by hand before then that setup was told not to go by. The bank's moves say instead. */
+  uncountedTicks?: UncountedTick[]
 }
+export type UncountedTick = { month: string; stepKey: string }
 
 /** `trueAt` is when the balance last changed; `confirmedAt` is when the bank last gave it. */
 export type BankReading = { sourceId: string; pence: number; trueAt: string; confirmedAt: string }
@@ -66,4 +69,19 @@ export function linkedAdults(document: BudgetDocument, data: AccountData): Map<s
     adults.set(owners[0]!, [...new Set([...adults.get(owners[0]!) ?? [], pot.accountId])])
   }
   return adults
+}
+
+/**
+ * The budget without the ticks setup was told not to go by, for the pots in `usable`. They're noted, so `withoutBank` can put
+ * them back. One made since the pot was linked is a person's later word, and stands. The same object comes back when there are none.
+ */
+export function withoutUncounted(document: BudgetDocument, data: AccountData, usable?: ReadonlySet<string>): BudgetDocument {
+  const off = data.links.filter(link => !usable || usable.has(link.potId)).flatMap(link => (link.uncountedTicks ?? []).filter(({ month, stepKey }) => {
+    const tick = document.ticks?.[month]?.[stepKey]
+    return !!tick && Date.parse(tick.at) < Date.parse(link.countsFrom)
+  }))
+  if (!off.length) return document
+  const ticks = { ...document.ticks }
+  for (const { month, stepKey } of off) { const steps = { ...ticks[month] }; delete steps[stepKey]; ticks[month] = steps }
+  return { ...document, ticks, uncountedTicks: [...document.uncountedTicks ?? [], ...off] }
 }

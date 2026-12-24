@@ -1,4 +1,4 @@
-import { linkedAdults, readingOf, type AccountData, type BankMove, type PotLink } from './accountData'
+import { linkedAdults, readingOf, withoutUncounted, type AccountData, type BankMove, type PotLink } from './accountData'
 import { settleBills, type CouldBe } from './bankBills'
 import { extraLedger, towardsExtra, type ExtraLedger } from './bankExtra'
 import { answerKey, sameAnswer, type MoveAnswer } from './bankMoveAnswers'
@@ -344,7 +344,8 @@ function nameTopUps(document: BudgetDocument, data: AccountData, moves: readonly
   return moves.map((move, index) => move.pence < 0 && !isWhole(move) ? named[index]! : move)
 }
 
-function work(document: BudgetDocument, data: AccountData) {
+function work(saved: BudgetDocument, data: AccountData) {
+  const document = withoutUncounted(saved, data)
   const card = setAsideCard(document), hub = card?.setAside?.potId, linked = linkedAdults(document, data), halves = byMainBalance(document, data, hub)
   const listed = listMoves(document, data), paid = card ? namePayments(document, card, listed) : listed
   const labelled = joinHalves(document, data, nameTopUps(document, data, takeInHalves(paid, halves), hub, halves), hub, halves).map((move): NamedMove => {
