@@ -59,6 +59,8 @@ a.owes:hover .owes__text strong { text-decoration: underline; }
 .funnel-actions { display: flex; flex-direction: column; gap: var(--space-2); }
 .funnel-actions .button { width: 100%; }
 .funnel-actions .row { display: flex; justify-content: space-between; gap: var(--space-3); }
+.funnel-actions > .button--quiet { width: auto; align-self: center; }
+.funnel-back { display: flex; min-height: var(--body-line); margin-block-end: calc(var(--space-3) - var(--space-5)); }
 .funnel-list { display: flex; flex-direction: column; }
 .funnel-list li { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; column-gap: var(--space-3); align-items: center; padding-block: var(--space-3); border-top: var(--hairline) solid var(--divider); }
 .funnel-list li:first-child { border-top: 0; }
@@ -80,11 +82,16 @@ a.owes:hover .owes__text strong { text-decoration: underline; }
 .funnel-done-head > * { grid-column: 1 / -1; }
 .funnel-done-head .funnel-seal { grid-column: 1; width: var(--target); height: var(--target); }
 .funnel-done-head .funnel-seal + h1 { grid-column: 2; }
+/* Your moves are done: each move is one line in small type, with how it went at the end. */
+.funnel-list--done { padding: var(--space-1) var(--space-5); font: var(--type-small); }
+.funnel-list--done li { padding-block: var(--space-2); }
+.funnel-list--done li .supporting { grid-column: 3; }
 @media (min-width: 768px) {
   .funnel-body { padding-block: var(--space-7); }
-  .funnel-actions { flex-direction: row-reverse; }
-  .funnel-actions .button { width: auto; flex: 1; }
-  .funnel-actions .row { flex: none; }
+  /* Update and setting up a bank keep their quiet button beside the main one here, in a `.row`. The payday run never does. */
+  .funnel-actions:has(> .row) { flex-direction: row-reverse; }
+  .funnel-actions:has(> .row) .button { width: auto; flex: 1; }
+  .funnel-actions:has(> .row) .row { flex: none; }
 }
 
 /* A link styled as a button keeps the button's look. */

@@ -17,7 +17,7 @@ export function DoTransfers({ payOf, ...props }: Omit<ComponentProps<typeof Tran
   const mine = !joint && !!liveOn(document.budget, person, month)
   const [stage, setStage] = useState<'pay' | 'back' | 'moves'>(() => mine && (payInNeeds(document, month, person, today) || payOf === person && payState(document, month, person, today) === 'confirmed') ? 'pay' : 'moves')
   // The setting can go while this is open, on another device: there's nothing left to ask then.
-  if (stage !== 'moves' && mine) return <PayIn document={document} setDocument={props.setDocument} month={month} person={person} today={today}
+  if (stage !== 'moves' && mine) return <PayIn document={document} setDocument={props.setDocument} month={month} person={person} today={today} back={stage === 'back'}
     onMoves={() => setStage('moves')} onCancel={stage === 'back' ? () => setStage('moves') : props.onClose} onClose={props.onClose}/>
   return <TransfersFlow {...props} onPayIn={mine ? () => setStage('back') : undefined}/>
 }
