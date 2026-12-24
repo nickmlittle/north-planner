@@ -104,11 +104,11 @@ function funnel() {
   const body = joint ? `<div><h1>Joint pot moves</h1><p class="lede">Out of Monzo Joint, into each pot. Ben’s pay and yours are both in, so either of you can make these.${TODAY ? '' : ` ${TICKS}`}</p></div>
       <ul class="funnel-list card">${list.map(step).join('')}</ul>
       <div class="funnel-actions"><button type="button" class="button button--primary">${TODAY ? 'Sent the other 4' : 'Back to Home'}</button></div>`
-    : `<div class="funnel-card card">
+    : `<div class="funnel-back"><button type="button" class="button button--quiet">Back</button></div><div class="funnel-card card">
         <p class="supporting">Move</p><p class="funnel-amount">£900.00</p><p class="funnel-to">to your Tax savings</p>
         <dl class="funnel-route"><dt>From</dt><dd>Monzo Ada</dd><dt>What it’s for</dt><dd>Set aside for the tax bill</dd>${TODAY ? '' : '<dt>Ticked</dt><dd>When Monzo shows it</dd>'}</dl>
         <button type="button" class="button button--outline">Copy £900.00</button><p class="supporting" aria-live="polite"></p></div>
-      <div class="funnel-actions"><button type="button" class="button button--primary">${TODAY ? 'Sent it' : 'Next'}</button><span class="row"><button type="button" class="button button--quiet">Back</button>${TODAY ? '<button type="button" class="button button--quiet">Skip for now</button>' : ''}</span></div>`
+      <div class="funnel-actions"><button type="button" class="button button--primary">${TODAY ? 'Sent it' : 'Next'}</button>${TODAY ? '<button type="button" class="button button--quiet">Skip for now</button>' : ''}</div>`
   app.innerHTML = `<div class="funnel-page"><header class="funnel-top"><a class="button button--quiet" href="#home">Close</a><p class="count">${joint ? 'Joint pot moves · 2 of 6' : 'Your moves · 3 of 4'}</p></header>${bar(joint ? 6 : 4, 2)}<main class="funnel-body">${body}</main></div>`
 }
 

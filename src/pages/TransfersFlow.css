@@ -45,14 +45,19 @@
 .funnel-actions { display: flex; flex-direction: column; gap: var(--space-2); }
 .funnel-actions .button { width: 100%; }
 .funnel-actions .row { display: flex; justify-content: space-between; gap: var(--space-3); }
+/* Under the main button, the one quiet way on (Skip, Undo) is as wide as its words. */
+.funnel-actions > .button--quiet { width: auto; align-self: center; }
+/* Back sits above the move it leaves, close to the card. An empty one keeps the card where it is on the first move. */
+.funnel-back { display: flex; min-height: var(--body-line); margin-block-end: calc(var(--space-3) - var(--space-5)); }
 }
 @media (min-width: 768px) {
   /* The desktop shell is the window's height and clips, so the page scrolls itself. */
   .north-foundation.funnel-page { min-height: 0; overflow-y: auto; }
   .north-foundation .funnel-body { padding-block: var(--space-7); }
-  .north-foundation .funnel-actions { flex-direction: row-reverse; }
-  .north-foundation .funnel-actions .button { width: auto; flex: 1; }
-  .north-foundation .funnel-actions .row { flex: none; }
+  /* Update and setting up a bank keep their quiet button beside the main one here, in a `.row`. The payday run never does. */
+  .north-foundation .funnel-actions:has(> .row) { flex-direction: row-reverse; }
+  .north-foundation .funnel-actions:has(> .row) .button { width: auto; flex: 1; }
+  .north-foundation .funnel-actions:has(> .row) .row { flex: none; }
 }
 @media (max-width: 767px), (min-width: 768px) and (max-width: 980px) and (max-height: 480px) and (orientation: landscape) and (hover: none) and (pointer: coarse) {
   /* There's no tab bar for the toast to clear, and higher up it would cover the buttons. */
@@ -87,11 +92,11 @@
 
 /* Each move arrives with the app's rise-in, and the progress fades to its new state. Sent it turns Fern and says so for
    a moment first (TransferMove), so the press is answered before the screen changes. */
-.north-foundation :is(.funnel-card, .funnel-actions) { animation: page-in var(--rise-time) var(--rise-ease) backwards; }
+.north-foundation :is(.funnel-back, .funnel-card, .funnel-actions) { animation: page-in var(--rise-time) var(--rise-ease) backwards; }
 .north-foundation .funnel-progress span { transition: background-color var(--rise-time) var(--ease); }
 .north-foundation .funnel-actions .button.is-sent { background: var(--fern); color: var(--paper); }
 @media (prefers-reduced-motion: reduce) {
-  .north-foundation :is(.funnel-card, .funnel-actions) { animation: none; }
+  .north-foundation :is(.funnel-back, .funnel-card, .funnel-actions) { animation: none; }
   .north-foundation .funnel-progress span { transition: none; }
 }
 

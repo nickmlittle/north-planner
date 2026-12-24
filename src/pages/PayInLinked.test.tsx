@@ -31,9 +31,95 @@ const open = (document: BudgetDocument, data = read(), bank: Partial<Bank> = {})
 const row = (text: string) => screen.getByText(text).closest('li')!
 const buttons = (text: string) => within(row(text)).queryAllByRole('button').map(button => button.textContent)
 
-describe('the moves for what came in', () => {
+const heading = () => screen.getByRole('heading', { level: 1 })
+const count = () => document.querySelector('.funnel-top .count')!.textContent
+const fact = (term: string) => screen.queryByText(term, { selector: 'dt' })?.nextElementSibling?.textContent
+const onScreen = () => screen.getAllByRole('button').map(button => button.textContent)
+/** Past every move still to make, to the list of them. */
+const toList = () => { while (count() !== 'Your pay') press(/^(Skip|Next)/) }
+
+describe('the moves for what came in, one to a screen', () => {
+  it('go past the bank’s with Next, with nothing to tick or skip', () => {
+    const page = open(paid(560000)), before = page.saved
+    expect(heading()).toHaveTextContent('Send £2,500.00 to Monzo Ada')
+    expect(onScreen()).toEqual(['Close', 'Back', 'Copy £2,500.00', 'Sent it', 'Skip for now'])
+    expect(fact('Ticked')).toBeUndefined()
+    press('Skip for now')
+    expect(heading()).toHaveTextContent('Move £800.00 to Course fees')
+    expect(fact('Ticked')).toBe('When Made-up bank shows it')
+    expect(onScreen()).toEqual(['Close', 'Back', 'Copy £800.00', 'Next'])
+    press('Next'); press('Next')
+    expect(heading()).toHaveTextContent('Before your usual moves')
+    expect(page.saved).toBe(before)
+  })
+  it('turn to made as the bank shows them, with Next and no Undo', () => {
+    const page = open(paid(560000)), before = page.saved
+    press('Skip for now')
+    page.set({ data: read([move('course', 80000)]) })
+    expect([count(), heading().textContent]).toEqual(['Your pay · 2 of 3', 'Moved 09:38 £800.00 to Course fees'])
+    expect(heading()).toHaveFocus()
+    expect(fact('Goal')).toBeUndefined()
+    expect(onScreen()).toEqual(['Close', 'Back', 'Next'])
+    expect([...document.querySelectorAll('.funnel-progress span')].map(segment => segment.className)).toEqual(['', 'is-done', ''])
+    press('Next')
+    page.set({ data: read([move('course', 80000), move('contractor', 170000)]) })
+    expect(heading()).toHaveTextContent('Moved 09:38 £1,700.00 to Contractor savings')
+    press('Next')
+    expect(buttons('Send £2,500.00 to Monzo Ada')).toEqual(['Copy £2,500.00', 'Sent it'])
+    expect(page.saved).toBe(before)
+  })
+  it('ask for the rest when only part has moved, and say nothing was copied', async () => {
+    const page = open(paid(560000))
+    press('Skip for now'); press('Next'); press('Copy £1,700.00')
+    expect(await screen.findByText('£1,700.00 copied')).toBeInTheDocument()
+    page.set({ data: read([move('contractor', 50000)]) })
+    expect(heading()).toHaveTextContent('Move £1,200.00 to Contractor savings')
+    expect(fact('Changed')).toBe('£500.00 moved, £1,200.00 less than planned')
+    expect(screen.queryByText(/copied/)).not.toBeInTheDocument()
+    expect(onScreen()).toEqual(['Close', 'Back', 'Copy £1,200.00', 'Next'])
+  })
+  it('say Skip to the end once the bank has made every one after', () => {
+    const page = open(paid(560000))
+    expect(screen.getByRole('button', { name: 'Skip for now' })).toBeInTheDocument()
+    page.set({ data: read([move('course', 80000), move('contractor', 170000)]) })
+    press('Skip to the end')
+    expect(heading()).toHaveTextContent('Before your usual moves')
+  })
+  it('aren’t shown again once passed, and Back from the usual moves finds the list', () => {
+    open(paid(560000), read([], ['course']))
+    press('Sent it'); press('Next')
+    expect(onScreen()).toEqual(['Close', 'Back', 'Copy £1,700.00', 'Sent it', 'Skip to the end', 'Undo'])
+    press('Sent it')
+    expect(heading()).toHaveTextContent('Before your usual moves')
+    expect(buttons('Move £800.00 to Course fees')).toEqual(['Copy £800.00'])
+    press('Skip to your 3 moves'); press('Back')
+    expect(heading()).toHaveTextContent('Before your usual moves')
+  })
+  it('give no amount while the bank can’t be reached, and only pass', () => {
+    const page = open(paid(275000), read(), LOST)
+    expect(heading()).toHaveTextContent('Planned Move to Monzo Ada')
+    expect(fact('From')).toBe('Contractor savings')
+    expect(document.querySelector('.funnel-body')).not.toHaveTextContent('£')
+    expect(document.body).toHaveTextContent('Can’t reach Made-up bank, last checked 08:12.')
+    expect(onScreen()).toEqual(['Close', 'Back', 'Next'])
+    press('Next')
+    // The send back is ticked by hand, but its amount goes by what the pot held.
+    expect(heading()).toHaveTextContent('Planned Send to Barclays Ada')
+    expect(document.querySelector('.funnel-body')).not.toHaveTextContent('£')
+    expect(onScreen()).toEqual(['Close', 'Back', 'Next'])
+    // Next turns into Sent it as the bank answers, so a press meant for Next records nothing.
+    page.set({ bank: { refresh: 'idle', lastGoodAt: () => at(9, 40) } })
+    expect(heading()).toHaveTextContent('Send £350.00 to Barclays Ada')
+    fireEvent.click(screen.getByRole('button', { name: 'Sent it' }))
+    expect(page.saved.ticks).toBeUndefined()
+    press('Sent it')
+    expect(Object.values(page.saved.ticks![MONTH]!).map(tick => tick.amountPence)).toEqual([35000])
+  })
+})
+
+describe('the list after them', () => {
   it('have Copy and no Sent it, but for the send, and say who ticks them', () => {
-    open(paid(560000))
+    open(paid(560000)); toList()
     expect(buttons('Send £2,500.00 to Monzo Ada')).toEqual(['Copy £2,500.00', 'Sent it'])
     expect(buttons('Move £800.00 to Course fees')).toEqual(['Copy £800.00'])
     expect(buttons('Move £1,700.00 to Contractor savings')).toEqual(['Copy £1,700.00'])
@@ -41,6 +127,7 @@ describe('the moves for what came in', () => {
   })
   it('are ticked as the bank shows them, with nothing to undo and nothing saved', () => {
     const page = open(paid(560000)), before = page.saved
+    toList()
     page.set({ data: read([move('course', 80000), move('contractor', 50000)]) })
     expect(row('Move £800.00 to Course fees')).toHaveTextContent('Moved 09:38')
     expect(buttons('Move £800.00 to Course fees')).toEqual([])
@@ -51,13 +138,14 @@ describe('the moves for what came in', () => {
   })
   it('keep Sent it for a pot that isn’t linked, and say so', () => {
     const page = open(paid(560000), read([], ['course']))
+    toList()
     expect(document.body).toHaveTextContent('Contractor savings isn’t linked, so tick it yourself.')
     expect(buttons('Move £1,700.00 to Contractor savings')).toEqual(['Copy £1,700.00', 'Sent it'])
     clock += 1000; fireEvent.click(within(row('Move £1,700.00 to Contractor savings')).getByRole('button', { name: 'Sent it' }))
     expect(Object.keys(page.saved.ticks![MONTH]!)).toEqual(['ada:move:extra:rest:contractor'])
   })
   it('ask for no amount while the bank can’t be reached', () => {
-    open(paid(275000), read(), LOST)
+    open(paid(275000), read(), LOST); toList()
     expect(document.body).toHaveTextContent('Can’t reach Made-up bank, last checked 08:12.')
     expect(screen.queryByRole('button', { name: /Copy/ })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Sent it' })).not.toBeInTheDocument()
@@ -66,8 +154,8 @@ describe('the moves for what came in', () => {
   })
   it('stay made when the amount is corrected, and ask for the difference back', () => {
     const page = open(paid(560000), read([move('course', 80000), move('contractor', 170000)]))
-    press('Change')
-    fireEvent.change(screen.getByLabelText('Amount in'), { target: { value: '2,900' } }); press('Confirm')
+    toList(); press('Change')
+    fireEvent.change(screen.getByLabelText('Amount in'), { target: { value: '2,900' } }); press('Confirm'); toList()
     expect(row('Move £1,700.00 to Contractor savings')).toHaveTextContent('Moved 09:38')
     expect(buttons('Move £1,900.00 from Contractor savings')).toEqual(['Copy £1,900.00'])
     expect(JSON.stringify(page.saved)).not.toContain('bank:')
@@ -122,7 +210,7 @@ describe('the income form', () => {
     const data = read([move('course', 80000), move('contractor', 170000)]), page = edit(data)
     fireEvent.change(screen.getAllByLabelText('Goes to')[1]!, { target: { value: 'fun' } }); save()
     const { saved } = page
-    cleanup(); open(saved, data)
+    cleanup(); open(saved, data); toList()
     expect(document.body).toHaveTextContent('Move £1,700.00 to Contractor savings')
     expect(document.body).not.toHaveTextContent('to Spending')
     expect(JSON.stringify(saved)).not.toContain('bank:')

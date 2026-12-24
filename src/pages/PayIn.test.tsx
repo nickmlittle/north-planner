@@ -28,6 +28,8 @@ const press = (name: string | RegExp, index = 0) => { clock += 1000; fireEvent.c
 const type = (value: string) => fireEvent.change(screen.getByLabelText('Amount in'), { target: { value } })
 const confirm = (value: string) => { type(value); press('Confirm') }
 const moves = () => within(screen.getByRole('list', { name: /Moves for your pay/ })).getAllByRole('listitem').map(row => row.querySelector('.step__text')!.textContent)
+const count = () => document.querySelector('.funnel-top .count')!.textContent
+const facts = () => [...document.querySelectorAll('.funnel-route dt')].map(term => `${term.textContent}: ${term.nextElementSibling!.textContent}`)
 const segments = () => [...document.querySelectorAll('.funnel-progress span')].length
 const amounts = () => Object.entries(saved.ticks?.[MONTH] ?? {}).map(([key, tick]) => [key, tick.amountPence])
 
@@ -58,20 +60,30 @@ it('asks how much came in, without a progress bar, and says where it goes as it�
   expect(screen.getByText('£200.00').parentElement).toHaveTextContent('Contractor savings holds £1,900.00, so you’d still be £200.00 short')
 })
 
-it('gives one send and a move for each pot, then goes on to the usual moves', () => {
+it('gives one send and a move for each pot, one to a screen, then goes on to the usual moves', () => {
   open(liveOnExample())
   confirm('5600')
   expect(saved.payConfirmations![MONTH]!.ada).toMatchObject({ amountPence: 560000, by: 'ada' })
-  expect(heading()).toBe('Before your usual moves')
-  expect(moves()).toEqual(['Send £2,500.00 to Monzo Ada', 'Move £800.00 to Course fees', 'Move £1,700.00 to Contractor savings'])
+  expect([count(), heading()]).toEqual(['Your pay · 1 of 3', 'Send £2,500.00 to Monzo Ada'])
+  expect(facts()).toEqual(['From: Barclays Ada', 'What it’s for: Course fees and Contractor savings'])
   expect(segments()).toBe(3)
-  expect(screen.queryByText(/Then your/)).not.toBeInTheDocument()
-  press('Sent it'); press('Sent it'); press('Sent it')
+  press('Sent it')
+  expect([count(), heading()]).toEqual(['Your pay · 2 of 3', 'Move £800.00 to Course fees'])
+  expect(facts()).toEqual(['From: Monzo Ada', 'Goal: 2 more paydays after this'])
+  press('Back')
+  expect(heading()).toBe('Sent 09:41 £2,500.00 to Monzo Ada')
+  press('Next'); press('Sent it')
+  expect(heading()).toBe('Move £1,700.00 to Contractor savings')
+  press('Sent it')
   expect(amounts()).toEqual([['ada:fund:extra:out:monzo', 250000], ['ada:move:extra:goal:course', 80000], ['ada:move:extra:rest:contractor', 170000]])
   expect(heading()).toBe('Now your usual moves')
+  expect(screen.queryByText(/Then your/)).not.toBeInTheDocument()
   expect(screen.getByRole('button', { name: 'All 3 moves made' })).toHaveAttribute('aria-expanded', 'false')
-  press('Do your 3 moves')
-  expect(heading()).toMatch(/^Send £/)
+  // The toast takes the last one back, and shows it again.
+  press('Undo')
+  expect(heading()).toBe('Move £1,700.00 to Contractor savings')
+  press('Sent it'); press('Do your 3 moves')
+  expect(count()).toMatch(/^Your moves/)
   press('Back')
   expect(heading()).toBe('Now your usual moves')
 })
@@ -89,18 +101,35 @@ it('skips the step for exactly the set amount, and Back can still change it', ()
 
 it('skipping leaves the moves to do, and coming back finds them', () => {
   open(paid(liveOnExample(), 560000))
+  press('Skip for now'); press('Skip for now'); press('Skip to the end')
+  expect(heading()).toBe('Before your usual moves')
+  expect(moves()).toHaveLength(3)
   press('Skip to your 3 moves')
-  expect(heading()).toMatch(/^Send £/)
+  expect(count()).toMatch(/^Your moves/)
   cleanup()
   open(saved)
-  expect(heading()).toBe('Before your usual moves')
+  expect([count(), heading()]).toEqual(['Your pay · 1 of 3', 'Send £2,500.00 to Monzo Ada'])
+})
+
+it('hides the toast once its move is undone, on its screen or in the list', () => {
+  open(paid(liveOnExample(), 560000))
+  press('Sent it'); press('Skip for now'); press('Skip to the end')
+  expect(screen.getByText('£2,500.00 sent')).toBeInTheDocument()
+  clock += 1000
+  fireEvent.click(document.querySelector<HTMLElement>('.step__undo')!)
+  expect(screen.queryByText('£2,500.00 sent')).not.toBeInTheDocument()
+  expect(amounts()).toEqual([])
 })
 
 it('makes a low payday up from the pot, and sends it where the pay lands', () => {
   open(liveOnExample())
   confirm('2750')
+  expect(heading()).toBe('Move £350.00 to Monzo Ada')
+  expect(facts()).toEqual(['From: Contractor savings', 'What it’s for: Makes your pay up to £3,100.00'])
+  press('Sent it')
+  expect(heading()).toBe('Send £350.00 to Barclays Ada')
+  press('Sent it'); press('All 2 moves made')
   expect(moves()).toEqual(['Move £350.00 from Contractor savings', 'Send £350.00 to Barclays Ada'])
-  press('Sent it'); press('Sent it')
   expect(potBalance(saved, 'contractor', TODAY).balancePence).toBe(155000)
 })
 
@@ -112,22 +141,27 @@ it('says an amount is needed, and changes nothing', () => {
   expect(screen.getByLabelText('Amount in')).toHaveAttribute('aria-invalid', 'true')
   expect(saved.payConfirmations).toBeUndefined()
   confirm('0')
-  expect(moves()[0]).toBe('Move £1,900.00 from Contractor savings')
+  expect(heading()).toBe('Move £1,900.00 to Monzo Ada')
 })
 
 it('asks only for the difference when the amount is corrected after some moves are made', () => {
   open(paid(liveOnExample(), 560000))
   press('Sent it'); press('Sent it'); press('Sent it')
   press('Change'); confirm('6000')
-  expect(moves()).toEqual(['Send £400.00 more to Monzo Ada', 'Move £800.00 to Course fees', 'Move £400.00 more to Contractor savings'])
+  expect([count(), heading()]).toEqual(['Your pay · 1 of 3', 'Send £400.00 to Monzo Ada'])
+  expect(facts()).toContain('Changed: £2,500.00 already sent')
   press('Sent it')
   expect(amounts()[0]).toEqual(['ada:fund:extra:out:monzo', 290000])
+  // The made one is passed over.
+  expect([count(), heading()]).toEqual(['Your pay · 3 of 3', 'Move £400.00 to Contractor savings'])
   // Undo puts back what had gone before it.
   press('Undo')
   expect(amounts()[0]).toEqual(['ada:fund:extra:out:monzo', 250000])
-  press('Change'); confirm('5000')
+  expect(heading()).toBe('Send £400.00 to Monzo Ada')
+  press('Back'); confirm('5000')
+  expect([count(), heading()]).toEqual(['Your pay · 4 of 5', 'Move £600.00 to Monzo Ada'])
+  press('Sent it'); press('Sent it'); press('All 5 moves made')
   expect(moves()).toEqual(['Send £2,500.00 to Monzo Ada', 'Move £800.00 to Course fees', 'Move £1,700.00 to Contractor savings', 'Move £600.00 from Contractor savings', 'Send £600.00 to Barclays Ada'])
-  press('Sent it'); press('Sent it')
   expect(potBalance(saved, 'contractor', TODAY).balancePence).toBe(190000 + 110000)
   expect(extraSteps(saved, MONTH, 'ada', TODAY).every(step => !step.amountPence)).toBe(true)
 })
@@ -139,8 +173,10 @@ it('undoes the amount from its toast, and keeps a move already made', () => {
   expect(heading()).toBe('How much came in?')
   expect(saved.payConfirmations).toBeUndefined()
   confirm('5600'); press('Sent it')
-  press('Change'); press('Cancel')
-  expect(moves()).toHaveLength(3)
+  // Back from the first move is the amount.
+  press('Back'); press('Back'); press('Cancel')
+  expect([count(), heading()]).toEqual(['Your pay · 2 of 3', 'Move £800.00 to Course fees'])
+  expect(amounts()).toHaveLength(1)
 })
 
 it('Not yet asks again later and records no amount', () => {
@@ -152,6 +188,7 @@ it('Not yet asks again later and records no amount', () => {
 
 it('opens moves left from a month that’s behind, with nothing after them but Home', () => {
   open(paid(liveOnExample(), 560000), { today: '2027-02-20', payOf: 'ada' })
+  press('Skip for now'); press('Skip for now'); press('Skip to the end')
   expect(heading()).toBe('Where your pay goes')
   press('Back to Home')
   expect(onClose).toHaveBeenCalledOnce()

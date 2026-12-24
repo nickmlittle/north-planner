@@ -66,7 +66,7 @@ export function YourMovesDone({ document, month, today, viewer, steps, end, chec
     <div className="funnel-actions">
       {ready ? <>
         <button type="button" className="button button--primary" onClick={onJoint}>Do the joint pot moves</button>
-        <span className="row"><button type="button" className="button button--quiet" onClick={onHome}>Back to Home</button></span>
+        <button type="button" className="button button--quiet" onClick={onHome}>Back to Home</button>
       </> : <button type="button" className="button button--primary" onClick={onHome}>Back to Home</button>}
     </div>
   </>

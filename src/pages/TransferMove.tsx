@@ -1,4 +1,4 @@
-import { Fragment, useState } from 'react'
+import { Fragment, useState, type ComponentProps } from 'react'
 import { flushSync } from 'react-dom'
 import { Check } from 'lucide-react'
 import { bankMakesStep, bankName, isStaleStep, movedApart } from '../domain/bankMakes'
@@ -39,24 +39,33 @@ function madeText({ kind, ticked }: PaydayStepLine, today: string) {
 }
 
 /**
- * One of your moves, full screen: the amount, where it goes and what it's for, then Copy and Sent it, or when it was sent.
- * One the bank shows is ticked by it, so Copy is followed by Next.
+ * One move, full screen: the amount, where it goes and what's known about it, then Copy and Sent it, or when it was sent.
+ * With no `onSent` there's nothing to tick, because the bank does it or can't be asked: the way on is Next.
  */
-export function TransferMove({ document, month, today, step, people, last, check, onSent, onLeave, onUndo, onNext, onSkip, onBack }: {
-  document: BudgetDocument
-  month: string
-  today: string
-  step: PaydayStepLine
-  /** Everyone's steps this month, for the amounts a move waits on. */
-  people: readonly PaydayPerson[]
+export function MoveScreen({ lead, pence, to, facts, kind, state, last, planOnly, leave, onSent, onLeave, onUndo, onNext, onSkip, onBack }: {
+  /** "Send", "Already sent", "Planned" or "Sent 09:41". */
+  lead: string
+  /** None while it rests on a bank that can't be asked. */
+  pence?: number
+  /** "Monzo Joint". */
+  to: string
+  /** Each with its term; the empty ones are left out. */
+  facts: ReadonlyArray<readonly [term: string, value: string | undefined]>
+  kind: 'send' | 'move'
+  /** Still to make, sent with less needed now, or made. */
+  state: 'open' | 'covered' | 'made'
   last: boolean
-  check: BankCheck
+  /** Why there's no Copy: "Can’t reach Monzo, last checked 09:12." */
+  planOnly?: string
+  /** "Leave it at £630.00", on one the bank made part of. */
+  leave?: string
   /** Sent it, or Got it on a move already covered. */
-  onSent: () => void
+  onSent?: () => void
   /** Leaves it at what the bank shows was moved. */
-  onLeave: () => void
-  onUndo: () => void
-  /** On from a sent move. */
+  onLeave?: () => void
+  /** None on one the bank made. */
+  onUndo?: () => void
+  /** On from a sent move, or one there's nothing to tick on. */
   onNext: () => void
   /** On without recording anything. */
   onSkip: () => void
@@ -67,13 +76,45 @@ export function TransferMove({ document, month, today, step, people, last, check
   // The button says it's sent for a moment, then the next move arrives. With reduced motion the press acts at once.
   const [sending, setSending] = useState(false)
   const pressSent = () => {
-    if (!motionAllowed()) return onSent()
+    if (!motionAllowed()) return onSent?.()
     if (sending) return
     setSending(true)
     // In one commit: outside a press React would paint the sent move for a frame before the next one.
-    window.setTimeout(() => flushSync(() => { setSending(false); onSent() }), SENT_MS)
+    window.setTimeout(() => flushSync(() => { setSending(false); onSent?.() }), SENT_MS)
   }
   const [copied, setCopied] = useState('')
+  const verb = kind === 'send' ? 'Send' : 'Move', quiet = leave ? { label: leave, run: onLeave }
+    : state === 'open' ? onSent && { label: last ? 'Skip to the end' : 'Skip for now', run: onSkip }
+    : state === 'made' ? onUndo && { label: 'Undo', run: onUndo } : undefined
+  return <>
+    {/* Back is the way out of the move, so it sits above it; its space is kept on the first move, where there's none. */}
+    <div className="funnel-back">{onBack && <button type="button" className="button button--quiet" onClick={onBack}>Back</button>}</div>
+    <div className="funnel-card card">
+      <h1 tabIndex={-1}><span className="supporting">{lead}</span>{' '}{pence !== undefined && <><span className="funnel-amount">{pounds(pence)}</span>{' '}</>}<span className="funnel-to">{pence === undefined ? `${verb} to` : 'to'} {to}</span></h1>
+      <dl className="funnel-route">{facts.filter(([, value]) => value).map(([term, value]) => <Fragment key={term}><dt>{term}</dt><dd>{value}</dd></Fragment>)}</dl>
+      {planOnly && <p className="supporting">{planOnly}</p>}
+      {state === 'open' && !planOnly && pence !== undefined && <>
+        <button type="button" className="button button--outline" onClick={() => void copy(pence, false).then(done => setCopied(done ? `${pounds(pence)} copied` : 'Couldn’t copy'))}>Copy {pounds(pence)}</button>
+        <p className="supporting" aria-live="polite">{copied}</p>
+      </>}
+    </div>
+    <div className="funnel-actions">
+      {state !== 'made' && onSent ? <button type="button" className={sending ? 'button button--primary is-sent' : 'button button--primary'} onClick={pressSent}>{sending ? <><Check {...contentIcon}/>{kind === 'send' ? 'Sent' : 'Moved'}</> : state === 'covered' ? 'Got it' : 'Sent it'}</button> : <button type="button" className="button button--primary" onClick={onNext}>Next</button>}
+      {quiet && <button type="button" className="button button--quiet" onClick={quiet.run}>{quiet.label}</button>}
+    </div>
+  </>
+}
+
+/** One of your usual moves: what it's for and what it waits on. One the bank shows is ticked by it. */
+export function TransferMove({ document, month, today, step, people, check, onSent, onLeave, onUndo, ...rest }: {
+  document: BudgetDocument
+  month: string
+  today: string
+  step: PaydayStepLine
+  /** Everyone's steps this month, for the amounts a move waits on. */
+  people: readonly PaydayPerson[]
+  check: BankCheck
+} & Pick<ComponentProps<typeof MoveScreen>, 'last' | 'onSent' | 'onLeave' | 'onUndo' | 'onNext' | 'onSkip' | 'onBack'>) {
   const name = (personId: string) => document.household.adults.find(adult => adult.id === personId)?.name ?? 'Person'
   const labels = shortAccountLabels(document.budget.accounts, document.household.adults)
   const open = stepOpen(step)
@@ -81,32 +122,17 @@ export function TransferMove({ document, month, today, step, people, last, check
   const covered = alreadyCovered(step)
   const byBank = open && !covered && bankMakesStep(document, step), planOnly = open && isStaleStep(document, step, check.stale)
   const part = byBank && step.changedFrom !== undefined, apart = movedApart(document, step, check.moved(month)), fromBank = !!step.ticked && isFromBank(step.ticked)
-  const pence = planOnly ? step.amount : apart?.pence ?? movePence(step)
   const made = step.kind === 'send' ? 'sent' : 'moved'
-  const lead = !open ? apart || fromBank ? movedText(timeWhen(apart?.at ?? step.ticked!.at, today), step, apart) : madeText(step, today) : planOnly ? 'Planned' : covered ? `Already ${made}` : step.kind === 'send' ? 'Send' : 'Move'
-  const facts = [
-    ['From', step.from ? labels.get(step.from) ?? 'Account' : 'Your pay account'],
-    ['What it’s for', purposeText(document, month, step, name)],
-    ['Waiting for', open && !covered ? list(waitsText(step, people, personId => `${name(personId)}’s`)) : ''],
-    ['Changed', covered ? `${pounds(copyPenceOf(step))} less is needed now` : part ? partMovedText(step) : step.changedFrom !== undefined ? `${pounds(step.changedFrom)} already ${made}` : ''],
-    ['Ticked', byBank ? `When ${bankName(document, step.to)} shows it` : ''],
-  ].filter(([, value]) => value)
-  return <>
-    <div className="funnel-card card">
-      <h1 tabIndex={-1}><span className="supporting">{lead}</span>{' '}<span className="funnel-amount">{pounds(pence)}</span>{' '}<span className="funnel-to">to {moveTo(document, step)}</span></h1>
-      <dl className="funnel-route">{facts.map(([term, value]) => <Fragment key={term}><dt>{term}</dt><dd>{value}</dd></Fragment>)}</dl>
-      {planOnly && <p className="supporting">{planOnlyText({ line: check.lineFor(step.to) ?? check.line }, 1)}</p>}
-      {open && !covered && !planOnly && <>
-        <button type="button" className="button button--outline" onClick={() => void copy(pence, false).then(done => setCopied(done ? `${pounds(pence)} copied` : 'Couldn’t copy'))}>Copy {pounds(pence)}</button>
-        <p className="supporting" aria-live="polite">{copied}</p>
-      </>}
-    </div>
-    <div className="funnel-actions">
-      {open && !byBank ? <button type="button" className={sending ? 'button button--primary is-sent' : 'button button--primary'} onClick={pressSent}>{sending ? <><Check {...contentIcon}/>{step.kind === 'send' ? 'Sent' : 'Moved'}</> : covered ? 'Got it' : 'Sent it'}</button> : <button type="button" className="button button--primary" onClick={onNext}>Next</button>}
-      {(onBack || part || !covered && !byBank && !fromBank) && <span className="row">
-        {onBack ? <button type="button" className="button button--quiet" onClick={onBack}>Back</button> : <span/>}
-        {part ? !planOnly && <button type="button" className="button button--quiet" onClick={onLeave}>Leave it at {pounds(step.changedFrom!)}</button> : covered || byBank || fromBank ? null : open ? <button type="button" className="button button--quiet" onClick={onSkip}>{last ? 'Skip to the end' : 'Skip for now'}</button> : <button type="button" className="button button--quiet" onClick={onUndo}>Undo</button>}
-      </span>}
-    </div>
-  </>
+  return <MoveScreen {...rest} kind={step.kind} state={!open ? 'made' : covered ? 'covered' : 'open'} pence={planOnly ? step.amount : apart?.pence ?? movePence(step)} to={moveTo(document, step)}
+    lead={!open ? apart || fromBank ? movedText(timeWhen(apart?.at ?? step.ticked!.at, today), step, apart) : madeText(step, today) : planOnly ? 'Planned' : covered ? `Already ${made}` : step.kind === 'send' ? 'Send' : 'Move'}
+    facts={[
+      ['From', step.from ? labels.get(step.from) ?? 'Account' : 'Your pay account'],
+      ['What it’s for', purposeText(document, month, step, name)],
+      ['Waiting for', open && !covered ? list(waitsText(step, people, personId => `${name(personId)}’s`)) : ''],
+      ['Changed', covered ? `${pounds(copyPenceOf(step))} less is needed now` : part ? partMovedText(step) : step.changedFrom !== undefined ? `${pounds(step.changedFrom)} already ${made}` : ''],
+      ['Ticked', byBank ? `When ${bankName(document, step.to)} shows it` : ''],
+    ]}
+    planOnly={planOnly ? planOnlyText({ line: check.lineFor(step.to) ?? check.line }, 1) : undefined}
+    leave={part && !planOnly ? `Leave it at ${pounds(step.changedFrom!)}` : undefined}
+    onSent={byBank ? undefined : onSent} onLeave={onLeave} onUndo={fromBank ? undefined : onUndo}/>
 }

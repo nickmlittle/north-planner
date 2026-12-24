@@ -13,13 +13,14 @@ const DOWN = '<svg class="chevron" aria-hidden="true" width="16" height="16" vie
 const LIVE_ON = 3100, EACH = 800, HELD = 1900 // HELD: what Contractor savings holds
 const asked = new URLSearchParams(location.search).get('state') ?? 'typed'
 const s = {
-  ask: { amount: '' }, typed: { amount: 5600 }, in: { amount: 5600, confirmed: true }, part: { amount: 5600, confirmed: true, done: 1 }, made: { amount: 5600, confirmed: true, done: 3 },
+  ask: { amount: '' }, typed: { amount: 5600 }, in: { amount: 5600, confirmed: true }, list: { amount: 5600, confirmed: true }, part: { amount: 5600, confirmed: true, done: 1 }, made: { amount: 5600, confirmed: true, done: 3 },
   last: { amount: 5600, left: 0 }, exact: { amount: LIVE_ON }, low: { amount: 2750 }, lowin: { amount: 2750, confirmed: true }, short: { amount: 1000 },
 }[asked] ?? { amount: 5600 }
 const left = s.left ?? 2400 // still to save for the goal
 let confirmed = !!s.confirmed, amount = s.amount
 const sent = new Set([0, 1, 2].slice(0, s.done ?? 0))
 let open = false, changing = false
+let at = s.confirmed && asked !== 'list' ? 0 : -1 // the move on screen; -1 is the list after them
 
 /** Where it goes, by pot: what the screen says before Confirm. */
 function pots(came) {
@@ -59,7 +60,26 @@ function plan() {
     <p class="divided supporting">Then your 3 moves, ${money(2750)}</p></div>`
 }
 
+/** One move, as ../payday-flow/transfers.js shows the usual ones. Back from the first is the amount. */
+function moveScreen(list) {
+  const m = list[at], done = sent.has(at), next = list.findIndex((_, i) => i > at && !sent.has(i)), back = m.way.startsWith('from ')
+  const [from, to] = m.verb === 'Send' ? amount < LIVE_ON ? ['Monzo Ada', 'Barclays Ada'] : ['Barclays Ada', 'Monzo Ada'] : back ? [m.way.slice(5), 'Monzo Ada'] : ['Monzo Ada', m.way.slice(3)]
+  const facts = [['From', from], m.verb === 'Send' ? ['What it’s for', back || amount < LIVE_ON ? '' : pots(amount).map((pot) => pot.way.slice(3)).join(' and ')] : [back ? 'What it’s for' : 'Goal', m.note]]
+  $('count').textContent = `Your pay · ${at + 1} of ${list.length}`
+  $('progress').innerHTML = list.map((_, i) => `<span class="${sent.has(i) ? 'is-done' : i === at ? 'is-now' : ''}"></span>`).join('')
+  $('progress').hidden = false
+  $('body').innerHTML = `<div class="funnel-back"><button type="button" class="button button--quiet" data-to="${at - 1}">Back</button></div>
+    <div class="funnel-card card"><p class="supporting">${done ? `${m.verb === 'Send' ? 'Sent' : 'Moved'} 09:41` : m.verb}</p><p class="funnel-amount">${money(m.amount)}</p><p class="funnel-to">to ${to}</p>
+      <dl class="funnel-route">${facts.filter(([, value]) => value).map(([term, value]) => `<dt>${term}</dt><dd>${value}</dd>`).join('')}</dl>
+      ${done ? '' : `<button type="button" class="button button--outline" data-copy="${at}">Copy ${money(m.amount)}</button><p class="supporting" aria-live="polite"></p>`}</div>
+    <div class="funnel-actions">${done ? `<button type="button" class="button button--primary" data-to="${at + 1 < list.length ? at + 1 : 'end'}">Next</button><button type="button" class="button button--quiet" data-undo="${at}">Undo</button>`
+      : `<button type="button" class="button button--primary" data-send="${at}" data-to="${next < 0 ? 'end' : next}">Sent it</button><button type="button" class="button button--quiet" data-to="${next < 0 ? 'end' : next}">${next < 0 ? 'Skip to the end' : 'Skip for now'}</button>`}</div>`
+}
+
 function draw() {
+  $('body').classList.toggle('pay-in', !confirmed || at < 0) // A move is centred, as the usual ones are.
+  if (confirmed && at >= 0) return moveScreen(moves(amount))
+  $('count').textContent = 'Your pay'
   const list = confirmed ? moves(amount) : [], all = confirmed && list.every((_, i) => sent.has(i))
   $('progress').innerHTML = (list.map((_, i) => sent.has(i) ? 'is-done' : i === list.findIndex((_, at) => !sent.has(at)) ? 'is-now' : '')).map((name) => `<span class="${name}"></span>`).join('')
   $('progress').hidden = !confirmed
@@ -79,24 +99,25 @@ function draw() {
     $('amount-in').oninput = (event) => { const typed = event.target.value.replace(/[£,\s]/g, ''); amount = typed === '' || Number.isNaN(Number(typed)) ? '' : Number(typed); $('where').innerHTML = plan() }
     document.querySelector('form').onsubmit = (event) => { event.preventDefault(); if (amount !== '') { // Exactly the set amount goes straight to the usual moves.
       if (amount === LIVE_ON) { location.href = '../payday-flow/transfers.html?step=1'; return }
-      confirmed = true; changing = false; draw() } }
+      confirmed = true; changing = false; at = moves(amount).findIndex((_, i) => !sent.has(i)); draw() } }
   }
 }
 
 $('body').onclick = (event) => {
-  const { copy, send, undo, change, cancel, fold } = event.target.closest('button')?.dataset ?? {}
+  const { copy, send, undo, change, cancel, fold, to } = event.target.closest('button')?.dataset ?? {}
   if (copy) {
     const { amount: pounds } = moves(amount)[copy]
     navigator.clipboard?.writeText(String(pounds)).catch(() => {})
-    event.target.nextElementSibling.innerHTML = `${CHECK}Copied`
+    event.target.nextElementSibling.innerHTML = at < 0 ? `${CHECK}Copied` : `${money(pounds)} copied`
     $('announce').textContent = `${money(pounds)} copied`
     return
   }
   if (send) sent.add(Number(send))
   if (undo) sent.delete(Number(undo))
+  if (to === '-1') { confirmed = false; changing = true } else if (to) at = to === 'end' ? -1 : Number(to)
   if (change !== undefined) { confirmed = false; changing = true }
   if (cancel !== undefined) { confirmed = true; changing = false }
   if (fold !== undefined) open = !open
-  if (send || undo || change !== undefined || cancel !== undefined || fold !== undefined) draw()
+  if (send || undo || to || change !== undefined || cancel !== undefined || fold !== undefined) draw()
 }
 draw()
