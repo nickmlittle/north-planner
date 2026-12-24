@@ -33,10 +33,11 @@ export async function ready({ rows, db, bank, deps, join, signIn, database, apar
   if (apart) ({ rows, db, deps, database } = await apart());
   const ids = {};
   // Again after a new sign-in, which finds everything afresh.
+  // This household's only: a saved story leaves its own pots behind, under the same names.
   const link = async () => {
-    await db.query("update private.source_pots set north_pot_id = name, counts_from = now() - interval '1 day'");
-    await db.query("update private.source_accounts set north_account_id = id::text, counts_from = now() - interval '1 day'");
-    Object.assign(ids, Object.fromEntries((await rows('select map.provider_pot_id as name, map.source_pot_id as id from private.source_pot_connections as map union all select provider_account_id, source_account_id from private.source_account_connections')).map(row => [row.name, row.id])));
+    await db.query("update private.source_pots set north_pot_id = name, counts_from = now() - interval '1 day' where source_account_id in (select id from private.source_accounts where household_id = $1)", [ada.householdId]);
+    await db.query("update private.source_accounts set north_account_id = id::text, counts_from = now() - interval '1 day' where household_id = $1", [ada.householdId]);
+    Object.assign(ids, Object.fromEntries((await rows('select map.provider_pot_id as name, map.source_pot_id as id from private.source_pot_connections as map join private.source_pots as pot on pot.id = map.source_pot_id join private.source_accounts as account on account.id = pot.source_account_id where account.household_id = $1 union all select map.provider_account_id, map.source_account_id from private.source_account_connections as map join private.source_accounts as account on account.id = map.source_account_id where account.household_id = $1', [ada.householdId])).map(row => [row.name, row.id])));
   };
   await link();
   // Waiting makes everything older, so a story takes no time.

@@ -272,6 +272,12 @@ try {
     assert.equal((await listen(people.ben.client, ben.membershipId)).status, 'refused', 'a removed adult was let in again');
   }, { users: { ada: people.ada.id, ben: people.ben.id }, saved: true });
 
+  // The next story runs beside the rows this one saved. A vacuum, which would otherwise run when it likes, puts its own
+  // rows ahead of them, so a lookup that reads another household's by mistake fails every time.
+  const tidy = new pg.Client({ connectionString: connection });
+  await tidy.connect();
+  try { await tidy.query('vacuum'); } finally { await tidy.end(); }
+
   const [name, tell] = atOnce;
   await story(connection, name, async made => {
     const server = new pg.Pool({ connectionString: connection, max: 10 }), pool = new pg.Pool({ connectionString: connection, max: 2 });
