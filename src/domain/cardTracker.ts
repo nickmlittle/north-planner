@@ -54,6 +54,8 @@ export interface MovedAhead {
   people: Array<{ personId: string; pence: number }>
   isUnexplained?: true
   hasQuestions?: true
+  /** The bank's moves into the pot, by the ID of the record each makes, that no purchase or record accounts for in full. */
+  uncounted?: string[]
 }
 
 /**

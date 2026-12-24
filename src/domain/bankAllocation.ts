@@ -229,5 +229,6 @@ export function allocateSetAside(document: BudgetDocument, data: AccountData, na
     return pence ? [{ personId, pence }] : []
   })
   const held = [...from].sort(([a, first], [b, second]) => byTime(first, second) || (a < b ? -1 : 1)).map(([, row]) => row)
-  return { moves: moves.sort((a, b) => byTime(a, b) || (a.id < b.id ? -1 : 1)), ...held.length || people.length ? { movedAhead: { cardId: card.id, from: held, people } } : {} }
+  const uncounted = [...sources.values(), ...adults.values()].flatMap(pool => pool.in).filter(lot => lot.left || lot.late).map(lot => lot.id)
+  return { moves: moves.sort((a, b) => byTime(a, b) || (a.id < b.id ? -1 : 1)), ...held.length || people.length || uncounted.length ? { movedAhead: { cardId: card.id, from: held, people, ...uncounted.length ? { uncounted } : {} } } : {} }
 }

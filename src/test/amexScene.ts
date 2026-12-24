@@ -1,0 +1,40 @@
+import type { BankMove } from '../domain/accountData'
+import { answerMove, type MoveAnswer } from '../domain/bankMoveAnswers'
+import { applyBank, withoutBank } from '../domain/bankRecords'
+import type { BudgetDocument } from '../domain/budgetDocument'
+import { seeByHand } from '../domain/byHandSeen'
+import { localDate } from '../domain/cardTracker'
+import { cardByHand, type NorthsMove } from '../domain/movedByHand'
+import { isMade, movesModel, tickMove, untickMove } from '../domain/moves'
+import { baselineDocument, baselineWithMainPot } from './baseline'
+import { bankData, JOINT_POTS } from './linkedHousehold'
+
+/** One short story in December 2026: what was bought, what the bank shows moved, and what someone ticked. `main`: the pot that is the joint account's main balance. */
+export function amexScene(main?: string) {
+  let saved: BudgetDocument = main ? baselineWithMainPot(main) : baselineDocument(), now = new Date(2026, 11, 1, 9), count = 0
+  const like = saved.card!.transactions.find(each => each.description === 'TRAIN TICKETS ONLINE')!
+  // Nothing is due until something is bought.
+  saved = { ...saved, card: { ...saved.card!, transactions: saved.card!.transactions.map(({ sort, ...row }) => row.date >= '2026-11-05' ? row : { ...row, ...sort ? { sort } : {} }) } }
+  const bank: BankMove[] = [], norths: NorthsMove[] = [], today = () => localDate(now)
+  const push = (potId: string, pence: number, more: Partial<BankMove> = {}) => { const id = `b${count += 1}`; bank.push({ sourceAccountId: 'joint-account', providerId: id, sourcePotId: `source-${potId}`, pence, at: now.toISOString(), label: 'person', fromOtherAccount: false, ...more }); return { sourceAccountId: 'joint-account', providerId: id } }
+  const data = () => bankData(bank, { at: now.toISOString(), pots: JOINT_POTS }), doc = () => applyBank(saved, data(), today())
+  const made = (state: NorthsMove['state'], bankMoves: NorthsMove['bankMoves']) => { const row: NorthsMove = { process: 'amex', state, startedAt: now.toISOString(), bankMoves }; norths.push(row); return row }
+  const listed = () => cardByHand(doc(), data(), movesModel(doc(), today()), norths)
+  const all = () => { const model = movesModel(doc(), today()); return [...model.accounts.flatMap(account => account.rows), ...model.backTo] }
+  return {
+    on: (day: number, hour = 9, minute = 0) => { now = new Date(2026, 11, day, hour, minute) },
+    buy: (pence: number, potId = 'groceries') => { const id = `t${count += 1}`; saved = { ...saved, card: { ...saved.card!, transactions: [...saved.card!.transactions, { ...like, id, date: today(), statementKey: 'amex:2026-12-24', description: id, amountPence: pence, kind: pence > 0 ? 'purchase' : 'refund', sort: { lines: [{ amountPence: pence, destination: { kind: 'pot', potId } }], by: 'person', at: now.toISOString() } }] } } },
+    /** Between two pots it's a pair. To or from the main balance it's one row, marked. */
+    north: (pence: number, potId = 'groceries') => { const pairId = `north-${count += 1}`; made('done', potId === main ? [push('amex-pot', pence, { byNorth: true })] : [push(potId, -pence, { pairId }), push('amex-pot', pence, { pairId })]) },
+    /** North took it out, and it hasn't gone in. The caller settles it by setting `state`. */
+    half: (pence: number, potId = 'groceries') => made('half-made', [push(potId, -pence, { northHalf: true })]),
+    straight: (pence: number, potId = 'groceries') => { const pairId = `p${count += 1}`; push(potId, -pence, { pairId }); push('amex-pot', pence, { pairId }) },
+    push, norths,
+    answer: (id: string, answer: MoveAnswer) => { saved = answerMove(saved, { provider: 'made-up', key: id }, answer) },
+    seen: () => { saved = seeByHand(saved, 'amex', listed().moves) },
+    byHand: () => { const { since, moves, isNew } = listed(); return [isNew ? 'asks' : 'quiet', since, ...moves.map(move => [move.pence, move.from && `from ${move.from}`, move.to && `to ${move.to}`, move.byNorth && 'North'].filter(Boolean).join(' '))] },
+    tick: (potId = 'groceries') => { const row = all().find(each => each.key === `pot:${potId}` && !isMade(each))!; saved = withoutBank(saved, tickMove(doc(), row.key, 'ada', now, today(), row)) },
+    untick: () => { saved = withoutBank(saved, untickMove(doc(), saved.card!.moves!.filter(move => move.ticked).at(-1)!.id)) },
+    left: () => all().filter(row => !isMade(row)).map(row => `${row.key} ${row.pence}`),
+  }
+}

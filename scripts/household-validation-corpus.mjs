@@ -193,6 +193,7 @@ function copiedDocument() {
     ],
     planChecks: { '2026-11': { checked: true } },
     bankMoveAnswers: { 'made-up:1': { kind: 'spent' }, 'made-up:2': { kind: 'between-pots', otherPotId: 'groceries' }, 'made-up:3': { kind: 'planned', month: '2026-11', stepKey: 'household:move:groceries' }, 'made-up:4': { kind: 'planned', statementKey: 'amex:2026-10-24' } },
+    byHandSeen: { amex: '2026-11-05T09:00:00.000Z' },
     additive: { preserve: ['unknown', { nested: null }] },
   }
 }
@@ -333,6 +334,8 @@ export const namedCases = [
   ['answers about bank moves as text', set(['bankMoveAnswers'], 'x'), true],
   ['an unknown answer about a bank move', set(['bankMoveAnswers', 'made-up:1', 'kind'], 'dream'), true],
   ['an answer about a bank move with no month', set(['bankMoveAnswers', 'made-up:3', 'month'], undefined), true],
+  ['no time something moved by hand was seen', set(['byHandSeen'], undefined), true],
+  ['an unreadable time something moved by hand was seen', set(['byHandSeen', 'amex'], 'soon'), true],
   ['a payday tick from the bank', set(['ticks', '2026-11', 'ada:fund:joint', 'by'], 'bank:made-up'), false],
   ['a tick from the bank for pay above a set amount', set(['ticks', '2026-12'], { 'ada:move:extra:rest:groceries': { amountPence: 2, at: 'b', by: 'bank:made-up', earlier: [{ amountPence: 1, at: 'a' }] } }), false],
   ['a Pay tick from the bank', set(['card', 'statements', 'amex:2026-10-24', 'ticks', 'settle:pay', 'by'], 'bank:made-up'), false],
