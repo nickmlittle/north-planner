@@ -20,7 +20,7 @@ const left = s.left ?? 2400 // still to save for the goal
 let confirmed = !!s.confirmed, amount = s.amount
 const sent = new Set([0, 1, 2].slice(0, s.done ?? 0))
 let open = false, changing = false
-let at = s.confirmed && asked !== 'list' ? 0 : -1 // the move on screen; -1 is the list after them
+let at = -1 // the move on screen, the first still to make; -1 is the list after them
 
 /** Where it goes, by pot: what the screen says before Confirm. */
 function pots(came) {
@@ -120,4 +120,5 @@ $('body').onclick = (event) => {
   if (fold !== undefined) open = !open
   if (send || undo || to || change !== undefined || cancel !== undefined || fold !== undefined) draw()
 }
+if (confirmed && asked !== 'list') at = moves(amount).findIndex((_, i) => !sent.has(i))
 draw()
