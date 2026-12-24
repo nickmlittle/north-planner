@@ -129,6 +129,26 @@ export type MoveRowMade = MoveRow
 export type Setting = { document: BudgetDocument; found: SetupRows; draft?: SetupDraft; today?: string; since?: string; household?: AccountRows }
 export const preview = ({ document, found, draft = EMPTY_DRAFT, today = SETUP_DAY, since = SINCE, household = NOTHING_LINKED }: Setting): Preview => previewSetup(document, setupDataFor(found, household, document, 'ada', since), draft, today)
 
+/** What setup would have found had it looked at `at`: each pot as it was then. */
+export function foundAt(found: SetupRows, at: string): SetupRows {
+  const isLater = (move: MoveRow) => Date.parse(move.at) >= Date.parse(at)
+  return {
+    ...found, setup: { ...found.setup, lookedBackAt: at }, moves: found.moves.filter(move => !isLater(move)),
+    readings: found.readings.map(row => ({ ...row, trueAt: at, confirmedAt: at, pence: row.pence - found.moves.filter(move => isLater(move) && move.potId === row.sourceId).reduce((sum, move) => sum + move.pence, 0) })),
+  }
+}
+/**
+ * The same connection set up again for the pots its first setup left out. `rows` is what the first left, and `found` what the
+ * second finds. Refreshes since have brought everything a linked pot did.
+ */
+export function setUpAgain(document: BudgetDocument, rows: AccountRows, found: SetupRows): Setting {
+  const pots = found.pots.map(pot => { const northPotId = rows.pots.find(row => row.id === pot.id)?.northPotId; return { ...pot, ...northPotId ? { northPotId } : {} } })
+  const accounts = found.accounts.map(row => { const northAccountId = rows.accounts.find(other => other.id === row.id)?.northAccountId; return { ...row, ...northAccountId ? { northAccountId } : {} } })
+  const countsFrom = (potId: string) => rows.pots.find(pot => pot.id === potId && pot.northPotId)?.countsFrom
+  const since = found.moves.filter(move => { const from = countsFrom(move.potId); return from && Date.parse(move.at) >= Date.parse(from) && !rows.moves.some(row => row.providerId === move.providerId) })
+  return { document, found: { ...found, setup: { ...found.setup, id: 'setup-2', run: 2 }, pots, accounts }, household: { ...rows, readings: found.readings, moves: [...rows.moves, ...since].sort((a, b) => Date.parse(a.at) - Date.parse(b.at)) } }
+}
+
 /**
  * The preview, once what must hold of every setup does: nothing saved changes, Finish gives exactly what was shown, and undo
  * straight after gives exactly the figures from before.
@@ -137,7 +157,9 @@ export function checked(setting: Setting): Preview {
   const { document, found, today = SETUP_DAY, household = NOTHING_LINKED } = setting, saved = JSON.stringify(document), shown = preview(setting)
   expect(JSON.stringify(document)).toBe(saved)
   const after = finishOnServer(found, shown.answers, shown.document, household), data = accountDataFor(after, shown.document), applied = applyBank(shown.document, data, today)
-  expect(applied).toEqual(shown.applied)
+  // The server lists links by account, whichever setup made them.
+  const inOrder = (budget: BudgetDocument) => budget.uncountedTicks ? { ...budget, uncountedTicks: [...budget.uncountedTicks].sort((a, b) => `${a.month} ${a.stepKey}`.localeCompare(`${b.month} ${b.stepKey}`)) } : budget
+  expect(inOrder(applied)).toEqual(inOrder(shown.applied))
   expect(JSON.stringify(withoutBank(shown.document, applied))).toBe(JSON.stringify(shown.document))
   // Undone, the server gives what it gave before. A pot that was added stays, with nothing in it.
   const undone = accountDataFor(withoutLinks(after, shown.answers.links), document), before = accountDataFor(household, document)

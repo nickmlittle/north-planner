@@ -2,6 +2,7 @@ import type { BankMove } from '../accountData'
 import { accountOwnerLabel } from '../accountNames'
 import { setAsideSource } from '../bankAllocation'
 import { isoTime, nameMoves } from '../bankMoveNames'
+import type { MoveAnswer } from '../bankMoveAnswers'
 import { paydayWindows, type PaydayStepWindow } from '../bankPayday'
 import { applyBank, isFromBank } from '../bankRecords'
 import type { BudgetDocument } from '../budgetDocument'
@@ -250,17 +251,98 @@ export function groupPayday(scene: Scene, { conflicts, payday }: Found): Conflic
 /** Money between the set-aside pot and one place, over what hand moves record. */
 type Source = { key: string; destination: BudgetDestination; potId?: string; personId?: string; items: Array<{ at: string; pence: number; id: string }>; byHand: Array<{ at: string; pence: number }> }
 const gross = ({ items, byHand }: Source) => total(items) - total(byHand)
+/** The moves nobody recorded: one recorded for the same amount is left out. */
+function unrecorded({ items, byHand }: Pick<Source, 'items' | 'byHand'>): Source['items'] {
+  const recorded = byHand.map(row => row.pence)
+  return items.filter(row => { const index = recorded.indexOf(row.pence); if (index >= 0) recorded.splice(index, 1); return index < 0 })
+}
+
+/** The card's moves recorded by hand since the look-back began, each by where its money came from. */
+function handMoves(scene: Scene, cardId: string): Array<{ at: string; destination: BudgetDestination; pence: number }> {
+  const tracker = cardTracker(scene.document), fronted = frontedRows(tracker), since = isoTime(scene.setup.since)
+  return [
+    ...(tracker.moves ?? []).filter(move => move.cardId === cardId).flatMap(move => move.transactions.filter(row => !paidBackBy(fronted, row.transactionId, move.at)).flatMap(row => row.lines.map(line => ({ at: isoTime(move.at), destination: line.destination, pence: line.amountPence })))),
+    ...(tracker.gapMoves ?? []).filter(gap => gap.cardId === cardId).map(gap => ({ at: isoTime(gap.at), destination: gap.destination, pence: -gap.pence })),
+  ].filter(row => row.at >= since && isBefore(scene, row.at) && !(row.destination.kind === 'pot' && row.destination.potId === scene.hub))
+}
+/** What each place still has to move for the card. */
+function stillToMove(document: BudgetDocument, cardId: string, today: string): Map<string, number> {
+  const pending = new Map<string, number>()
+  for (const row of loopMoveRows(document, cardId, today)) for (const line of row.lines) {
+    const key = destinationKey(potFirst(document.budget, line.destination))
+    pending.set(key, (pending.get(key) ?? 0) + line.amountPence)
+  }
+  return pending
+}
+
+/** The two things money that reached the card's pot could have been. */
+function cardMoneyOptions(scene: Scene, { wanted, pence, whole, later, isSuggested }: { wanted: number; pence: number; whole: number; later: string; isSuggested: boolean }): Option[] {
+  const left = wanted - pence
+  return [
+    { id: 'yes', label: 'It was for purchases still to move', detail: left ? `${money(left)} to move, not ${money(wanted)}` : `Nothing more to move, not ${money(wanted)}`, ...isSuggested ? { suggested: true as const } : {} },
+    { id: 'other', label: 'It was something else', detail: `${money(wanted)} still to move. The ${potName(scene, scene.hub!)} pot keeps the ${money(whole)} for ${later} purchases` },
+  ]
+}
+/** When North has no way to record what the money was for. Marked done by hand while one of the pots is still typed, it's known. */
+const cannotTell = (scene: Scene, wanted: number, potId: string) =>
+  `North can’t tell what it was for, so it will still ask you to move ${money(wanted)}. If it’s moved already, leave ${potName(scene, potId)} as a pot you type for now, mark it done in Moves, then link it.`
+/** Agreeing these, the bank's two halves of each are one move. Told apart, its money would count twice. */
+function joinsUp(scene: Scene, agreed: Agreed, answers: ReadonlyMap<string, MoveAnswer>): boolean {
+  const data = dataAfter(scene.setup, scene.links, { ...agreed, accepted: new Map([...agreed.accepted, ...answers]) }), named = nameMoves(scene.document, data)
+  const throughout = nameMoves(scene.document, dataThroughout(scene.setup, scene.links)), shown = new Set(data.moves.map(moveId))
+  return [...answers.keys()].every(id => {
+    const halves = throughout.find(move => move.moves.some(row => moveId(row) === id))!.moves.map(moveId).filter(half => shown.has(half)), move = named.find(row => row.moves.some(half => moveId(half) === id))
+    return !!move && halves.every(half => move.moves.some(row => moveId(row) === half))
+  })
+}
+
+/**
+ * The same for a pot linked after the card's. What reached the card's pot since that was linked is there to say what it was.
+ * What it held by then was counted for its account's main balance when it was linked, so saying it was for this pot's
+ * purchases would count it twice.
+ */
+function findLateMoney(scene: Scene, before: Agreed): Found {
+  const { document, setup, draft, today, links } = scene, hub = scene.hub!, card = cardTracker(document).cards.find(row => row.setAside)!
+  const agreed: Agreed = { ...before, accepted: new Map(before.accepted) }, conflicts: Conflict[] = [], claims: Claim[] = []
+  const hubLink = setup.existing.links.find(link => link.potId === hub)!, throughout = dataThroughout(setup, links), after = dataAfter(setup, links, agreed), now = nameMoves(document, after)
+  const pending = stillToMove(applyBank(document, after, today), card.id, today), hand = handMoves(scene, card.id)
+  const all = nameMoves(document, throughout).filter(move => isBefore(scene, move.at) && move.name !== 'pay-card')
+  for (const { potId, sourceId } of links) {
+    const key = destinationKey({ kind: 'pot', potId })
+    const items = all.flatMap(move => {
+      const from = setAsideSource(document, throughout, move, hub), half = move.moves.find(row => row.sourcePotId === hubLink.sourceId), own = move.moves.find(row => row.sourcePotId === sourceId)
+      return from && 'source' in from && destinationKey(from.source) === key && half && own ? [{ at: move.at, pence: half.pence, id: moveId(own), half: moveId(half), isKnown: isoTime(half.at) >= isoTime(hubLink.countsFrom) }] : []
+    // Someone may have said already what it was.
+    }).filter(({ half }) => !now.some(move => move.answer && move.answer.kind !== 'ask' && move.moves.some(row => moveId(row) === half)))
+    const byHand = hand.filter(row => destinationKey(potFirst(document.budget, row.destination)) === key), rest = unrecorded({ items, byHand }) as typeof items
+    const amount = total(items) - total(byHand), wanted = Math.max(0, pending.get(key) ?? 0)
+    if (!rest.length || amount <= 0 || !wanted) continue
+    const days = onDays(rest.map(row => row.at)), more = byHand.some(row => row.pence) ? ' more' : '', id = `card-money:${potId}:${amount}:${wanted}:${items.map(row => row.id).join()}`
+    const answers = new Map(rest.map(row => [row.id, { kind: 'between-pots', otherPotId: hub } as MoveAnswer]))
+    const isClear = total(rest) === amount && rest.every(row => row.isKnown) && joinsUp(scene, agreed, answers)
+    const options = isClear ? cardMoneyOptions(scene, { wanted, pence: Math.min(amount, wanted), whole: amount, later: 'later', isSuggested: false }) : [], answer = answerTo(draft, id, options)
+    conflicts.push({
+      key: id, kind: 'card-money', potIds: [potId, hub], title: list([potName(scene, potId), potName(scene, hub)]), accountId: accountIdOf(scene, potId)!, must: false, rows: [], options, ...answer ? { answer } : {},
+      say: `${money(amount)}${more} went from ${plainName(scene, potId)} to ${hubName(scene)} ${days}${rest.every(row => row.isKnown) ? '' : `, before ${hubName(scene)} was linked`}.`, ...isClear ? {} : { note: cannotTell(scene, wanted, potId) },
+    })
+    const checked = checkedOf(document, potId)?.at ?? '', since = (rows: ReadonlyArray<{ at: string; pence: number }>) => total(rows.filter(row => row.at > checked))
+    claims.push({ potId, pence: since(byHand) - since(items), at: rest.map(row => row.at).sort().at(-1)!, moves: rest.map(row => row.id), why: `${money(amount)}${more} went to ${hubName(scene)} ${days}`, key: id })
+    if (answer === 'yes') for (const [move, said] of answers) agreed.accepted.set(move, said)
+  }
+  return { conflicts, claims, agreed }
+}
 
 /**
  * What went into the card's set-aside pot before the look-back that North's records don't have: for purchases still to move,
- * from the other adult, and its bills already paid. Only for a set-aside pot this setup links: once one is linked, what
- * reaches it counts already.
+ * from the other adult, and its bills already paid. Once a set-aside pot is linked, what reaches it counts already, but for
+ * money from a pot this setup links.
  */
 export function findCardMoney(scene: Scene, before: Agreed): Found {
   const { document, setup, draft, today, links, hub } = scene
   const agreed: Agreed = { accepted: new Map(before.accepted), uncounted: before.uncounted, movedBefore: new Map(before.movedBefore) }, conflicts: Conflict[] = [], claims: Claim[] = []
   const tracker = cardTracker(document), card = tracker.cards.find(row => row.setAside)
-  if (!hub || !card || !scene.hubIsNew) return { conflicts, claims, agreed }
+  if (!hub || !card) return { conflicts, claims, agreed }
+  if (!scene.hubIsNew) return findLateMoney(scene, before)
   const { budget } = document, accountId = accountIdOf(scene, hub)!, throughout = dataThroughout(setup, links), named = nameMoves(document, throughout).filter(move => isBefore(scene, move.at))
   const inHub = (move: (typeof named)[number]) => move.potId === hub ? move.pence : -move.pence
   const ids = (move: (typeof named)[number]) => move.moves.map(moveId)
@@ -290,12 +372,7 @@ export function findCardMoney(scene: Scene, before: Agreed): Found {
     source.items.push({ at: move.at, pence: inHub(move), id: moveId(move.moves.find(row => row.sourcePotId === links.find(link => link.potId === hub)!.sourceId) ?? move.moves[0]!) })
   }
   const ownerOf = (destination: BudgetDestination) => { const owners = budget.accounts.find(account => account.id === accountOf(budget, destination))?.ownerPersonIds ?? []; return owners.length === 1 ? owners[0] : undefined }
-  const fronted = frontedRows(tracker), since = isoTime(setup.since)
-  const hand = [
-    ...(tracker.moves ?? []).filter(move => move.cardId === card.id).flatMap(move => move.transactions.filter(row => !paidBackBy(fronted, row.transactionId, move.at)).flatMap(row => row.lines.map(line => ({ at: isoTime(move.at), destination: line.destination, pence: line.amountPence })))),
-    ...(tracker.gapMoves ?? []).filter(gap => gap.cardId === card.id).map(gap => ({ at: isoTime(gap.at), destination: gap.destination, pence: -gap.pence })),
-  ].filter(row => row.at >= since && isBefore(scene, row.at) && !(row.destination.kind === 'pot' && row.destination.potId === hub))
-  for (const { at, destination, pence } of hand) {
+  for (const { at, destination, pence } of handMoves(scene, card.id)) {
     const owner = ownerOf(destination), key = destinationKey(canonical(destination))
     // A send from someone's own account is known by who sent it, when the bank doesn't say which of their pots it left.
     const source = owner && people.has(owner) && !sources.has(key) ? people.get(owner)! : place(destination)
@@ -303,12 +380,8 @@ export function findCardMoney(scene: Scene, before: Agreed): Found {
   }
 
   const base = applyBank(document, dataAfter(setup, links, agreed), today)
-  const pending = new Map<string, number>()
-  for (const row of loopMoveRows(base, card.id, today)) for (const line of row.lines) {
-    const key = destinationKey(canonical(line.destination))
-    pending.set(key, (pending.get(key) ?? 0) + line.amountPence)
-  }
-  const isNew = (potId: string | undefined) => !!potId && links.some(link => link.potId === potId)
+  const pending = stillToMove(base, card.id, today)
+  const isNew = (potId: string | undefined) => !!potId && links.some(link => link.potId === potId), isLinked = (potId: string | undefined) => isNew(potId) || setup.existing.links.some(link => link.potId === potId)
   const facts = (source: Source): Pick<Claim, 'at' | 'moves'> => ({ at: source.items.map(row => row.at).sort().at(-1) ?? '', moves: source.items.map(row => row.id) })
   const extra = (source: Source) => source.byHand.some(row => row.pence) && source.items.length ? ' more' : ''
   const claimAt = (potId: string, source: Source, sign: 1 | -1) => {
@@ -316,12 +389,8 @@ export function findCardMoney(scene: Scene, before: Agreed): Found {
     const checked = checkedOf(document, potId)?.at ?? ''
     return sign * (total(source.items.filter(row => row.at > checked)) - total(source.byHand.filter(row => row.at > checked)))
   }
-  /** When the money that isn't recorded moved: a move recorded for the same amount is left out. */
-  const daysOf = ({ items, byHand }: Source) => {
-    const recorded = byHand.map(row => row.pence)
-    const rest = items.filter(row => { const index = recorded.indexOf(row.pence); if (index >= 0) recorded.splice(index, 1); return index < 0 })
-    return onDays((rest.length ? rest : items).map(row => row.at))
-  }
+  /** When the money that isn't recorded moved. */
+  const daysOf = (source: Source) => { const rest = unrecorded(source); return onDays((rest.length ? rest : source.items).map(row => row.at)) }
   const claimSource = (source: Source, from: string, key?: string) => {
     const days = daysOf(source), amount = gross(source), rest = facts(source), isIn = amount > 0
     if (!amount || !source.items.length) return
@@ -341,7 +410,7 @@ export function findCardMoney(scene: Scene, before: Agreed): Found {
   let known = 0
   for (const source of sources.values()) {
     const amount = gross(source), potId = source.potId, wanted = Math.max(0, pending.get(source.key) ?? 0)
-    if (source.items.length && source.key !== main && potId && isNew(potId) && amount > 0 && wanted) asks.push({ source, potId, from: plainName(scene, potId), gross: amount, pence: Math.min(amount, wanted) })
+    if (source.items.length && source.key !== main && potId && isLinked(potId) && amount > 0 && wanted) asks.push({ source, potId, from: plainName(scene, potId), gross: amount, pence: Math.min(amount, wanted) })
     // The main balance's money is counted for its purchases by itself, once it's held in the set-aside pot.
     else if (source.items.length) { known += amount; claimSource(source, !potId ? 'the main balance' : source.key === main ? potName(scene, potId) : plainName(scene, potId)) }
   }
@@ -373,17 +442,18 @@ export function findCardMoney(scene: Scene, before: Agreed): Found {
   for (const ask of asks) {
     const { source, potId, pence } = ask, wanted = Math.max(0, pending.get(`pot:${potId}`) ?? 0), key = `card-money:${potId}:${pence}:${wanted}:${source.items.map(row => row.id).join()}`
     const isShared = (pending.get(main) ?? 0) > 0
-    const left = wanted - pence, days = daysOf(source), from = plainName(scene, potId)
-    const options: Option[] = [
-      { id: 'yes', label: 'It was for purchases still to move', detail: left ? `${money(left)} to move, not ${money(wanted)}` : `Nothing more to move, not ${money(wanted)}`, ...isSuggested(ask) ? { suggested: true as const } : {} },
-      { id: 'other', label: 'It was something else', detail: `${money(wanted)} still to move. The ${potName(scene, hub)} pot keeps the ${money(ask.gross)} for ${isShared ? 'other' : 'later'} purchases` },
-    ]
+    const days = daysOf(source), from = plainName(scene, potId)
+    // Only a pot this setup links can have what was moved kept with it. For one linked already, the card's side of each move says so.
+    const rest = isNew(potId) ? [] : unrecorded(source), answers = new Map(rest.map(row => [row.id, { kind: 'between-pots', otherPotId: potId } as MoveAnswer]))
+    const isClear = isNew(potId) || total(rest) === ask.gross && joinsUp(scene, agreed, answers)
+    const options = isClear ? cardMoneyOptions(scene, { wanted, pence, whole: ask.gross, later: isShared ? 'other' : 'later', isSuggested: isSuggested(ask) }) : []
     const answer = answerTo(draft, key, options)
     conflicts.push({
       key, kind: 'card-money', potIds: [potId, hub], title: list([potName(scene, potId), potName(scene, hub)]), ...accountIdOf(scene, potId) ? { accountId: accountIdOf(scene, potId)! } : {}, must: false, rows: [], options, ...answer ? { answer } : {},
-      say: source.personId ? `${money(ask.gross)}${extra(source)} came into ${hubName(scene)} from ${ask.from} ${days}. ${from} has ${money(wanted)} still to move.` : `${money(ask.gross)}${extra(source)} went from ${from} to ${hubName(scene)} ${days}.`,
+      say: source.personId ? `${money(ask.gross)}${extra(source)} came into ${hubName(scene)} from ${ask.from} ${days}. ${from} has ${money(wanted)} still to move.` : `${money(ask.gross)}${extra(source)} went from ${from} to ${hubName(scene)} ${days}.`, ...isClear ? {} : { note: cannotTell(scene, wanted, hub) },
     })
-    if (answer === 'yes') agreed.movedBefore.set(potId, pence)
+    if (answer === 'yes' && isNew(potId)) agreed.movedBefore.set(potId, pence)
+    else if (answer === 'yes') for (const [move, said] of answers) agreed.accepted.set(move, said)
     if (!seen.has(source)) { seen.add(source); claimSource(source, ask.from, key) }
   }
   return { conflicts, claims, agreed }

@@ -1,4 +1,4 @@
-import { linkOf, type AccountData, type BankMove, type BankReading, type PotLink, type UncountedTick } from '../accountData'
+import type { AccountData, BankMove, BankReading, PotLink, UncountedTick } from '../accountData'
 import { isoTime } from '../bankMoveNames'
 import type { MoveAnswer } from '../bankMoveAnswers'
 import type { BudgetDocument } from '../budgetDocument'
@@ -109,10 +109,13 @@ export function dataAfter(setup: SetupData, links: readonly SetupLink[], agreed:
   }
 }
 
-/** Everything the bank showed for these pots since `since`, as if they had been linked all along, to work out what each move was. */
+/** Everything the bank showed for these pots, and those linked already, since `since`, as if they had been linked all along, to work out what each move was. */
 export function dataThroughout(setup: SetupData, links: readonly SetupLink[]): AccountData {
-  const data = dataAfter({ ...setup, lookedBackAt: setup.since }, links, nothingAgreed())
-  return { ...data, links: data.links.map(link => linkOf(setup.existing, link.potId) ? link : { ...link, countsFrom: isoTime(setup.since) }) }
+  const data = dataAfter({ ...setup, lookedBackAt: setup.since }, links, nothingAgreed()), since = isoTime(setup.since)
+  // What this connection shows of a pot from before it was linked, which its own rows leave out.
+  const linked = new Set(setup.existing.links.map(link => link.sourceId)), known = new Set(setup.existing.moves.map(moveId))
+  const earlier = setup.moves.filter(move => linked.has(move.sourcePotId) && !known.has(moveId(move)))
+  return { ...data, links: data.links.map(link => isoTime(link.countsFrom) > since ? { ...link, countsFrom: since } : link), moves: [...data.moves, ...earlier] }
 }
 
 /** What `finish_setup` is sent. */

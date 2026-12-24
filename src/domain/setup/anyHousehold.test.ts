@@ -1,11 +1,13 @@
 import { expect, it } from 'vitest'
-import { bankRows, bought, checked, dataFrom, finishOnServer, inPot, potMove, potPair, preview, setupHousehold, STEPS, type MoveRowMade, type Setting, type StepPot } from '../../test/guidedSetup'
+import { bankRows, bought, checked, dataFrom, finishOnServer, foundAt, inPot, potMove, potPair, preview, setupHousehold, setUpAgain, STEPS, type MoveRowMade, type Setting, type StepPot } from '../../test/guidedSetup'
 import { applyBank } from '../bankRecords'
 import { cardTracker } from '../cardTracker'
 import { recordMove } from '../setAside'
 import { setAsideCheck } from '../setAsideCheck'
 import { stepStatus } from '../transferTicks'
-import { ADD, answerMatch, LEAVE } from './matching'
+import { movesModel } from '../moves'
+import { ADD, answerMatch, chooseMatch, LEAVE, TYPED } from './matching'
+import type { Preview } from './preview'
 import { EMPTY_DRAFT } from './setupData'
 import { answerConflict } from './steps'
 
@@ -80,6 +82,49 @@ it.each(BATCHES)('holds for any household, whatever the bank shows and however i
     } catch (error) { throw new Error(says, { cause: error }) }
     if (shown.conflicts.some(row => row.must)) blocked++
   }
+})
+
+/** Answers whatever is asked, by `choose`, until nothing is. */
+function answerAll(setting: Setting, choose: (options: Preview['conflicts'][number]['options'], conflict: Preview['conflicts'][number]) => string): Setting {
+  let current: Setting = { draft: EMPTY_DRAFT, ...setting }
+  for (const question of preview(current).matching.questions) if (question.options.length && question.must) current = { ...current, draft: answerMatch(current.draft!, question, question.options[0]!.id) }
+  for (let turn = 0; turn < 12; turn++) {
+    const open = preview(current).conflicts.find(row => row.options.length && !(row.key in current.draft!.answers))
+    if (!open) return current
+    current = { ...current, draft: answerConflict(current.draft!, open, choose(open.options, open)) }
+  }
+  return current
+}
+let linkedLate = 0, cardAsked = 0, untold = 0
+it.each(BATCHES)('holds when it’s set up in two goes, with money moved for the card (%i)', batch => {
+  for (let seed = batch * EACH + 1; seed <= (batch + 1) * EACH; seed++) {
+    const { r, setting: { document, found } } = world(seed + 1000), late = r.pick(['amex-pot', 'groceries', 'subscriptions'])
+    try {
+      const at = new Date(Date.UTC(2026, 11, 1 + r.upTo(15), 9, 12)).toISOString(), early = foundAt(found, at), sayYes = r.chance(0.7)
+      const first = answerAll({ document, found: early, draft: chooseMatch(EMPTY_DRAFT, late, TYPED) }, options => options[0]!.id), one = checked(first)
+      const setting = setUpAgain(one.document, finishOnServer(early, one.answers, one.document), found)
+      const second = answerAll(setting, (options, row) => row.kind === 'card-money' && !sayYes ? 'other' : options[0]!.id), shown = checked(second)
+      if (shown.matching.links.some(link => link.potId === late)) linkedLate++
+      for (const link of shown.matching.links) expect(shown.changes.find(row => row.potId === link.potId)!.after.held).toBe(found.readings.find(row => row.sourceId === link.sourceId)!.pence)
+      // Money nobody has placed since the card's pot was linked is extra already. Setting up again never makes more of it.
+      const extra = (budget: typeof document) => { const check = setAsideCheck(budget, 'amex', '2026-12-17')!; return check.state === 'extra' ? check.gapPence! : 0 }
+      expect(extra(shown.applied)).toBeLessThanOrEqual(late === 'amex-pot' ? 0 : extra(applyBank(setting.document, dataFrom(setting.household!, setting.document), '2026-12-17')))
+      const asks = (budget: typeof document, id: string) => movesModel(budget, '2026-12-17').accounts.flatMap(row => row.rows).filter(row => row.key === `pot:${id}`).reduce((sum, row) => sum + row.pence, 0)
+      for (const row of shown.conflicts.filter(row => row.kind === 'card-money')) {
+        const id = row.potIds[0]!, sent = found.moves.filter(move => move.potId === `source-${id}` && move.pence < 0).reduce((sum, move) => sum - move.pence, 0)
+        const without = asks(preview({ ...second, draft: { ...second.draft!, answers: { ...second.draft!.answers, [row.key]: 'other' } } }).applied, id)
+        cardAsked++
+        if (!row.options.length) { untold++; expect(row.note).toMatch(/^North can’t tell/) }
+        // What's asked for falls by what the bank moved and nobody recorded, and by no more.
+        else if (row.answer === 'yes') { expect(asks(shown.applied, id)).toBeLessThan(without); expect(without - asks(shown.applied, id)).toBeLessThanOrEqual(sent) }
+        else expect(asks(shown.applied, id)).toBe(without)
+      }
+    } catch (error) { throw new Error(`seed ${seed}`, { cause: error }) }
+  }
+})
+it('met the hard ones in two goes', () => {
+  expect(linkedLate).toBeGreaterThan(SEEDS / 2)
+  expect([cardAsked > SEEDS / 5, untold > 0]).toEqual([true, true])
 })
 
 it('met the hard ones', () => {
