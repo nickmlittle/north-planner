@@ -285,6 +285,12 @@ export const leaveMove = (scope: HouseholdBudgetScope, transferId: string): Prom
 /** Finishes the move being made and starts no more of that list, whoever pressed for it. */
 export const pauseMoves = (scope: HouseholdBudgetScope, process: MoveProcess): Promise<AccountChange> => operate(scope, { action: 'pause', process }, data => data.paused === true ? done() : undefined, 'transfers')
 
+/** Lets North move money when this adult presses. Refused with `sign-in-again` unless they signed in to North within 10 minutes. */
+export const turnOnMoves = (scope: HouseholdBudgetScope): Promise<AccountChange> => operate(scope, { action: 'turn-on' }, data => data.on === true ? done() : undefined, 'transfers')
+export const turnOffMoves = (scope: HouseholdBudgetScope): Promise<AccountChange> => operate(scope, { action: 'turn-off' }, data => data.on === false ? done() : undefined, 'transfers')
+/** Turns it off for every adult. The next call to the bank isn't made. */
+export const stopMoves = (scope: HouseholdBudgetScope): Promise<AccountChange> => operate(scope, { action: 'stop' }, data => data.stopped === true ? done() : undefined, 'transfers')
+
 /** Whether this person is a household admin, who can unlink what a removed adult left linked. The server decides again when it's done. */
 export async function isHouseholdAdmin(scope: HouseholdBudgetScope): Promise<boolean> {
   if (!supabase) return false

@@ -11,13 +11,15 @@ export type Flow = 'sort' | 'moves' | 'payday' | 'transfers' | 'check' | 'questi
 export type SpendingSection = 'transactions'
 /** Settings' areas; `section` scrolls to one. */
 export type SettingsSection = 'household' | 'accounts' | 'cards' | 'rules' | 'account'
+/** What `section` can name in Settings: an area, or Moving money, which is part of Accounts & pots. */
+export type SettingsPlace = SettingsSection | 'moving-money'
 export type PlanDestination = { kind: 'account' | 'direct' | 'pot'; id: string }
 /** The URL selects a page or flow, with optional month, filters, focused transaction, bill or person.
  * Without an explicit month App resolves the appropriate month for the destination.
  */
-export type NavigationState = { view: PlannerView; month: string; monthGiven: boolean; section: SpendingSection | SettingsSection | null; pot: string | null; statement: string | null; transaction: string | null; flow: Flow | null; person: string | null; planDestination: PlanDestination | null }
+export type NavigationState = { view: PlannerView; month: string; monthGiven: boolean; section: SpendingSection | SettingsPlace | null; pot: string | null; statement: string | null; transaction: string | null; flow: Flow | null; person: string | null; planDestination: PlanDestination | null }
 const spendingSections: readonly SpendingSection[] = ['transactions']
-const settingsSections: readonly SettingsSection[] = ['household', 'accounts', 'cards', 'rules', 'account']
+const settingsSections: readonly SettingsPlace[] = ['household', 'accounts', 'moving-money', 'cards', 'rules', 'account']
 const MOVED_TO_PLAN = ['income', 'categories']
 const flows: readonly Flow[] = ['sort', 'moves', 'payday', 'transfers', 'check', 'questions', 'pay', 'explain', 'update', 'setup']
 const views: readonly string[] = ['home', 'month', 'plan', 'spending', 'settings', 'flow']
@@ -102,7 +104,7 @@ function parseLocation(params: URLSearchParams): Location {
     return flows.includes(flow as Flow) ? { ...none, view, flow: flow as Flow, person: params.get('person') || null, statement: flow === 'pay' ? params.get('statement') || null : null } : { ...none, view: 'home' }
   }
   if (view === 'settings' && MOVED_TO_PLAN.includes(section ?? '')) return { ...none, view: 'plan' }
-  if (view === 'settings') return { ...none, view, section: settingsSections.includes(section as SettingsSection) ? section as SettingsSection : null }
+  if (view === 'settings') return { ...none, view, section: settingsSections.includes(section as SettingsPlace) ? section as SettingsPlace : null }
   // Opening the app lands on Home. `pot` is the pot opened over it, so Back closes it.
   return { ...none, view: 'home', pot: view === 'home' ? params.get('pot') || null : null }
 }
@@ -138,7 +140,7 @@ export function navigateTo(next: Partial<NavigationState>, { replace = false, hi
     if (state.person) url.searchParams.set('person', state.person)
     if (state.flow === 'pay' && state.statement) url.searchParams.set('statement', state.statement)
   }
-  if (state.view === 'settings' && state.section && settingsSections.includes(state.section as SettingsSection)) url.searchParams.set('section', state.section)
+  if (state.view === 'settings' && state.section && settingsSections.includes(state.section as SettingsPlace)) url.searchParams.set('section', state.section)
   if (state.view === 'plan' && state.planDestination) url.searchParams.set('planDestination', `${state.planDestination.kind}:${state.planDestination.id}`)
   const target = `${url.pathname}${url.search}${url.hash}`
   // The same place with history state still moves (a Home task to an item while already on Plan); without, it’s a no-op.

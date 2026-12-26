@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useLayoutEffect, useState, useSyncExternalStore, type Dispatch, type SetStateAction } from 'react'
+import { lazy, Suspense, useEffect, useEffectEvent, useLayoutEffect, useState, useSyncExternalStore, type Dispatch, type SetStateAction } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import { householdReady, type BudgetDocument } from './domain/budgetDocument'
 import type { BudgetImpact } from './domain/budgetImpact'
@@ -41,7 +41,7 @@ import { connectable } from './domain/providers'
 import { list } from './formatting/list'
 import { clearSignedInNavigation, historyScope, restoreReturnRoute, scopedHistory } from './state/signedInNavigation'
 import { lazyPage } from './components/ui/lazyPage'
-import { navigateTo, parseNavigation, rewriteLegacyLink, spendingPot, spendingView, type NavDestination, type PlannerView, type SettingsSection } from './state/navigation'
+import { navigateTo, parseNavigation, rewriteLegacyLink, spendingPot, spendingView, type NavDestination, type PlannerView, type SettingsPlace } from './state/navigation'
 
 const Home = lazyPage(() => import('./pages/Home').then(module => module.Home))
 const PlanScreen = lazyPage(() => import('./pages/PlanScreen').then(module => module.PlanScreen))
@@ -238,7 +238,7 @@ function BudgetApp({ document, setDocument, status, error, email, onSignOut, his
       : !document.workflow.setupComplete
       ? <SetupWizard document={document} setDocument={setDocument} month={navigation.month} today={today} onFinish={() => navigateTo({ view: 'home' })} />
       : view === 'settings'
-      ? <Suspense fallback={loading()}><SettingsPage document={document} setDocument={setDocument} section={setupComplete ? navigation.section as SettingsSection | null : 'household'} onSelectSection={section => navigateTo({ view: 'settings', section })} onSetup={openSetup} setupComplete={setupComplete} today={today} status={status} warning={error} email={email} onSignOut={onSignOut}/></Suspense>
+      ? <Suspense fallback={loading()}><SettingsPage document={document} setDocument={setDocument} section={setupComplete ? navigation.section as SettingsPlace | null : 'household'} onSelectSection={section => navigateTo({ view: 'settings', section })} onSetup={openSetup} setupComplete={setupComplete} today={today} status={status} warning={error} email={email} onSignOut={onSignOut}/></Suspense>
       : view === 'home'
       ? <Suspense fallback={loading()}><Home document={document} setDocument={setDocument} month={navigation.month} onOpen={openFromHome} potId={navigation.pot} onPotChange={changeHomePot} fromFlow={visit.from === 'transfers' || visit.from === 'update' || visit.from === 'setup'}/></Suspense>
       : view === 'plan' ? planPage
@@ -254,7 +254,7 @@ function BudgetApp({ document, setDocument, status, error, email, onSignOut, his
       : flow === 'explain' ? <Suspense fallback={loading()}><ExplainPage document={document} setDocument={setDocument} today={today}/></Suspense>
       : flow === 'pay' ? <Suspense fallback={loading()}><PayPage document={document} setDocument={setDocument} statementKey={navigation.statement} today={today} onMove={() => openMoves('Pay')} onAnswer={personId => navigateTo({ view: 'flow', flow: 'questions', person: personId }, { historyState: { northBackTo: 'Pay' } })} onSort={openSort}/></Suspense>
       : flow === 'sort' ? <Suspense fallback={loading()}><SortPage document={document} setDocument={setDocument} onOpenCardSettings={() => navigateTo({ view: 'settings', section: 'cards' })} onOpenMonth={(pot, month) => openPot(pot, month)} onMoves={sorted => openMoves('Sort', sorted)}/></Suspense>
-      : flow === 'moves' ? <Suspense fallback={loading()}><MovesPage document={document} setDocument={setDocument} onDone={leaveMoves} onSettings={() => navigateTo({ view: 'settings', section: 'accounts' })} onOpenMonth={(pot, month) => openPot(pot, month)} today={today}/></Suspense>
+      : flow === 'moves' ? <Suspense fallback={loading()}><MovesPage document={document} setDocument={setDocument} onDone={leaveMoves} onSettings={() => navigateTo({ view: 'settings', section: 'moving-money' })} onOpenMonth={(pot, month) => openPot(pot, month)} today={today}/></Suspense>
       : flow === 'check' ? <Suspense fallback={loading()}><CheckPots document={document} setDocument={setDocument} person={navigation.person} onMoves={() => openMoves('Check pots')} onDone={leaveCheck} potId={typeof window.history.state?.northCheckPot === 'string' ? window.history.state.northCheckPot : null}/></Suspense>
       : spendingPage}
     {toast}
@@ -354,7 +354,9 @@ function SignedInApp({ session, generation }: { session: Session; generation: nu
   const [route, setRoute] = useState<HouseholdBudgetRoute | null>(null)
   const [lookup, setLookup] = useState(0)
   const [scope] = useState(() => historyScope(userId))
-  useEffect(() => restoreReturnRoute(), [])
+  // Once, as the tab opens: a sign-in it hears of later is another tab's to go back from.
+  const goBack = useEffectEvent(() => restoreReturnRoute(session.user.last_sign_in_at))
+  useEffect(() => goBack(), [])
   useEffect(() => {
     let active = true
     void getHouseholdBudgetRoute(userId).then(next => {

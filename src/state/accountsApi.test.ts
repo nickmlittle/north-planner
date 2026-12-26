@@ -1,5 +1,5 @@
 import { beforeEach, expect, it, vi } from 'vitest'
-import { approveAgain, checkConnection, connect, disconnect, endLinks, finishSetup, finishSignIn, isHouseholdAdmin, leaveMove, pauseMoves, readAccountRows, readSetup, refresh, resumeEverything, retryMove, saveSetupDraft, sendMoves, stopEverything, undoSetup } from './accountsApi'
+import { approveAgain, checkConnection, connect, disconnect, endLinks, finishSetup, finishSignIn, isHouseholdAdmin, leaveMove, pauseMoves, readAccountRows, readSetup, refresh, resumeEverything, retryMove, saveSetupDraft, sendMoves, stopEverything, stopMoves, turnOffMoves, turnOnMoves, undoSetup } from './accountsApi'
 
 const backend = vi.hoisted(() => ({ rpc: vi.fn(), from: vi.fn(), functions: { invoke: vi.fn() } }))
 vi.mock('./supabase', () => ({ supabase: backend }))
@@ -207,4 +207,16 @@ it('keeps the bank’s own moves behind each one, and North’s mark on those to
   if (read.kind !== 'loaded') throw new Error(read.kind)
   expect(read.transfers!.list[0]!.bankMoves).toEqual([{ sourceAccountId: 'account-1', providerId: 'tx-1' }])
   expect(read.moves.map(move => [move.byNorth, move.northHalf])).toEqual([[undefined, undefined], [true, undefined], [undefined, true]])
+})
+
+it('turns moving money on and off only on the server’s plain word', async () => {
+  const invoke = backend.functions.invoke, calls = [[turnOnMoves, 'turn-on', { on: true }, { on: false }], [turnOffMoves, 'turn-off', { on: false }, { on: true }], [stopMoves, 'stop', { stopped: true }, { stopped: false }]] as const
+  for (const [call, action, yes, no] of calls) {
+    invoke.mockResolvedValue(ok(yes))
+    await expect(call(scope)).resolves.toEqual({ kind: 'done' })
+    expect(invoke).toHaveBeenLastCalledWith('transfers', { body: { ...sent, action } })
+    for (const answer of [no, {}]) { invoke.mockResolvedValue(ok(answer)); await expect(call(scope)).resolves.toEqual({ kind: 'failed' }) }
+  }
+  invoke.mockResolvedValue(ok({ refused: 'sign-in-again' }))
+  await expect(turnOnMoves(scope)).resolves.toEqual({ kind: 'refused', reason: 'sign-in-again' })
 })
