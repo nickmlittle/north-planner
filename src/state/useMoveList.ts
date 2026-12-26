@@ -19,11 +19,11 @@ export type PressOutcome =
   | { kind: 'one-is-yours'; only: boolean }
   | { kind: 'already-moving'; /** The server can't say which. */ wait?: true }
   /** More than is left for the day, together. */
-  | { kind: 'over-day' }
+  | { kind: 'over-day'; some?: true }
   /** It was turned off, by either adult, before the press arrived. */
-  | { kind: 'off' }
+  | { kind: 'off'; some?: true }
   /** The server won't move money for this viewer now. */
-  | { kind: 'unavailable' }
+  | { kind: 'unavailable'; some?: true }
   /** The bank's record hasn't settled what happened to this much. */
   | { kind: 'not-yet'; pence: number; /** It can't be left yet, by this button. */ leaving?: string }
   /** No answer, so it can't be known whether it started. */
@@ -50,7 +50,7 @@ const isSeen = () => window.document.visibilityState !== 'hidden'
 type Told = PressOutcome | { kind: 'changed-since'; ids: string[] } | { kind: 'lost'; ids: string[]; retry?: true }
 export const wait = (ms: number) => new Promise(resolve => { setTimeout(resolve, ms) })
 
-export const told = (reason: string | undefined): PressOutcome => reason === 'over-day-limit' ? { kind: 'over-day' } : reason === 'out-of-date' ? { kind: 'not-reached', some: false } : reason === 'off' || reason === 'stopped' ? { kind: 'off' } : { kind: 'unavailable' }
+export const told = (reason: string | undefined): Extract<PressOutcome, { kind: 'over-day' | 'not-reached' | 'off' | 'unavailable' }> => reason === 'over-day-limit' ? { kind: 'over-day' } : reason === 'out-of-date' ? { kind: 'not-reached', some: false } : reason === 'off' || reason === 'stopped' ? { kind: 'off' } : { kind: 'unavailable' }
 /** What to say, by what the rows show now. */
 function readOutcome(told: Told | undefined, list: readonly Transfer[]): PressOutcome | undefined {
   if (told?.kind === 'changed-since') { const by = list.filter(row => !told.ids.includes(row.id)).at(-1)?.adultId; return { kind: 'changed', ...by ? { by } : {} } }

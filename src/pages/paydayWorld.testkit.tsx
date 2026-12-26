@@ -45,6 +45,7 @@ export function paydayWorld(first: BudgetDocument = paydayBudget()) {
     linked: new Set(first.budget.pots.filter(pot => pot.accountId in MAIN).map(pot => pot.id)), countsFrom: {} as Record<string, string>, moves: [] as MoveRow[], made: [] as Made[], turns: [] as Turn[],
     /** The move North's bank really made for each ID, and every ID sent that no saved list had. */
     done: [] as { id: string; key: string; pence: number }[], unlisted: [] as string[], /** The bank takes its time to show what North made. */ isSlow: false,
+    perDayPence: 5000000, /** Why it moves nothing for anyone now. */ no: undefined as 'off' | 'unavailable' | 'out-of-date' | undefined,
     /** The saved row each ID was sent for: its month, its list and its step. */
     rowOf: new Map<string, string>(),
   }
@@ -81,6 +82,8 @@ export function paydayWorld(first: BudgetDocument = paydayBudget()) {
       const known = server.made.filter(row => moves.some(move => move.id === row.id))
       if (known.length) return known.length === moves.length && known.every(row => row.adultId === scope.adultId) ? { kind: 'done' } : refused('invalid')
       if (drawn.seen !== server.made.length || !isStillSo(drawn)) return refused('changed')
+      if (server.no) return refused(server.no)
+      if ([...server.made.filter(row => row.triedAt), ...moves].reduce((total, row) => total + row.pence, 0) > server.perDayPence) return refused('over-day-limit')
       if (moves.some((move, index) => moves.slice(0, index).some(other => other.from.sourceId === move.from.sourceId && other.to.sourceId === move.to.sourceId))) return refused('already-moving')
       if (moves.some(({ from, to, pence }) => !server.linked.has(potOf({ from, to })) || server.made.some(row => !isOver(row) && potOf(row) === potOf({ from, to }) && (row.pence === pence || row.from.kind === from.kind)))) return refused('already-moving')
       for (const move of moves) { const row = listed(move); if (row) server.rowOf.set(move.id, row); else server.unlisted.push(move.id) }
@@ -101,7 +104,7 @@ export function paydayWorld(first: BudgetDocument = paydayBudget()) {
       accounts: mine.map(id => ({ id: MAIN[id], provider: 'made-up', connectionId: 'of-ada', kind: 'current', currency: 'GBP', joint: id === 'joint', closed: false, ...id === 'monzo' ? { ownerAdultId: 'ada' } : {} })),
       pots: inMine.map(pot => ({ id: `at-${pot.id}`, accountId: MAIN[pot.accountId as Main], provider: 'made-up', closed: false, spentFromDirectly: false, unexplainedPence: 0, ...server.linked.has(pot.id) ? { northPotId: pot.id, countsFrom: server.countsFrom[pot.id] ?? '2026-12-01T09:00:00.000Z', movedBeforePence: 0, heldAtStartPence: 0 } : {} })),
       readings: [...mine.map(id => reading('account', MAIN[id], server.main[id])), ...inMine.map(pot => reading('pot', `at-${pot.id}`, server.pots[pot.id]!))], moves: server.moves.filter(({ providerId }) => !server.made.some(row => row.state === 'confirming' && row.bankMoves.some(move => move.providerId === providerId))).map(row => ({ ...row })),
-      transfers: { onAdultIds: ['ada', 'ben'], perMovePence: 1000000, perDayPence: 5000000, usedTodayPence: 0, seen: server.made.length, record: record(), list: server.made.map(row => ({ ...row, canRetry: row.state === 'failed' && row.adultId === scope.adultId, canLeave: row.state === 'failed' && Date.now() - row.triedAt! >= 600_000 })) },
+      transfers: { onAdultIds: ['ada', 'ben'], perMovePence: 1000000, perDayPence: server.perDayPence, usedTodayPence: 0, seen: server.made.length, record: record(), list: server.made.map(row => ({ ...row, canRetry: row.state === 'failed' && row.adultId === scope.adultId, canLeave: row.state === 'failed' && Date.now() - row.triedAt! >= 600_000 })) },
     } as unknown as AccountRows
   }
 

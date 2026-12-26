@@ -79,7 +79,9 @@ export function usePaydayMoves(document: BudgetDocument, setDocument: Dispatch<S
     const due = drawn.current.offer(part)!.moves, idle = async () => { while (alive.current && drawn.current.transfers!.list.some(row => row.state === 'moving')) { await wait(LOOK_MS); await readBack() } }
     // With no answer, the moves themselves may show that it was heard.
     const lost = async (ids: string[]): Promise<PressOutcome | undefined> => { await bank!.reload(); return (await now()).transfers?.list.some(row => ids.includes(row.id) && row.state !== 'failed') ? undefined : { kind: 'no-answer' } }
-    let some: { some?: true } = {}
+    // Taken on by the server isn't moved yet: only the rows say what went, once they're read after it.
+    const sent = new Set<string>(), rest = () => drawn.current.transfers?.list.some(row => sent.has(row.id) && row.state !== 'failed' && row.state !== 'not-moved') ? { some: true as const } : {}
+    const refused = (reason: string | undefined): PressOutcome => reason === 'changed' ? { kind: 'changed', ...rest() } : { ...told(reason), ...rest() }
     // One at a time, each once nothing else is being moved, as the server looks at all of them before it tries one.
     for (const { transfer } of due.filter(move => move.is === 'refused')) {
       await idle()
@@ -89,8 +91,8 @@ export function usePaydayMoves(document: BudgetDocument, setDocument: Dispatch<S
       const answer = await retryMove(scope!, transfer!.id, { seen: at!.seen, record: at!.record, revision: saved })
       if (answer.kind === 'failed') return lost([transfer!.id])
       await readBack()
-      if (answer.kind === 'refused') return answer.reason === 'changed' ? { kind: 'changed', ...some } : told(answer.reason)
-      some = { some: true }
+      if (answer.kind === 'refused') return refused(answer.reason)
+      sent.add(transfer!.id)
     }
     // All the rest at once, but for a second between the same two places: the server refuses that until the first is settled.
     const until = Date.now() + PAIR_MS, isSame = (a: Pick<Transfer, 'from' | 'to'>, b: SavedMove) => a.from.sourceId === b.from.sourceId && a.to.sourceId === b.to.sourceId
@@ -100,13 +102,14 @@ export function usePaydayMoves(document: BudgetDocument, setDocument: Dispatch<S
       left = left.filter(row => all.some(move => move.is === 'todo' && !move.transfer && move.saved?.id === row.id))
       const sending = left.filter((row, index) => !isHeld(row, 'confirming', 'unsure', 'failed') && !left.slice(0, index).some(first => isSame(first, row)))
       if (!sending.length && alive.current && Date.now() < until && left.some(row => isHeld(row, 'confirming'))) { await wait(LOOK_MS); await readBack(); continue }
-      if (!alive.current || revision === undefined || !sending.length) return some.some || !left.some(row => isHeld(row, 'confirming', 'unsure')) ? undefined : { kind: 'already-moving', wait: true }
+      if (!alive.current || revision === undefined || !sending.length) return sent.size || !left.some(row => isHeld(row, 'confirming', 'unsure')) ? undefined : { kind: 'already-moving', wait: true }
       const answer = await sendMoves(scope!, 'payday', { seen: at!.seen, record: at!.record, revision }, sending)
       if (answer.kind === 'failed') return lost(sending.map(({ id }) => id))
       if (answer.kind === 'refused' && answer.reason === 'changed') await editing!.reread?.()
       await readBack()
-      if (answer.kind === 'refused') return answer.reason === 'changed' ? { kind: 'changed', ...some } : answer.reason === 'already-moving' ? some.some ? undefined : { kind: 'already-moving', wait: true } : told(answer.reason)
-      some = { some: true }; left = left.filter(row => !sending.includes(row))
+      if (answer.kind === 'refused') return answer.reason !== 'already-moving' ? refused(answer.reason) : sent.size ? undefined : { kind: 'already-moving', wait: true }
+      for (const { id } of sending) sent.add(id)
+      left = left.filter(row => !sending.includes(row))
     }
     return undefined
   }

@@ -274,6 +274,37 @@ describe('what a press says', () => {
     press(at, 'Your pots'); await world.pass(20_000)
     expect(world.server.done).toHaveLength(4)
   })
+  it.each([
+    ['over-day-limit', 'The rest is more than you can move today, so it didn’t move.'],
+    ['off', 'Moving money has been turned off, so the rest didn’t move.'],
+    ['unavailable', 'North can’t move money for you right now, so the rest didn’t move. Copy this, or come back later.'],
+    ['out-of-date', 'Made-up bank couldn’t be reached, so the rest didn’t move. Try again.'],
+  ] as const)('says only the rest didn’t move when the second part of a press is refused: %s', async (reason, text) => {
+    const { world, at } = await ready(twoIntoCourse())
+    if (reason === 'over-day-limit') world.server.perDayPence = 191000
+    press(at, 'Your pots'); await world.pass(3500); if (reason !== 'over-day-limit') world.server.no = reason
+    await world.pass(20_000)
+    expect(times(world)).toEqual({ 'into course': 1, 'into contractor': 1, 'into fun': 1 })
+    expect(says(at, 'Your pots')).toBe(text)
+    expect(button(at, 'Your pots')).toBe('Move £30.00')
+    // Pressed again, nothing at all has moved for that press.
+    press(at, 'Your pots'); await world.pass(20_000)
+    expect(says(at, 'Your pots')).toMatch(reason === 'over-day-limit' ? /^That’s more than you can move today, so nothing moved\.$/ : /so (nothing moved|this press moved nothing)\./)
+    expect(world.server.done).toHaveLength(3)
+  })
+  it('says the same when a move tried again went and the rest was refused', async () => {
+    const { world, at } = await ready(twoIntoCourse())
+    world.server.turns = ['refused']; press(at, 'Your pots'); await world.pass(20_000)
+    press(at, 'Your pots'); await world.pass(700); world.server.no = 'unavailable'; await world.pass(20_000)
+    expect(times(world)).toMatchObject({ 'into course': 1 })
+    expect(says(at, 'Your pots')).toBe('North can’t move money for you right now, so the rest didn’t move. Copy this, or come back later.')
+  })
+  it('says nothing moved when the first part was taken on but none of it went', async () => {
+    const { world, at } = await ready(plan('fun', item => { item.destination = { kind: 'pot', potId: 'course' } })(plan('gym', item => { item.destination = { kind: 'pot', potId: 'course' } })(paydayBudget())))
+    world.server.turns = ['stops']; press(at, 'Your pots'); await world.pass(1500); world.server.no = 'unavailable'; await world.pass(20_000)
+    expect(world.server.done).toEqual([])
+    expect(says(at, 'Your pots')).toMatch(/so this press moved nothing\./)
+  })
   it('says nothing about a lost answer once the move shows, first time or tried again', async () => {
     const { world, at } = await ready()
     world.server.turns = ['refused']; press(at, 'Your pots'); await world.pass(20_000)
