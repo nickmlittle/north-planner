@@ -334,8 +334,9 @@ const funded = (state: Omit<PaydayState, 'olderUnticked'>) => {
 /**
  * Whether a payday has a move never made that was already one of its moves when the pay came. North doesn't save when an
  * item was added or changed, and one changed part-way through a month changes from that month, so it counts only what it
- * can be sure of: a move the month before had too, for items paid into the same place in both, or one in a list North
- * saved. A finished payday is then never opened again by changing or adding to the plan.
+ * can be sure of: a move the month before had too, both in its whole plan and for items paid into the same place in both,
+ * or one in a list North saved. Changing the plan then doesn't open a finished payday again, but for a change made to
+ * this month before its moves were and put back after: nothing saved tells that from a month like the one before.
  */
 function hasNeverMade(document: BudgetDocument, { month, people, joint }: Omit<PaydayState, 'olderUnticked'>): boolean {
   const never = [...people.flatMap(row => row.steps), ...joint.steps].filter(step => !step.ticked).map(step => step.id)
@@ -346,8 +347,11 @@ function hasNeverMade(document: BudgetDocument, { month, people, joint }: Omit<P
     const was = detailsAt(item, before), is = detailsAt(item, month)
     return !!was && !!is && sameValue(was.destination, is.destination)
   })
-  const [then, now] = [before, month].map(row => new Set(paydaySteps(monthPaydayPlans({ ...document, budget: { ...document.budget, items } }, row).plans).map(step => step.key)))
-  return never.some(key => then!.has(key) && now!.has(key))
+  // Ticks say whether a month's joint moves are the household's or each person's own, so both are worked out with this month's.
+  const own = document.ticks?.[month] ?? {}, ticks = { [before]: own, [month]: own }
+  const keysOf = (row: string, of: typeof items) => new Set(paydaySteps(monthPaydayPlans({ ...document, ticks, budget: { ...document.budget, items: of } }, row).plans).map(step => step.key))
+  const sure = [keysOf(before, document.budget.items), keysOf(before, items), keysOf(month, items)]
+  return never.some(key => sure.every(keys => keys.has(key)))
 }
 
 /** Whether the payday after a month's has begun: the first day the next pay lands for anyone with moves in either. */

@@ -147,6 +147,24 @@ it('doesn’t bring a finished payday back when a new price turns a send between
   expect(tasks(document, '2027-01-10')).toEqual([])
 })
 
+it.each<[string, (document: BudgetDocument) => BudgetDocument]>([
+  ['an item is removed', document => ({ ...document, budget: updateBudgetAtMonth(document.budget, MONTH, items => items.filter(item => item.id !== 'phone')) })],
+  ['an item goes somewhere else', document => fromJanuary(document, 'phone', { destination: { kind: 'account', accountId: 'pay' } })],
+])('nor when %s and that turns it round', (_, change) => {
+  const document = change(tick(netted(), () => true))
+  expect(steps(document).map(step => step.key)).toContain('ben:fund:pay')
+  expect(tasks(document, '2027-01-10')).toEqual([])
+  expect(canSend(document, MONTH, 'ben', '2027-01-10')).toBe(false)
+})
+
+it('keeps the joint moves when December was ticked with each person moving their own share', () => {
+  const made = tick(netted(), step => step.personId !== 'household')
+  const document = { ...made, ticks: { ...made.ticks, '2026-12': { 'ada:move:rent': { amountPence: 60000, at: '2026-11-24T09:00:00.000Z' } } } }
+  // That month's moves are each person's, and this month's are the household's.
+  expect(paydaySteps(monthPaydayPlans(document, '2026-12').plans).map(step => step.key)).not.toContain('household:move:rent')
+  expect(tasks(document, '2027-01-02')).toEqual([`joint:${MONTH}`])
+})
+
 it.each<[string, Partial<BudgetItem>]>([
   ['fixed amounts go up', { entryAmountPence: 105000, amountPence: 105000, contributions: [{ personId: 'ada', amountPence: 65000 }, { personId: 'ben', amountPence: 40000 }] }],
   ['it’s split another way', { funding: 'proportional', contributions: undefined }],
