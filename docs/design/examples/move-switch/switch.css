@@ -1,0 +1,50 @@
+/* Turning on moving money: what the other examples don't draw yet. */
+
+/* ——— Settings, as the app lays it out: section names at the side on desktop, a way back on the phone ——— */
+.settings { display: grid; gap: var(--space-4); width: 100%; max-width: 744px; margin-inline: auto; }
+.settings__nav a { display: flex; align-items: center; min-height: var(--target); padding-inline: var(--space-3); border-radius: var(--radius-control); font-weight: 600; text-decoration: none; }
+.settings__nav a[aria-current="page"] { background: var(--surface); }
+.settings__nav { display: none; }
+.settings__section { display: grid; gap: var(--space-6); min-width: 0; }
+.settings .connection { max-width: none; }
+.settings .connection h3 { margin: 0; }
+.settings .connection .connection + .connection { margin-block-start: var(--space-3); }
+@media (min-width: 768px) {
+  .settings__layout { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: var(--space-6); align-items: start; }
+  .settings__nav { display: grid; gap: 2px; }
+  .settings .crumbs { display: none; }
+}
+
+/* A notice, as the app draws it. */
+.notice { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); padding: var(--space-3) var(--space-4); border: 1px solid var(--status-attention); border-radius: var(--radius-card); background: var(--surface); }
+.notice svg { color: var(--status-attention); }
+.notice p { flex: 1 1 240px; }
+
+/* ——— Moving money: a row for each adult ——— */
+.moving { display: grid; gap: var(--space-3); scroll-margin-block-start: var(--space-4); }
+.moving p { text-wrap: pretty; }
+.moving .card li { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); min-height: 60px; padding: var(--space-2) var(--card-padding-inline); }
+.moving .card li + li { border-top: var(--hairline) solid var(--divider); }
+.moving .card li > span { display: grid; min-width: 0; }
+.moving .card strong { font-weight: 600; }
+.moving .card .button { flex: none; }
+.wrong { display: flex; gap: var(--space-2); font-weight: 600; color: var(--status-attention); text-wrap: pretty; }
+.wrong svg { height: var(--body-line); }
+
+/* ——— What it allows, in the sheet ——— */
+.sheet .terms { display: grid; gap: var(--space-4); }
+.sheet .terms > div { padding: 0; border: 0; }
+.sheet .terms dd { margin-block-start: 0; text-wrap: pretty; }
+/* A confirmation's two buttons share one line on the phone, and the filled one takes what's left. */
+.sheet__foot { flex-wrap: nowrap; }
+.sheet__foot .button--quiet { flex: none; margin-block: 0; }
+@media (max-width: 767px) { .sheet { width: 100%; margin-block-end: 0; } .sheet__foot .button--primary { flex: 1; } }
+
+/* ——— Signing in again, with the ways North's sign-in has ——— */
+.sign-in { display: grid; gap: var(--space-3); }
+.sign-in .button { width: 100%; margin: 0; }
+.sheet__head .button--icon { width: var(--target); margin-inline: 0; }
+.sheet__head .button--icon { flex: none; }
+.keep { display: grid; }
+.keep label { display: flex; align-items: center; gap: var(--space-2); min-height: var(--target); }
+.keep input { width: 20px; height: 20px; margin: 0; accent-color: var(--ink); }

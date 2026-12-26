@@ -27,6 +27,7 @@ it('parses each destination and its details', () => {
   expect(parseNavigation('?view=spending&section=transactions&pot=groceries')).toMatchObject({ section: 'transactions', pot: 'groceries' })
   expect(parseNavigation('?view=settings')).toMatchObject({ view: 'settings', section: null })
   expect(parseNavigation('?view=settings&section=cards')).toMatchObject({ view: 'settings', section: 'cards' })
+  expect(parseNavigation('?view=settings&section=moving-money')).toMatchObject({ view: 'settings', section: 'moving-money' })
   expect(parseNavigation('?view=spending&month=2026-13')).toMatchObject({ month: currentMonth(), monthGiven: false })
 })
 

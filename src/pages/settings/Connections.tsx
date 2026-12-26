@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useEffectEvent, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useEffectEvent, useRef, useState, type ReactNode } from 'react'
 import { ConfirmDialog } from '../../components/ConfirmDialog'
 import { FieldError, ListRow, Notice, Section } from '../../components/ui'
 import type { BudgetDocument } from '../../domain/budgetDocument'
@@ -22,6 +22,7 @@ import { useSaveLanded } from '../../state/sharedRecovery'
 import { useUndoSetup } from '../../state/useUndoSetup'
 import { budgetCollator, shortAccountLabels } from '../budgetLabels'
 import { UndoSetup } from '../setup/UndoSetup'
+import { MovingMoney } from './MovingMoney'
 import './settings.css'
 
 /** Opens setting up a bank: this provider, or this connection to approve again. With neither, wherever it was left. */
@@ -34,13 +35,17 @@ type Props = {
   offered: string
   notify: (message: string) => void
   onSetup: OpenSetup
+  /** The signed-in person's. */
+  email?: string
+  /** Opened at Moving money, which is under the connections. */
+  toMovingMoney?: boolean
 }
 
 const day = (time: string) => longDay(localDate(new Date(time)))
 const amount = ({ pence, currency }: ReadingRow) => new Intl.NumberFormat('en-GB', { style: 'currency', currency }).format(pence / 100)
 
 /** Settings › Accounts & pots › Connections: what North reads from a bank by itself, and how to start, check and end it. */
-export function Connections({ document, scope, offered, notify, onSetup }: Props) {
+export function Connections({ document, scope, offered, notify, onSetup, email, toMovingMoney = false }: Props) {
   const [rows, setRows] = useState<AccountRowsRead>()
   const [ending, setEnding] = useState<AccountConnection>()
   const [unlinking, setUnlinking] = useState<Leftover>()
@@ -52,12 +57,22 @@ export function Connections({ document, scope, offered, notify, onSetup }: Props
   const [busy, setBusy] = useState(false)
   const bank = useBank(), saveLanded = useSaveLanded(), here = useSharedEditing()?.activeAdultIds
 
-  const load = useCallback(async () => { setRows(await readAccountRows(scope)) }, [scope])
+  const asked = useRef(0), answered = useRef(0)
+  const load = useCallback(async () => {
+    const ask = asked.current += 1, next = await readAccountRows(scope)
+    // One overtaken by a later answer could say moving money is still on. One that isn't is shown, in case the later read never answers.
+    if (ask > answered.current) { answered.current = ask; setRows(next) }
+    return next
+  }, [scope])
+  // Rows kept on the device say who had it on before, so what is read next is heard even if it's the same.
+  const elsewhere = bank?.rows?.transfers, onElsewhere = elsewhere?.kept ? undefined : elsewhere?.onAdultIds.join()
+  // The other adult turned moving money on or off, or this one did on another device. A read still on its way may be from before that.
+  const hear = useEffectEvent((on: string) => { if (asked.current !== answered.current || rows?.kind === 'loaded' && rows.transfers?.onAdultIds.join() !== on) void load() })
+  useEffect(() => { if (onElsewhere !== undefined) hear(onElsewhere) }, [onElsewhere])
   const openSetup = useEffectEvent(() => onSetup({}))
   useEffect(() => {
     // Someone just back from the bank goes on with what they were doing, which finishes the sign-in.
     if (isBackFromBank()) { openSetup(); return }
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- the rows arrive after the request
     void load()
     // They may have signed in at the bank in another browser, as an iPhone does from the Home Screen.
     const onReturn = () => { if (window.document.visibilityState === 'visible') void load() }
@@ -66,7 +81,7 @@ export function Connections({ document, scope, offered, notify, onSetup }: Props
   }, [load])
 
   /** After a change: the list here, and what the rest of North draws from. */
-  const loadAll = async () => { await Promise.all([load(), bank?.reload()]) }
+  const loadAll = async () => (await Promise.all([load(), bank?.reload()]))[0]
 
   /** One thing at a time. What it returns is the problem to show, if there is one. */
   const act = async (work: () => Promise<string | undefined>) => {
@@ -77,9 +92,10 @@ export function Connections({ document, scope, offered, notify, onSetup }: Props
   }
 
   if (!rows) return null
-  if (rows.kind === 'failed') return <Section title="Connections">
+  const movingMoney = <MovingMoney key="moving-money" rows={rows} document={document} scope={scope} email={email} arrived={toMovingMoney} notify={notify} reread={loadAll}/>
+  if (rows.kind === 'failed') return <><Section key="connections" title="Connections">
     <Notice tone="critical" actions={<button type="button" className="button button--outline" onClick={() => { void load() }}>Try again</button>}>North can’t show your connections right now.</Notice>
-  </Section>
+  </Section>{movingMoney}</>
 
   const name = (adultId?: string) => document.household.adults.find(adult => adult.id === adultId)?.name.trim() || 'Unnamed adult'
   const live = rows.connections.filter(row => row.state !== 'ended')
@@ -129,7 +145,8 @@ export function Connections({ document, scope, offered, notify, onSetup }: Props
   /** Nothing the bank said meanwhile was heard, so it's asked straight away. */
   const startAgain = async () => { if (await change(() => resumeEverything(scope))) void checkNow() }
 
-  return <Section title="Connections">
+  const on = rows.transfers?.onAdultIds ?? [], alone = document.household.adults.filter(adult => !here || here.includes(adult.id)).length < 2
+  return <><Section key="connections" title="Connections">
     <div className="settings-connections">
       {unconfirmed && <Notice tone="warning">Disconnected here, but {unconfirmed} didn’t confirm. You can also remove North in the {unconfirmed} app.</Notice>}
       {problem && <FieldError alert>{problem}</FieldError>}
@@ -138,14 +155,14 @@ export function Connections({ document, scope, offered, notify, onSetup }: Props
       </Notice>}
       {!live.length && !rows.stopped && <p className="settings-lead">North can read balances and pot moves from your bank, so you don’t have to type them.</p>}
       {live.map(connection => <Connected key={connection.id} connection={connection} rows={rows} document={document} scope={scope} name={name(connection.adultId)} outcome={outcomes[connection.id]} busy={busy}
-        onChanged={load} onCheck={() => { void checkNow() }} onDisconnect={() => setEnding(connection)} onUnlink={setClosing} onSetup={onSetup}/>)}
+        onChanged={async () => { await load() }} onCheck={() => { void checkNow() }} onDisconnect={() => setEnding(connection)} onUnlink={setClosing} onSetup={onSetup}/>)}
       {leftBehind(rows, here).map(left => <LeftBehind key={`${left.adultId}:${left.provider}`} left={left} document={document} scope={scope} name={name(left.adultId)} busy={busy} onUnlink={() => setUnlinking(left)}/>)}
       {(offers.length > 0 || (live.length > 0 && !rows.stopped)) && <div className="settings-toolbar-actions">
         {offers.map(provider => <button key={provider.id} type="button" className="button button--outline" onClick={() => onSetup({ provider: provider.id })}>Connect {provider.name}</button>)}
         {live.length > 0 && !rows.stopped && <button type="button" className="button button--quiet" disabled={busy} onClick={() => setStopping(true)}>Stop everything</button>}
       </div>}
     </div>
-    {ending && <Disconnect name={providerFor(ending.provider).name} onCancel={() => setEnding(undefined)} onConfirm={deleteData => { void end(ending, deleteData) }}/>}
+    {ending && <Disconnect name={providerFor(ending.provider).name} isMoving={on.includes(ending.adultId)} onCancel={() => setEnding(undefined)} onConfirm={deleteData => { void end(ending, deleteData) }}/>}
     {unlinking && <ConfirmDialog title={`Unlink ${name(unlinking.adultId)}’s pots?`} confirmLabel="Unlink" onCancel={() => setUnlinking(undefined)} onConfirm={() => {
       setUnlinking(undefined)
       void act(async () => { const failed = await unlink(linksOf(unlinking.accounts, unlinking.pots), 'they’re still linked'); await loadAll(); return failed })
@@ -159,15 +176,17 @@ export function Connections({ document, scope, offered, notify, onSetup }: Props
       <p>It’s closed at {closing.bank}, so it goes back to a balance you type, starting from nothing. Nothing already done is lost.</p>
     </ConfirmDialog>}
     {stopping && <ConfirmDialog title="Stop all bank updates?" confirmLabel="Stop everything" onCancel={() => setStopping(false)} onConfirm={() => { setStopping(false); void change(() => stopEverything(scope)) }}>
-      <p>Stops all bank updates for both of you. Links and balances already read are kept.</p>
+      <p>Stops all bank updates{alone ? '' : ' for both of you'}. Links and balances already read are kept.</p>
+      {on.length > 0 && <p>It also turns off moving money{alone ? '' : ' for both of you'}. Starting updates again doesn’t turn it back on.</p>}
     </ConfirmDialog>}
-  </Section>
+  </Section>{movingMoney}</>
 }
 
-function Disconnect({ name, onCancel, onConfirm }: { name: string; onCancel: () => void; onConfirm: (deleteData: boolean) => void }) {
+function Disconnect({ name, isMoving, onCancel, onConfirm }: { name: string; /** They have moving money on. */ isMoving: boolean; onCancel: () => void; onConfirm: (deleteData: boolean) => void }) {
   const [deleting, setDeleting] = useState(false)
   return <ConfirmDialog title={`Disconnect ${name}?`} confirmLabel="Disconnect" onCancel={onCancel} onConfirm={() => onConfirm(deleting)}>
     <p>North’s access ends now, your pots go back to balances you type and moves you tick, and nothing already done is lost.</p>
+    {isMoving && <p>It also turns off moving money for you.</p>}
     <fieldset className="settings-connection-choice">
       <legend className="visually-hidden">What North has read</legend>
       <label><input type="radio" name="fetched" checked={!deleting} onChange={() => setDeleting(false)}/>Keep what North has read</label>
