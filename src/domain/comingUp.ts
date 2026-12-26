@@ -4,7 +4,7 @@ import { unpaidClosedBills } from './householdState'
 import { accountSide, potSide, type Side } from './ownership'
 import { potDetail } from './potDetail'
 import { arrivalDate, payState } from './payConfirmation'
-import { stepsBehind } from './sectionsModel'
+import { paydayPassed } from './sectionsModel'
 import { monthBills, nextPayLands } from './recurringBills'
 import { formatMonth } from '../formatting/month'
 
@@ -31,8 +31,7 @@ export type ComingUpRow = {
 
 /**
  * One row per adult for their next pay that still needs them, if it lands by the end of this month: months already
- * confirmed are skipped, and so are months behind us (the payday tasks' `stepsBehind`: landed 7 days ago, or the next
- * month's pay has). A late pay still being asked about keeps its row. Yours is named "Your pay" and is the only one `editable`.
+ * confirmed are skipped, and so are months behind us, as the payday tasks have them (`paydayPassed`). A late pay still being asked about keeps its row. Yours is named "Your pay" and is the only one `editable`.
  */
 function payRows(document: BudgetDocument, today: string, person: string): ComingUpRow[] {
   const calendar = monthOf(today)
@@ -40,9 +39,7 @@ function payRows(document: BudgetDocument, today: string, person: string): Comin
   const months = [-1, 0, 1, 2].map(step => shiftMonth(calendar, step))
   const needing = (id: string) => months.find(month => {
     const landed = arrivalDate(document, month, id)
-    if (!landed || payState(document, month, id, today) === 'confirmed') return false
-    const next = arrivalDate(document, shiftMonth(month, 1), id)
-    return !stepsBehind(landed, next && next <= today ? next : undefined, today)
+    return !!landed && payState(document, month, id, today) !== 'confirmed' && !paydayPassed(document, month, id, today)
   })
   return document.household.adults.flatMap(adult => {
     const month = needing(adult.id)

@@ -59,10 +59,13 @@ describe('Home', () => {
     const { lead } = focusOf(makeUsual(paid(liveOnExample(), 560000), ['ada'])).focus
     expect(lead).toMatchObject({ kind: 'task', task: { kind: 'extra-moves' } })
   })
-  it('asks for the amount when the pay was confirmed without one, only while that payday is recent', () => {
+  it('asks for the amount when the pay was confirmed without one, only while that payday is', () => {
     expect(extraTask(paid(liveOnExample()))).toMatchObject({ title: 'How much came in?', meta: 'You live on £3,100.00' })
     expect(extraTask(liveOnExample())).toBeUndefined()
-    expect(extraTask(paid(liveOnExample()), 'ada', '2027-01-20')).toBeUndefined()
+    // For as long as its moves are still to make, then for its first week.
+    expect(extraTask(paid(liveOnExample()), 'ada', '2027-01-20')).toBeDefined()
+    expect(extraTask(makeUsual(paid(liveOnExample())), 'ada', '2027-01-20')).toBeUndefined()
+    expect(extraTask(paid(liveOnExample()), 'ada', '2027-02-10')).toBeUndefined()
   })
   it('says a low payday makes your pay up', () => {
     expect(extraTask(paid(liveOnExample(), 275000))).toMatchObject({ title: 'Make up your pay', meta: '2 moves to make' })

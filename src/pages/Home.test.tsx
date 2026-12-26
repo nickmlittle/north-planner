@@ -60,7 +60,9 @@ const renderHome = (document: BudgetDocument, today = '2026-11-11') => {
 /** Desktop: secondary buttons on every task (jsdom has no matchMedia, so tests get phones unless this stubs it). */
 const desktop = () => vi.stubGlobal('matchMedia', vi.fn().mockReturnValue({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() }))
 /** Tick every payday step of a month, as Month would. */
-const tickMonth = (document: BudgetDocument, forMonth: string): BudgetDocument => ({ ...document, ticks: { ...document.ticks, [forMonth]: Object.fromEntries(paydaySteps(monthPaydayPlans(document, forMonth).plans).map(step => [step.key, { amountPence: step.amountPence, at: '2026-11-30T19:00:00Z' }])) } })
+const tickMonth = (document: BudgetDocument, forMonth: string, at = '2026-11-30T19:00:00Z'): BudgetDocument => ({ ...document, ticks: { ...document.ticks, [forMonth]: Object.fromEntries(paydaySteps(monthPaydayPlans(document, forMonth).plans).map(step => [step.key, { amountPence: step.amountPence, at }])) } })
+/** The household with November's payday done, on the day the pay landed. */
+const settled = () => tickMonth(seed(), month, '2026-10-28T19:00:00Z')
 /** The one dark card (or, on a quiet day, its line of words). */
 const status = () => screen.getByRole('region', { name: 'Next' })
 /** Phones: every to-do in one list under the card. */
@@ -81,7 +83,7 @@ const allTasks = () => {
 /** A task's row or card, wherever it is. */
 const todo = (text: string | RegExp) => screen.getByText(text).closest<HTMLElement>('li, .home-next')!
 /** Ada’s Bills pot, checked £45 below what’s due before payday. */
-const shortBills = () => checkPotBalance(seed(), 'bills', 14915, new Date('2026-11-10T09:00:00Z'))
+const shortBills = () => checkPotBalance(settled(), 'bills', 14915, new Date('2026-11-10T09:00:00Z'))
 
 /** Home with a live document, so answering a renewal shows on screen. */
 function Live({ initial, today, onOpen, onChange }: { initial: BudgetDocument; today: string; onOpen: (target: unknown) => void; onChange?: (document: BudgetDocument) => void }) {
@@ -92,7 +94,7 @@ function Live({ initial, today, onOpen, onChange }: { initial: BudgetDocument; t
 const insurance = (document: BudgetDocument, name: string, month = '2027-01') => resolveBudget(document.budget, month).items.find(item => item.name === name)!
 
 it('leads with the month and date, then the card, the to-dos, the household, yours and what’s coming up', () => {
-  const onOpen = renderHome(seed())
+  const onOpen = renderHome(settled())
   expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Home, November')
   expect(screen.getByText('Wednesday 11 November')).toBeInTheDocument()
   expect(screen.getByText('Spending recorded to 8 November')).toBeInTheDocument()
@@ -451,7 +453,7 @@ it('Different price? opens the item on that price', () => {
 it('goes through a waiting group over Home, and says how it went', () => {
   const ben = { kind: 'person', personId: 'ben' } as const
   // Reviewed but for the waiting rows: Ben's questions are his task.
-  let document = seed()
+  let document = settled()
   document = markWaiting(document, 'AT268000000000000000018', ben, 'Which bedroom?', new Date('2026-11-03T10:00:00Z'))
   document = markWaiting(document, 'AT268000000000000000024', ben, undefined, new Date('2026-11-03T10:00:00Z'))
   document = reviewed(document)

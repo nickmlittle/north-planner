@@ -5,10 +5,11 @@ import { cardTracker } from './cardTracker'
 import { extraSteps, type ExtraStep } from './liveOn'
 import type { BudgetDestination } from './monthlyBudget'
 import type { AskedMove, MoveEnd, Transfer, Transfers } from './northMoves'
+import { payState } from './payConfirmation'
 import { stepOpen, toMake, copyPenceOf } from './paydayFlow'
 import { HOUSEHOLD } from './personTransfers'
 import type { PaydayStepLine } from './sectionsModel'
-import { canSend, monthMoves, transfersEnd } from './transfersRun'
+import { monthMoves, transfersEnd } from './transfersRun'
 
 /**
  * Payday's moves in the order they're made, and which of them North may make. What each comes to is `liveOn`'s and the
@@ -22,12 +23,12 @@ export type PaydayPart = typeof PARTS[number]
 /** `pence` is what's still to move, or what was. `extra` or `line` is the step it is. */
 export type PaydayMoveStep = { key: string; part: PaydayPart; accountId: string; potId?: string; pence: number; open: boolean; extra?: ExtraStep; line?: PaydayStepLine }
 
-/** One person's moves for a month and the joint ones, once live's own rules say they can be made. */
+/** One person's moves for a month and the joint ones, each once the pay it needs is in. Whether the month can still be opened is the page's to say (`DoTransfers`). */
 export function paydayParts(document: BudgetDocument, month: string, personId: string, today: string): PaydayMoveStep[] {
   const { yours, joint } = monthMoves(document, month, personId, today)
   const step = (part: PaydayPart, line: PaydayStepLine): PaydayMoveStep => ({ key: line.id, part, accountId: line.kind === 'move' ? line.from : line.to, ...line.kind === 'move' ? { potId: line.to } : {}, pence: copyPenceOf(line), open: toMake(line), line })
   const steps = [
-    ...!canSend(document, month, personId, today) ? [] : [
+    ...payState(document, month, personId, today) !== 'confirmed' ? [] : [
       ...extraSteps(document, month, personId, today).map((extra): PaydayMoveStep => ({ key: extra.key, part: extra.kind === 'send' ? 'send' : extra.back ? 'out' : 'in', accountId: extra.accountId, ...extra.potId ? { potId: extra.potId } : {}, pence: extra.amountPence || extra.done!.amountPence, open: extra.amountPence > 0, extra })),
       ...yours.map(line => step(line.kind === 'send' ? 'send' : 'in', line)),
     ],
