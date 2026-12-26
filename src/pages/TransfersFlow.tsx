@@ -8,7 +8,7 @@ import { canSend, endingOf, monthMoves, movesOf, resumeAt, tickSteps, transfersE
 import { setStepTick, type StepTick } from '../domain/transferTicks'
 import { useToast } from '../components/ui/useToast'
 import { useSharedEditing } from '../state/sharedEditing'
-import { useBankCheck } from '../state/useBankCheck'
+import { usePaydayCheck } from '../state/useBankCheck'
 import { useViewerPerson } from '../state/transferPerson'
 import { JointMoves } from './JointMoves'
 import { MonthEnd } from './MonthEnd'
@@ -31,7 +31,7 @@ type Props = {
   /** Back to Home, however it was opened. */
   onClose: () => void
   /** A device for both of you can't say whose moves these are, so Payday has them. */
-  onPayday: () => void
+  onPayday: (person?: string) => void
   onJoint: () => void
   /** Back from the first move, for someone who said how much came in. */
   onPayIn?: () => void
@@ -67,7 +67,7 @@ export function TransfersFlow({ joint, onClose, onPayday, ...props }: Props) {
 function YourMoves({ document, setDocument, month, today, viewer, onClose, onJoint, onPayIn }: Omit<Props, 'joint' | 'onPayday'> & { viewer: string }) {
   const signedIn = useSharedEditing()?.adultId
   const { show: showToast, hide: hideToast, toast } = useToast()
-  const check = useBankCheck(document, today, { asks: true })
+  const check = usePaydayCheck(document, today, { asks: true })
   useParkedFocus()
   // The day it opened decides which moves are in the run: left open as the month turns, none of them goes. Words use `today`.
   const [opened] = useState(today)

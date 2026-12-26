@@ -104,7 +104,7 @@ export function listMoves(document: Pick<BudgetDocument, 'budget' | 'bankMoveAns
     // Money out first, so a pair reads from one pot to the other.
     const [first, second] = [...rows].sort((a, b) => a.move.pence - b.move.pence) as [typeof rows[number], typeof rows[number] | undefined]
     const key = first.move.pairId ?? first.move.providerId, { provider } = first.link
-    const answer = document.bankMoveAnswers?.[answerKey({ provider, key })] ?? rows.map(row => row.move.accepted).find(accepted => typeof accepted === 'object')
+    const answer = document.bankMoveAnswers?.[answerKey({ provider, key })] ?? rows.map(row => row.move.madeFor ?? row.move.accepted).find(accepted => typeof accepted === 'object')
     return {
       key, provider, moves: second ? [first.move, second.move] : [first.move],
       potId: first.link.potId, ...second ? { otherPotId: second.link.potId } : {}, pence: first.move.pence,

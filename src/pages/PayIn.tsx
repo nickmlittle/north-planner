@@ -18,7 +18,7 @@ import { list } from '../formatting/list'
 import { timeWhen } from '../formatting/time'
 import { useBank } from '../state/bank'
 import { useSharedEditing } from '../state/sharedEditing'
-import { useBankCheck, type BankCheck } from '../state/useBankCheck'
+import { usePaydayCheck, type BankCheck } from '../state/useBankCheck'
 import { extraLine, partMovedText } from './bankText'
 import { shortAccountLabels } from './budgetLabels'
 import { focusStep, parkFocus, startAtTop, useOnePress, useParkedFocus, useScreenChange } from './onePress'
@@ -37,6 +37,8 @@ type Props = {
   today: string
   /** Back from the usual moves: any still to make were passed already, so it opens on the list of them. */
   back?: boolean
+  /** Only asks how much came in: what follows is another screen's. */
+  asks?: boolean
   /** On to the usual moves. */
   onMoves: () => void
   /** Out of changing an amount that has no moves of its own. */
@@ -52,8 +54,8 @@ const usualWords = (count: number) => count === 1 ? 'your usual move' : `your ${
  * The step before the usual moves for someone who lives on a set amount: how much came in, then a move for each place the
  * rest goes, or from the pot that makes it up. Nothing says what the extra comes to.
  */
-export function PayIn({ document, setDocument, month, person, today, back = false, onMoves, onCancel, onClose }: Props) {
-  const signedIn = useSharedEditing()?.adultId, data = useBank()?.data, check = useBankCheck(document, today, { asks: true })
+export function PayIn({ document, setDocument, month, person, today, back = false, asks = false, onMoves, onCancel, onClose }: Props) {
+  const signedIn = useSharedEditing()?.adultId, data = useBank()?.data, check = usePaydayCheck(document, today, { asks: true })
   const { show: showToast, hide: hideToast, toast } = useToast()
   const [changing, setChanging] = useState(false), [passed, setPassed] = useState(back)
   const came = document.payConfirmations?.[month]?.[person]?.amountPence
@@ -72,7 +74,7 @@ export function PayIn({ document, setDocument, month, person, today, back = fals
       setChanging(false)
       setPassed(false)
       // Exactly the amount you live on: nothing to do here.
-      if (!extraSteps(next, month, person, today).length) return onMoves()
+      if (asks || !extraSteps(next, month, person, today).length) return onMoves()
       if (next !== document) showToast('Pay confirmed', { label: 'Undo', onClick: () => { if (!madeUndo(setDocument, undoing(press, recordIn, (current, before) => restorePayRecord(current, month, person, recordIn(before))))) showToast(CHANGED_SINCE) } })
     })
   }
@@ -81,8 +83,8 @@ export function PayIn({ document, setDocument, month, person, today, back = fals
     if (payState(document, month, person, today) !== 'confirmed') setDocument(current => snoozePay(current, month, person, today, new Date()))
     onClose()
   }
-  if (came === undefined || changing || !steps.length) return <HowMuch key="how-much" {...{ document, month, person, today, came, check, toast, onClose }} onConfirm={confirm}
-    second={came === undefined ? { label: 'Not yet', run: notYet } : { label: 'Cancel', run: () => turn(changing ? () => setChanging(false) : onCancel) }}/>
+  if (came === undefined || changing || asks || !steps.length) return <HowMuch key="how-much" {...{ document, month, person, today, came, check, toast, onClose }} onConfirm={confirm}
+    second={came === undefined ? { label: 'Not yet', run: notYet } : { label: 'Cancel', run: () => turn(changing && !asks ? () => setChanging(false) : onCancel) }}/>
   return <ExtraMoves key="moves" {...{ document, setDocument, month, person, today, came, steps, passed, check, toast, showToast, hideToast, onClose }} by={signedIn ?? person} onMoves={() => turn(onMoves)} onChange={fromList => turn(() => { hideToast(); setPassed(!!fromList); setChanging(true) })}/>
 }
 
