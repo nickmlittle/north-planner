@@ -2,8 +2,8 @@ import { useId, useState } from 'react'
 import { destinationNames } from '../domain/accountNames'
 import { alreadyInBalance, sourceCheck } from '../domain/billPayments'
 import type { BudgetDocument } from '../domain/budgetDocument'
-import { checkTime, destinationKey, localDate, parsePence, type BillPayment } from '../domain/cardTracker'
-import type { BudgetDestination } from '../domain/monthlyBudget'
+import { checkTime, destinationKey, localDate, parsePence, sameDestination, type BillPayment } from '../domain/cardTracker'
+import { potFirst, type BudgetDestination } from '../domain/monthlyBudget'
 import { topUpSources } from '../domain/topUp'
 import { longDay } from '../formatting/date'
 import { pounds } from './spendingFormat'
@@ -24,11 +24,14 @@ type Props = {
 /** What really paid a bill: how much, when, from where, and whether the balance North has already allows for it. */
 export function BillPaymentForm({ id, document, potId, today, plannedPence, payment, onSave, onRemove }: Props) {
   const own: BudgetDestination = { kind: 'pot', potId }
-  const sources = [own, ...topUpSources(document, own, today).map(row => row.source)]
+  // What a saved payment came from stays on offer, even once nothing else could: an account that has a main pot now is that pot.
+  const saved = payment && potFirst(document.budget, payment.source)
+  const offered = [own, ...topUpSources(document, own, today).map(row => row.source)]
+  const sources = saved && !offered.some(row => sameDestination(row, saved)) ? [...offered, saved] : offered
   const names = destinationNames(document.budget, document.household.adults)
   const [amount, setAmount] = useState(((payment?.pence ?? plannedPence) / 100).toFixed(2))
   const [date, setDate] = useState(payment?.date ?? today)
-  const [from, setFrom] = useState(destinationKey(payment?.source ?? own))
+  const [from, setFrom] = useState(destinationKey(saved ?? own))
   const [choice, setChoice] = useState<boolean>()
   const [tried, setTried] = useState(false)
   const errorId = useId()
@@ -37,7 +40,7 @@ export function BillPaymentForm({ id, document, potId, today, plannedPence, paym
   const check = sourceCheck(document, source)
   const pence = parsePence(amount)
   // A record already made keeps its answer, unless the balance has been entered again since: that one allows for it.
-  const kept = payment && payment.date === date && destinationKey(payment.source) === from
+  const kept = payment && saved && payment.date === date && destinationKey(saved) === from
     ? payment.inBalance || !!check && checkTime(check) > payment.at : undefined
   const inBalance = choice ?? kept ?? (check ? alreadyInBalance(date, checkTime(check)) : false)
   const amountError = pence === null || pence <= 0 ? 'Enter an amount.' : ''
