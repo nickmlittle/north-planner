@@ -34,7 +34,7 @@ import { formatMonth } from '../formatting/month'
 /** A dated task joins the status this many days before it's due (Home's rule, S2). */
 const DUE_DAYS = 7
 /** A person's payday steps still open this many days after their pay landed are asked about once. */
-const OLDER_UNTICKED_DAYS = 7
+const OLDER_UNTICKED_DAYS = 14
 
 const sum = <T>(rows: readonly T[], pick: (row: T) => number) => rows.reduce((total, row) => total + pick(row), 0)
 
@@ -273,7 +273,7 @@ export type PaydayState = {
   joint: { ready: boolean; steps: PaydayStepLine[]; done: number }
   /** Steps whose amount differs from the month before's. */
   changed: Array<{ stepId: string; from: number; to: number }>
-  /** An older month's steps still open 7 days after the pay landed, or once the next month's pay has landed. */
+  /** An older month's steps still open 14 days after the pay landed, or once the next month's pay has landed. */
   olderUnticked?: OlderUnticked
 }
 
@@ -327,7 +327,7 @@ const funded = (state: Omit<PaydayState, 'olderUnticked'>) => {
   return all.length > 0 && all.every(step => !open(step))
 }
 
-/** A person's open steps are behind us 7 days after their pay landed, or once their next month's pay has landed. */
+/** A person's open steps are behind us 14 days after their pay landed, or once their next month's pay has landed. */
 export function stepsBehind(payLanded: string | undefined, nextPayLanded: string | undefined, today: string): boolean {
   if (!payLanded) return false
   return daysBetween(payLanded, today) >= OLDER_UNTICKED_DAYS || !!nextPayLanded && nextPayLanded <= today
@@ -338,8 +338,8 @@ export type OlderUnticked = { month: string; person: string; steps: PaydayStepLi
 
 /**
  * Payday's one live month and what's behind it. The live month is the earliest that isn't funded and isn't
- * behind us. A person's open steps are behind 7 days after their pay landed, or once their next month's pay has landed;
- * the joint moves, 7 days after the last pay landed, or once anyone's next month's pay has landed. What's behind in the
+ * behind us. A person's open steps are behind 14 days after their pay landed, or once their next month's pay has landed;
+ * the joint moves, 14 days after the last pay landed, or once anyone's next month's pay has landed. What's behind in the
  * month before the live one stays unticked: nothing asks about it, and it never becomes a send.
  */
 export function paydayMonths(document: BudgetDocument, today: string): { live: Omit<PaydayState, 'olderUnticked'>; older: OlderUnticked[] } {

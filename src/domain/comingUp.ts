@@ -31,7 +31,7 @@ export type ComingUpRow = {
 
 /**
  * One row per adult for their next pay that still needs them, if it lands by the end of this month: months already
- * confirmed are skipped, and so are months behind us (the payday tasks' `stepsBehind`: landed 7 days ago, or the next
+ * confirmed are skipped, and so are months behind us (the payday tasks' `stepsBehind`: landed 14 days ago, or the next
  * month's pay has). A late pay still being asked about keeps its row. Yours is named "Your pay" and is the only one `editable`.
  */
 function payRows(document: BudgetDocument, today: string, person: string): ComingUpRow[] {
