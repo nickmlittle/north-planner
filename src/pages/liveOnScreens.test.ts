@@ -62,9 +62,12 @@ describe('Home', () => {
   it('asks for the amount when the pay was confirmed without one, only while that payday is', () => {
     expect(extraTask(paid(liveOnExample()))).toMatchObject({ title: 'How much came in?', meta: 'You live on £3,100.00' })
     expect(extraTask(liveOnExample())).toBeUndefined()
-    // For as long as its moves are still to make, then for its first week.
-    expect(extraTask(paid(liveOnExample()), 'ada', '2027-01-20')).toBeDefined()
-    expect(extraTask(makeUsual(paid(liveOnExample())), 'ada', '2027-01-20')).toBeUndefined()
+    expect(extraTask(paid(liveOnExample()), 'ada', '2027-01-20')).toBeUndefined()
+    // With moves the plan had in December too, it's asked for as long as any is still to make.
+    const standing = liveOnExample()
+    for (const item of standing.budget.items) item.spans[0]!.from = '2026-12'
+    expect(extraTask(paid(standing), 'ada', '2027-01-20')).toBeDefined()
+    expect(extraTask(makeUsual(paid(standing)), 'ada', '2027-01-20')).toBeUndefined()
     expect(extraTask(paid(liveOnExample()), 'ada', '2027-02-10')).toBeUndefined()
   })
   it('says a low payday makes your pay up', () => {
