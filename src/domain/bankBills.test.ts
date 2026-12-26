@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { bankMove, bankPair, without } from '../test/bank'
-import { baselineDocument } from '../test/baseline'
+import { baselineDocument, baselineWithMainPot } from '../test/baseline'
 import { bankData } from '../test/linkedHousehold'
 import type { AccountData, BankMove } from './accountData'
 import { answerMove, type MoveAnswer } from './bankMoveAnswers'
@@ -131,6 +131,17 @@ describe('one payment settles one bill', () => {
     expect(due(next)).toBe(BROADBAND)
     const elsewhere = recordBillPayment(baselineDocument(), { itemId: 'item-04', month: '2026-12', date: '2026-12-13', pence: ELECTRICITY, source: { kind: 'account', accountId: 'joint' }, inBalance: false }, new Date(on('2026-12-13')))
     expect(apply([bill('e', ELECTRICITY, '2026-12-14')], TODAY, elsewhere).card!.billPayments).toEqual(elsewhere.card!.billPayments)
+  })
+
+  it('knows one marked paid from the account its pot is now the main balance of, and settles no other with it', () => {
+    // Broadband costs the same, and is still to leave on the 22nd.
+    for (const source of [{ kind: 'pot', potId: 'bills' }, { kind: 'account', accountId: 'joint' }] as const) {
+      const document = recordBillPayment(change('item-07', costing(ELECTRICITY), baselineWithMainPot('bills')), { itemId: 'item-04', month: '2026-12', date: '2026-12-13', pence: ELECTRICITY, source, inBalance: true }, new Date(on('2026-12-13')))
+      const moves = [bill('e', ELECTRICITY, '2026-12-13')], next = apply(moves, TODAY, document)
+      expect(next.card!.billPayments).toEqual(document.card!.billPayments)
+      expect(due(next)).toBe(ELECTRICITY)
+      expect(nameMoves(document, bank(moves))).toMatchObject([{ planned: paid('item-04') }])
+    }
   })
 })
 

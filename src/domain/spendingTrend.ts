@@ -142,7 +142,7 @@ function running(ctx: Context, potId: string, month: string, last: number, withB
   const steps = Array<number>(last + 1).fill(0)
   const put = (date: string, pence: number) => { steps[Math.min(Number(date.slice(8)), last)]! += pence }
   for (const row of monthTransactions(ctx.tracker, month)) put(row.date, countedTotals(row, ctx.held).get(key)?.pence ?? 0)
-  if (withBills) for (const bill of ctx.bills(month)) if (bill.destination.kind === 'pot' && bill.destination.potId === potId) put(bill.date, potBillTotals([bill], potId).assumedPaidPence)
+  if (withBills) for (const bill of ctx.bills(month)) if (bill.destination.kind === 'pot' && bill.destination.potId === potId) put(bill.date, potBillTotals(ctx.document.budget, [bill], potId).assumedPaidPence)
   for (const cover of ctx.tracker.months[shiftMonth(month, -1)]?.covers ?? []) if (cover.potId === potId && cover.source.kind === 'next-month') put(`${month}-01`, cover.amountPence)
   let total = 0
   return steps.map(step => total += step)
@@ -176,7 +176,7 @@ function unendedFigures(ctx: Context, potId: string): PotFigures {
     ? Array.from({ length: ctx.length + 1 }, (_, day) => Math.round(history.reduce((sum, row) => sum + at(row, day), 0) / history.length))
     : Array.from({ length: ctx.length + 1 }, (_, day) => Math.round(plannedPence * day / ctx.length))
   const comparison: TrendComparison = { kind: months.length > 1 ? 'usual' : months.length ? 'month' : 'pace', months }
-  const bills = potBillTotals(ctx.bills(ctx.month), potId)
+  const bills = potBillTotals(ctx.document.budget, ctx.bills(ctx.month), potId)
   // Bills come out on their day, not steadily: expect the ones so far, plus the rest of the plan at an even pace.
   const expectedPence = bills.soFarPence + Math.round(Math.max(0, plannedPence - bills.allPence) * paceDay(ctx) / ctx.length)
   const basis = ctx.sorted.length ? 'estimate' as const : 'pace' as const
@@ -191,7 +191,7 @@ function unendedFigures(ctx: Context, potId: string): PotFigures {
   if (plannedPence <= 0) return { ...base, heavy: false, close: false, overPence: 0 }
   const average = (day: number) => plain.reduce((sum, row) => sum + at(row, day), 0) / plain.length
   const estimatePence = months.length
-    ? spentPence + Math.round(average(ctx.length) - average(ctx.last)) + potBillTotals(ctx.bills(ctx.month), potId).assumedDuePence
+    ? spentPence + Math.round(average(ctx.length) - average(ctx.last)) + potBillTotals(ctx.document.budget, ctx.bills(ctx.month), potId).assumedDuePence
     : spentPence + at(comparisonPence, ctx.length) - at(comparisonPence, ctx.last)
   const over = estimatePence - plannedPence
   const heavy = plannedPence > 0 && over >= limitFor(plannedPence)

@@ -6,7 +6,7 @@ import { laterBills } from './billPayments'
 import { billSum, potBills, potCard, type BillSum } from './billSum'
 import { monthSpending } from './cardSpending'
 import { SETTLE_PAY_KEY, statementSummary } from './cardStatements'
-import { addDays, cardTracker, checkTime, daysBetween, localDate, monthOf, sameDestination, shiftMonth, type CheckShort } from './cardTracker'
+import { addDays, cardTracker, checkTime, daysBetween, localDate, monthOf, shiftMonth, type CheckShort } from './cardTracker'
 import { monthPaydayPlans } from './monthStages'
 import { floatTopUp } from './payFloat'
 import { setAsideCheck, shouldHold } from './setAsideCheck'
@@ -14,7 +14,7 @@ import { resolveBudget, updateIncomeAtMonth } from './monthlyBudget'
 import { paydayArrivals } from './paydayCard'
 import { HOUSEHOLD } from './personTransfers'
 import { planChanges } from './planChanges'
-import { checkedOf, potBalance } from './potBalances'
+import { checkedOf, isPotHere, potBalance } from './potBalances'
 import { limitLeft } from './potLeft'
 import { potSum, weeklyPace } from './potSum'
 import { potGroup } from './potKinds'
@@ -84,7 +84,7 @@ export function checkedSince(at: string, payday: string | undefined, today: stri
 function atCheck(document: BudgetDocument, potId: string, checkedAt: string): BudgetDocument {
   const tracker = cardTracker(document)
   const pot = tracker.pots[potId]
-  const recorded = (row: { at: string }) => row.at <= checkedAt
+  const recorded = (row: { at: string }) => row.at <= checkedAt, here = isPotHere(document.budget, potId)
   return { ...document, card: {
     ...tracker,
     transactions: tracker.transactions.filter(row => row.importedAt <= checkedAt),
@@ -93,7 +93,7 @@ function atCheck(document: BudgetDocument, potId: string, checkedAt: string): Bu
     dismissedMoves: tracker.dismissedMoves?.filter(recorded),
     fronts: tracker.fronts?.filter(recorded),
     potMoves: tracker.potMoves?.filter(recorded),
-    billPayments: tracker.billPayments?.filter(row => recorded(row) || row.inBalance && sameDestination(row.source, { kind: 'pot', potId })),
+    billPayments: tracker.billPayments?.filter(row => recorded(row) || row.inBalance && here(row.source)),
   } }
 }
 

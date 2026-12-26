@@ -115,7 +115,7 @@ export function monthSpending(document: Pick<BudgetDocument, 'budget' | 'card' |
     const destination = planned.get(key)?.destination ?? spent.get(key)?.destination ?? { kind: 'pot' as const, potId: key.slice(4) }
     if (destination.kind === 'pot' && !document.budget.pots.some(pot => pot.id === destination.potId)) continue
     const plannedPence = destination.kind === 'pot' ? planned.get(key)?.pence ?? 0 : 0
-    const potBills = destination.kind === 'pot' ? potBillTotals(bills, destination.potId) : undefined
+    const potBills = destination.kind === 'pot' ? potBillTotals(document.budget, bills, destination.potId) : undefined
     const billsPaidPence = potBills?.assumedPaidPence ?? 0
     const spentPence = (spent.get(key)?.pence ?? 0) + billsPaidPence
     const takenPence = taken.get(key) ?? 0

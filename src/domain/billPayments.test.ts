@@ -7,6 +7,8 @@ import { potDetail } from './potDetail'
 import { potReferences } from './potRemoval'
 import { carriedOverByMonth } from './potSum'
 import { billsBeforePayday, monthBills, potBillTotals } from './recurringBills'
+import { monthSpending } from './cardSpending'
+import { spentOutside } from './sectionsModel'
 import { setMonths } from '../test/months'
 
 const TODAY = '2026-12-18'
@@ -46,7 +48,7 @@ describe('marking a bill as paid', () => {
   it('takes it from another pot and leaves the bill’s pot its money, carried over too', () => {
     const next = recordBillPayment(household(), paid(false, 'spare'), NOW)
     expect([holds(next, 'bills'), holds(next, 'spare'), holds(next, 'bills', '2026-12-21')]).toEqual([15000, 58000, 15000])
-    expect(potBillTotals(monthBills(next, '2026-12', '2026-12-21'), 'bills').assumedPaidPence).toBe(0)
+    expect(potBillTotals(next.budget, monthBills(next, '2026-12', '2026-12-21'), 'bills').assumedPaidPence).toBe(0)
     expect(carriedOverByMonth(next, 'spare', '2026-12', TODAY).totalPence).toBe(carriedOverByMonth(household(), 'spare', '2026-12', TODAY).totalPence - 42000)
     expect(potReferences(next, 'spare').other).toBe(1)
   })
@@ -105,5 +107,55 @@ describe('marking a bill as paid', () => {
     const next = updateBillPrice(household(), 'insurance', '2027-01', 39500)
     const item = (month: string) => resolveBudget(next.budget, month).items[0]!
     expect([item('2026-12').entryAmountPence, item('2027-01').entryAmountPence, item('2027-01').amountPence]).toEqual([42000, 39500, 3292])
+  })
+})
+
+describe('a bill paid from an account before one of its pots became the main balance', () => {
+  const fromAccount = { kind: 'account' as const, accountId: 'joint' }, fromPot = { kind: 'pot' as const, potId: 'main' }
+  /** Main is a spending pot with £600 a month planned. The £420 insurance, due on the 20th, is `owner`'s, and was marked paid from `source`. */
+  function paidFrom(source: typeof fromAccount | typeof fromPot, owner = 'main', inBalance = false): BudgetDocument {
+    const document = household()
+    document.budget.pots.push({ id: 'main', name: 'Main', accountId: 'joint', main: true })
+    const item = { categoryId: 'home', funding: 'equal' as const, frequency: 'monthly' as const }
+    setMonths(document.budget, { '2026-12': [
+      { ...item, id: 'food', name: 'Food', entryAmountPence: 60000, amountPence: 60000, destination: fromPot },
+      { ...item, id: 'insurance', name: 'Car insurance', entryAmountPence: 42000, amountPence: 42000, destination: { kind: 'pot', potId: owner }, bill: { paidBy: 'direct-debit', day: 20 } },
+    ] })
+    document.card!.pots.main = { kind: 'tracked' }
+    return recordBillPayment(document, { ...paid(inBalance), source }, NOW)
+  }
+  const row = (document: BudgetDocument, potId: string, today = TODAY) => monthSpending(document, '2026-12', today).rows.find(entry => entry.key === `pot:${potId}`)
+  const carried = (document: BudgetDocument) => carriedOverByMonth(document, 'main', '2027-01', '2027-01-05').totalPence
+
+  it('counts as spent by the pot when it’s the pot’s own bill', () => {
+    // Planned is the food and the bill: £1,020.
+    expect(row(paidFrom(fromAccount), 'main')).toMatchObject({ plannedPence: 102000, spentPence: 42000, billsPaidPence: 42000, leftPence: 60000 })
+    expect(row(paidFrom(fromAccount), 'main')).toEqual(row(paidFrom(fromPot), 'main'))
+  })
+
+  it('comes off what the pot carried over once, whether the bill is its own or another pot’s', () => {
+    // Its own is in what December spent. Another pot's is money lent from the £600 left.
+    expect(carried(paidFrom(fromAccount))).toBe(60000)
+    expect(carried(paidFrom(fromAccount, 'bills'))).toBe(18000)
+    for (const owner of ['main', 'bills']) expect(carried(paidFrom(fromAccount, owner))).toBe(carried(paidFrom(fromPot, owner)))
+  })
+
+  it('still leaves another pot its money', () => {
+    expect(row(paidFrom(fromAccount, 'bills'), 'bills')).toMatchObject({ spentPence: 0 })
+    // With no main pot, the account isn't any pot.
+    const document = paidFrom(fromAccount)
+    delete document.budget.pots.find(pot => pot.id === 'main')!.main
+    expect(row(document, 'main')).toMatchObject({ spentPence: 0 })
+  })
+
+  it('isn’t counted as spent outside the card when the pot’s last check already had it taken off', () => {
+    // The pot should have held £600 after the bill. It showed £550, so £50 went elsewhere.
+    const checked = (source: typeof fromAccount | typeof fromPot) => {
+      const document = paidFrom(source, 'main', true)
+      document.card!.accounts = { joint: { checkedBalance: { pence: 55000, at: '2026-12-18T08:00:00.000Z', reason: 'spent-outside' } } }
+      return document
+    }
+    expect(spentOutside(checked(fromPot), 'main')).toBe(5000)
+    expect(spentOutside(checked(fromAccount), 'main')).toBe(5000)
   })
 })

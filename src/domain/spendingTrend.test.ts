@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { recordBillPayment } from './billPayments'
 import { newBudgetDocument, type BudgetDocument } from './budgetDocument'
 import { monthSpending, PACE_AHEAD_MIN_PENCE, PACE_AHEAD_SHARE } from './cardSpending'
 import { emptyCardTracker, statementFor, type CardTransaction, type SplitLine } from './cardTracker'
@@ -470,5 +471,17 @@ describe('sideTrend', () => {
       expect(sideTrend(household(rows), 'household', MONTH, '2026-12-02').status).toBe('stale')
       expect(sideTrend(fresh(household([...history(), ...december()])), 'household', '2026-11', TODAY).status).toBeUndefined()
     })
+  })
+})
+
+describe('a bill paid from an account before one of its pots became the main balance', () => {
+  it('is in that pot’s line and its estimate, as if it were paid from the pot', () => {
+    const paidFrom = (source: BudgetDestination) => {
+      const document = household([...history(), ...december()])
+      document.budget.pots.find(row => row.id === 'eating')!.main = true
+      return potTrend(recordBillPayment(document, { itemId: 'eb', month: MONTH, date: '2026-12-05', pence: 2000, source, inBalance: false }, new Date('2026-12-05T09:00:00Z')), 'eating', MONTH, TODAY)
+    }
+    expect(paidFrom({ kind: 'account', accountId: 'joint' })).toMatchObject({ spentPence: 2000, estimatePence: 2000 })
+    expect(paidFrom({ kind: 'account', accountId: 'joint' })).toEqual(paidFrom(pot('eating')))
   })
 })
