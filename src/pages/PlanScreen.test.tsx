@@ -140,8 +140,8 @@ it('coming up sits beside the list, after the items, with the next payday and a 
   const { onOpenPayday } = showPlan()
   const panel=screen.getByRole('complementary',{name:'Coming up in the plan'}),items=screen.getByRole('region',{name:'Budget items'})
   expect(items.compareDocumentPosition(panel)&Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-  fireEvent.click(within(panel).getByRole('button',{name:/^Payday for February/}))
-  expect(onOpenPayday).toHaveBeenCalledWith('2027-02')
+  fireEvent.click(within(panel).getByRole('button',{name:/^Payday for January/}))
+  expect(onOpenPayday).toHaveBeenCalledWith('2027-01')
   expect(within(panel).getByRole('button',{name:/^Look back/})).toBeVisible()
 })
 

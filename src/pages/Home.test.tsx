@@ -149,7 +149,7 @@ it('follows the signed-in account: Ben signed in sees Household and Yours with n
 
 it('leads a short bills pot with Find, naming its side, and opens the pot on finding', () => {
   window.localStorage.setItem('north.transferPerson', 'ada')
-  renderHome(shortBills(), '2026-11-10')
+  renderHome(shortBills(), '2026-11-11')
   expect(within(status()).getByRole('heading', { level: 2 })).toHaveTextContent('Bills is £45 short')
   expect(cardMeta()).toMatch(/^Household · /)
   fireEvent.click(within(status()).getByRole('button', { name: 'Find £45' }))

@@ -220,8 +220,11 @@ it('shows the step list for an old destination detail link', async () => {
 })
 
 it('counts Home’s tasks in the nav, opens a task’s screen with “← Home” back', async () => {
+  // January's pay lands on 1 December.
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date(2026, 11, 3, 9))
   const saved = newBudgetDocument()
-  const month = `${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, '0')}`
+  const month = '2026-12'
   saved.household = { name: 'Home', adults: [{ id: 'a', name: 'Alex' }, { id: 'b', name: 'Bea' }] }
   saved.workflow.setupComplete = true
   saved.budget.categories = [{ id: 'bills', name: 'Bills' }]
@@ -229,7 +232,7 @@ it('counts Home’s tasks in the nav, opens a task’s screen with “← Home�
   saved.budget.incomeSources = [{ id: 'ia', personId: 'a', name: 'Job', type: 'employment', baseAmountPence: 100000, changes: {}, payday: { day: 1, ifNotWorkingDay: 'previous' } }, { id: 'ib', personId: 'b', name: 'Job', type: 'employment', baseAmountPence: 10000, changes: {}, payday: { day: 1, ifNotWorkingDay: 'previous' } }]
   setMonth(saved.budget, month, [{ id: 'gym', name: 'Gym', categoryId: 'bills', destination: { kind: 'account', accountId: 'bea' }, entryAmountPence: 14000, amountPence: 14000, frequency: 'monthly', funding: 'single', singleFunderId: 'b' }])
   // Bea has said her pay is in, so her send is a task.
-  saved.payConfirmations = { [month]: { b: { at: new Date().toISOString() } } }
+  saved.payConfirmations = { '2027-01': { b: { at: new Date().toISOString() } } }
   localStorage.setItem(budgetStorageKey, JSON.stringify(saved))
   render(<App />)
   await screen.findByRole('region', { name: 'Next' })
@@ -360,7 +363,9 @@ it('Moved from Sort goes back past Sort to where the loop was opened, with the t
   let seeded = decodeBudgetDocument(JSON.parse(readFileSync(resolve(process.cwd(), 'docs/fixtures/plan-transfers-baseline.json'), 'utf8')))!
   const left = sortFlow(seeded, '2026-12-09')!.toSort
   for (const row of left.slice(1)) seeded = sortTransaction(seeded, row.id, [{ amountPence: row.amountPence, destination: { kind: 'pot', potId: 'groceries' } }], new Date(2026, 11, 9, 9))
-  localStorage.setItem(budgetStorageKey, JSON.stringify(seeded))
+  // December's payday is done, so sorting comes first.
+  const steps = paydaySteps(monthPaydayPlans(seeded, '2026-12').plans)
+  localStorage.setItem(budgetStorageKey, JSON.stringify({ ...seeded, ticks: { '2026-12': Object.fromEntries(steps.map(step => [step.key, { amountPence: step.amountPence, at: '2026-11-30T19:00:00Z' }])) } }))
   vi.useFakeTimers({ toFake: ['Date'] })
   vi.setSystemTime(new Date(2026, 11, 9, 9, 41))
   window.history.replaceState(null, '', '/?view=home')
