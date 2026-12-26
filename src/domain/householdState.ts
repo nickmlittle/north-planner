@@ -26,7 +26,7 @@ import { weeklyPace } from './potSum'
 import { priceRisesInView, type PriceRiseInView } from './priceReminders'
 import { renewalsInView } from './recurringBills'
 import { reviewFlow, type ReviewFlow } from './reviewFlow'
-import { amexState, amexStatusLine, billRowText, makeFitTask, paydayMonth, paydayMonths as paydayModel, payCover, planAnswer, planState, potLines, spentOutside, paydayPassed, type AmexState, type PaydayState, type PaydayStepLine, type PlanState, type PotLine } from './sectionsModel'
+import { amexState, amexStatusLine, billRowText, makeFitTask, paydayMonth, paydayMonths as paydayModel, payCover, planAnswer, planState, potLines, spentOutside, stepsBehind, type AmexState, type PaydayState, type PaydayStepLine, type PlanState, type PotLine } from './sectionsModel'
 import { setAsideCheck } from './setAsideCheck'
 import { householdProgress, paydaySteps, personProgress, stepStatus } from './transferTicks'
 import { dayDate, longDay } from '../formatting/date'
@@ -679,7 +679,7 @@ function extraMovesTasks(document: BudgetDocument, recent: readonly string[], to
     }
     if (needs === 'amount') {
       // Until it's confirmed, "Is your pay in?" asks. One long gone isn't worth asking about.
-      if (!recent.includes(month) || payState(document, month, person, today) !== 'confirmed' || paydayPassed(document, month, person, today)) continue
+      if (!recent.includes(month) || payState(document, month, person, today) !== 'confirmed' || stepsBehind(landed, arrivalDate(document, shiftMonth(month, 1), person), today)) continue
       add({ ...base, title: 'How much came in?', meta: `You live on ${pounds(rule.liveOnPence)}`, action: 'Say how much' })
       continue
     }

@@ -83,8 +83,8 @@ it('Pay is each person’s part, and Payday follows Coming up', () => {
   const pay = screen.getByRole('tabpanel', { name: 'Pay, Needs attention' })
   for (const name of ['Ada', 'Ben']) expect(within(within(pay).getByRole('group', { name })).getByRole('button', { name: 'Change' })).toBeVisible()
   fireEvent.click(tab(/^Coming up/))
-  fireEvent.click(within(screen.getByRole('tabpanel', { name: 'Coming up' })).getByRole('button', { name: /^Payday for January/ }))
-  expect(onOpenPayday).toHaveBeenCalledWith('2027-01')
+  fireEvent.click(within(screen.getByRole('tabpanel', { name: 'Coming up' })).getByRole('button', { name: /^Payday for February/ }))
+  expect(onOpenPayday).toHaveBeenCalledWith('2027-02')
   expect(screen.queryByRole('complementary')).toBeNull()
 })
 

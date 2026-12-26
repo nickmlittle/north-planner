@@ -563,16 +563,15 @@ it('draws the seal only once none of yours is left to send', () => {
 
 /** Ben's pay came on 31 December and it's now 2 January: Ada's pay is over a week old, and all but one joint move and some of Ada's are made. */
 const nearlyBehind = (...left: string[]) => tickAll(bothConfirmed({ ...confirmed(), payDates: { [MONTH]: { ada: '2026-12-23', ben: '2026-12-31' } } }), 'household:move:bills', ...left)
-/** The last joint move is ticked, and Ada's February pay is in already, so the next payday has begun. */
-const nextBegins = (document: BudgetDocument) => ({ ...setStepTick(document, MONTH, 'household:move:bills', 96558, NOW, 'ben'), payDates: { ...document.payDates, '2027-02': { ada: '2027-01-02' } } })
+const lastJointMove = (document: BudgetDocument) => setStepTick(document, MONTH, 'household:move:bills', 96558, NOW, 'ben')
 
-it('keeps every move it opened with when a change elsewhere puts the month behind', () => {
+it('keeps every move it opened with when a tick elsewhere puts the month behind', () => {
   open(nearlyBehind('ada:fund:saving'), { today: '2027-01-02' })
   // On from it, past the three already sent.
   press('Skip for now')
   for (let move = 0; move < 3; move++) press('Next')
   expect(heading()).toHaveAccessibleName('1 of your moves is still to send')
-  act(() => change(nextBegins))
+  act(() => change(lastJointMove))
   // February is the live month now, so January's open moves are behind.
   expect(paydayBehind(saved, '2027-01-02').live).toBe('2027-02')
   expect(heading()).toHaveAccessibleName('1 of your moves is still to send')
@@ -580,10 +579,10 @@ it('keeps every move it opened with when a change elsewhere puts the month behin
   expect(states()).toHaveLength(5)
 })
 
-it('stays on the move on screen when a change elsewhere puts the month behind', () => {
+it('stays on the move on screen when a tick elsewhere puts the month behind', () => {
   open(nearlyBehind('ada:fund:saving', 'ada:fund:ada'), { today: '2027-01-02' })
   expect(heading()).toHaveAccessibleName('Send £704.75 to Monzo Joint Savings')
-  act(() => change(nextBegins))
+  act(() => change(lastJointMove))
   expect(heading()).toHaveAccessibleName('Send £704.75 to Monzo Joint Savings')
   expect(screen.getByText('Your moves · 2 of 5', { selector: '.count' })).toBeInTheDocument()
   press('Sent it')

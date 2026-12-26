@@ -71,7 +71,7 @@ describe.each([['a phone', true], ['a wide screen', false]] as const)('on %s', (
       expect(screen.getAllByRole('heading', { level: 1 }).map(heading => heading.textContent)).toEqual(['Plan'])
       expect(screen.getAllByText(phone ? /to spare$/ : /to spare this month$/).length).toBeGreaterThan(0)
       expect(screen.queryByRole('button', { name: 'Back to now' })).toBeNull()
-      expect(screen.queryByRole('button', { name: /^Choose a month|^January/ })).toBeNull()
+      expect(screen.queryByRole('button', { name: /^Choose a month|January/ })).toBeNull()
       onSection('Items')
       cleanup()
     }
@@ -209,8 +209,8 @@ describe.each([['a phone', true], ['a wide screen', false]] as const)('on %s', (
   it('Coming up opens an item’s form, and Payday opens the month whose moves are next', () => {
     const onOpenPayday = vi.fn(), { item } = show(undefined, { onOpenPayday })
     visit(/^Coming up/)
-    fireEvent.click(screen.getByRole('button', { name: /^Payday for January/ }))
-    expect(onOpenPayday).toHaveBeenCalledWith('2027-01')
+    fireEvent.click(screen.getByRole('button', { name: /^Payday for February/ }))
+    expect(onOpenPayday).toHaveBeenCalledWith('2027-02')
     const month = screen.getByRole('heading', { level: 3, name: /^March/ }).closest('section')!
     fireEvent.click(within(month).getAllByRole('button')[0]!)
     expect(within(screen.getByRole('dialog', { name: 'Edit item' })).getByLabelText('Name')).toHaveValue(seed().item.spans[0]!.starts.name)

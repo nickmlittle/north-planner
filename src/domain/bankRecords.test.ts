@@ -15,8 +15,6 @@ import { potDetail } from './potDetail'
 import { potSum } from './potSum'
 import { lastPayLanded, potLines } from './sectionsModel'
 import { setAsideCheck } from './setAsideCheck'
-import { monthPaydayPlans } from './monthStages'
-import { paydaySteps, setStepTick } from './transferTicks'
 
 const TODAY = '2026-12-09'
 const HOUSEHOLDS = [['an ordinary pot', baselineDocument], ['a main pot', baselineWithMainPot]] as const
@@ -181,7 +179,6 @@ describe('a payment after the reading, with something else recorded since', () =
   const document = baselineDocument()
   document.ticks = { '2026-12': { 'ada:move:bills': { amountPence: 100, at: '2026-12-09T09:00:00.000Z' } } }
   const data = linked({ bills: reading(3000, '2026-12-07T08:00:00.000Z') })
-  const paidDay = (from: typeof document) => paydaySteps(monthPaydayPlans(from, '2026-12').plans).filter(step => !from.ticks?.['2026-12']?.[step.key]).reduce((next, step) => setStepTick(next, '2026-12', step.key, step.amountPence, new Date('2026-11-30T09:00:00.000Z')), from)
 
   it('keeps the time it was first recorded when it’s corrected', () => {
     const payment = { itemId: 'item-08', month: '2026-12', date: '2026-12-08', pence: 9000, source: { kind: 'pot' as const, potId: 'bills' }, inBalance: false }
@@ -191,8 +188,7 @@ describe('a payment after the reading, with something else recorded since', () =
   })
 
   it('isn’t taken as already out of the balance when it’s added to the plan', () => {
-    // December's moves are all made, so none of them will ask for it.
-    const before = applyBank(paidDay(document), data, TODAY)
+    const before = applyBank(document, data, TODAY)
     const item = { ...itemsIn(document.budget, '2026-12').find(row => row.id === 'item-08')!, id: 'new', entryAmountPence: 5000, amountPence: 5000 }
     expect(coverNeed(before, before, item, '2026-12-08', TODAY)).toMatchObject({ potId: 'bills', known: true })
     expect(coverNeed(before, before, item, '2026-12-06', TODAY)).toBeNull()
