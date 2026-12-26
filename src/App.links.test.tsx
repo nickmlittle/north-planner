@@ -310,6 +310,9 @@ it('opens an old link to an Amex transaction on its month in Spending, with the 
   const seeded = decodeBudgetDocument(JSON.parse(readFileSync(resolve(process.cwd(), 'docs/fixtures/plan-transfers-baseline.json'), 'utf8')))!
   localStorage.setItem(budgetStorageKey, JSON.stringify(seeded))
   const row = seeded.card!.transactions.find(item => item.date.startsWith('2026-10'))!
+  // The heading leaves out the year only while it's this year.
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date(2026, 11, 9, 9, 41))
   window.history.replaceState(null, '', `/?view=spending&section=transactions&transaction=${encodeURIComponent(row.id)}`)
   render(<App />)
   expect(await screen.findByRole('heading', { name: 'October' }, { timeout: 5000 })).toBeInTheDocument()
