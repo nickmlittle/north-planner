@@ -197,6 +197,8 @@ export function PotSheet({ document, setDocument, potId, month, today, staleThro
   const stale = !!staleThrough
   const short = state === 'short'
   const tracked = cardTracker(document).cards[0], card = tracked?.name ?? 'card'
+  // Below zero when more has moved out than is spent from here now: a purchase sorted elsewhere since, or a refund.
+  const toComeBack = waitingPence < 0, waitingLabel = `${card}, ${toComeBack ? 'to come back' : 'not moved'}`
   const low = state === 'left' ? lowPot({ leftPence: detail.pence, budgetLeft: detail.budgetLeft, shortPence: detail.shortPence }) : undefined
   // With nothing in it, where spending is heading says nothing useful.
   const empty = low === 'empty' || low === 'short'
@@ -341,10 +343,10 @@ export function PotSheet({ document, setDocument, potId, month, today, staleThro
               <span className="pot-row__amount">{signed(sum[0]!.pence)}</span>
             </li>
             {due.map(row => <Row key={row.key} row={row} pence={signed(-row.pence)} note={yearly(row)} action="Mark paid" onBill={mark}/>)}
-            {waitingPence > 0 && <li className="pot-more">
+            {waitingPence !== 0 && <li className="pot-more">
               {waiting.length > 0
-                ? <Fold label={`${card}, not moved`} amount={signed(-waitingPence)} {...fold('waiting')}>{waiting.map(row => <Row key={row.key} row={row} pence={signed(row.pence)}/>)}</Fold>
-                : <div className="pot-row"><span className="pot-row__name">{card}, not moved</span><span className="pot-row__amount">{signed(-waitingPence)}</span></div>}
+                ? <Fold label={waitingLabel} amount={signed(-waitingPence)} {...fold('waiting')}>{waiting.map(row => <Row key={row.key} row={row} pence={signed(toComeBack ? -row.pence : row.pence)}/>)}</Fold>
+                : <div className="pot-row"><span className="pot-row__name">{waitingLabel}</span><span className="pot-row__amount">{signed(-waitingPence)}</span></div>}
             </li>}
           </> : sum.map(part => part.label === 'Spent' && spent.length > 0
             ? <li key={part.label} className="pot-more"><Fold label="Spent" amount={signed(part.pence)} {...fold('spent')}>
