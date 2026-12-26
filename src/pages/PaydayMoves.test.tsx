@@ -305,6 +305,13 @@ describe('what a press says', () => {
     expect(world.server.done).toEqual([])
     expect(says(at, 'Your pots')).toMatch(/so this press moved nothing\./)
   })
+  it('says nothing moved when the one tried again was refused again, and then the rest', async () => {
+    const { world, at } = await ready()
+    world.server.turns = ['refused', 'stops']; press(at, 'Your pots'); await world.pass(20_000)
+    world.server.turns = ['refused']; press(at, 'Your pots'); await world.pass(700); world.server.no = 'off'; await world.pass(20_000)
+    expect(world.server.done).toEqual([])
+    expect(says(at, 'Your pots')).toBe('Moving money has been turned off, so nothing moved.')
+  })
   it('says nothing about a lost answer once the move shows, first time or tried again', async () => {
     const { world, at } = await ready()
     world.server.turns = ['refused']; press(at, 'Your pots'); await world.pass(20_000)
