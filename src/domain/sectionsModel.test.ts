@@ -141,34 +141,34 @@ describe('payday', () => {
     expect(counts[0]!.done).toBeGreaterThan(0)
   })
 
-  it('moves on from a month 7 days after the pay landed, and asks once about the steps left', () => {
+  it('moves on from a month 14 days after the pay landed, and asks once about the steps left', () => {
     const doc = octoberDone()
     // November's money landed 28 October.
-    expect(paydayState(doc, '2026-11-03')).toMatchObject({ month: '2026-11' })
-    expect(paydayState(doc, '2026-11-03').olderUnticked).toBeUndefined()
-    const after = paydayState(doc, '2026-11-04', 'ada')
+    expect(paydayState(doc, '2026-11-10')).toMatchObject({ month: '2026-11' })
+    expect(paydayState(doc, '2026-11-10').olderUnticked).toBeUndefined()
+    const after = paydayState(doc, '2026-11-11', 'ada')
     expect(after.month).toBe('2026-12')
     expect(after.olderUnticked).toMatchObject({ month: '2026-11', person: 'ada' })
     expect(after.olderUnticked!.steps.length).toBe(after.people.find(row => row.person === 'ada')!.steps.length)
   })
 
-  it('is behind at 7 days, or once the next month’s pay has landed, whichever is first', () => {
-    expect(stepsBehind('2026-10-28', undefined, '2026-11-03')).toBe(false)
-    expect(stepsBehind('2026-10-28', undefined, '2026-11-04')).toBe(true)
+  it('is behind at 14 days, or once the next month’s pay has landed, whichever is first', () => {
+    expect(stepsBehind('2026-10-28', undefined, '2026-11-10')).toBe(false)
+    expect(stepsBehind('2026-10-28', undefined, '2026-11-11')).toBe(true)
     expect(stepsBehind('2026-10-28', '2026-11-02', '2026-11-02')).toBe(true)
     expect(stepsBehind('2026-10-28', '2026-11-02', '2026-11-01')).toBe(false)
     expect(stepsBehind(undefined, undefined, '2026-12-01')).toBe(false)
   })
 
-  it('leaves steps 7 days behind unticked, with no question and never a second send', () => {
+  it('leaves steps 14 days behind unticked, with no question and never a second send', () => {
     const confirmed = (months: string[]) => months.reduce((next, month) => ['ada', 'ben'].reduce((inner, id) => confirmPay(inner, month, id, new Date('2026-10-27T09:00:00.000Z'), id), next), octoberDone())
     const doc = confirmed(['2026-11'])
     const keys = (day: string, person = 'both', from = doc) => householdState(from, day, person).tasks.map(task => task.key).filter(key => /^(send|joint|went):/.test(key)).sort()
-    // Six days after November's pay landed (28 October), the sends are still sends.
-    expect(keys('2026-11-03')).toEqual(['joint:2026-11', 'send:2026-11:ada', 'send:2026-11:ben'])
-    // Seven days after: they're behind us, and nothing asks about them.
-    expect(keys('2026-11-04')).toEqual([])
-    expect(paydayMonths(doc, '2026-11-04').older.map(row => row.person).sort()).toEqual(['ada', 'ben', 'household'])
+    // Thirteen days after November's pay landed (28 October), the sends are still sends.
+    expect(keys('2026-11-10')).toEqual(['joint:2026-11', 'send:2026-11:ada', 'send:2026-11:ben'])
+    // Fourteen days after: they're behind us, and nothing asks about them.
+    expect(keys('2026-11-11')).toEqual([])
+    expect(paydayMonths(doc, '2026-11-11').older.map(row => row.person).sort()).toEqual(['ada', 'ben', 'household'])
     // Once December's pay has landed (27 November, 30 November): December's sends and joint moves only, never two sends.
     expect(keys('2026-11-30', 'both', confirmed(['2026-11', '2026-12']))).toEqual(['joint:2026-12', 'send:2026-12:ada', 'send:2026-12:ben'])
     expect(paydayState(doc, '2026-11-30').month).toBe('2026-12')
@@ -176,14 +176,14 @@ describe('payday', () => {
 
   it('asks only about the month just before the live one', () => {
     // Nothing ticked in October either: only November is asked about.
-    expect(paydayMonths(base(), '2026-11-04').older.map(row => row.month)).toEqual(['2026-11', '2026-11', '2026-11'])
+    expect(paydayMonths(base(), '2026-11-11').older.map(row => row.month)).toEqual(['2026-11', '2026-11', '2026-11'])
   })
 
   it('keeps the joint moves’ month live until they’re behind, after both people have sent', () => {
     const doc = tickMonth(octoberDone(), '2026-11', '2026-10-28T09:00:00.000Z', step => step.personId !== 'household')
-    expect(paydayState(doc, '2026-11-03').month).toBe('2026-11')
-    expect(householdState(doc, '2026-11-03').tasks.map(task => task.key)).toContain('joint:2026-11')
-    expect(paydayMonths(doc, '2026-11-04').older.map(row => row.person)).toEqual(['household'])
+    expect(paydayState(doc, '2026-11-10').month).toBe('2026-11')
+    expect(householdState(doc, '2026-11-10').tasks.map(task => task.key)).toContain('joint:2026-11')
+    expect(paydayMonths(doc, '2026-11-11').older.map(row => row.person)).toEqual(['household'])
   })
 
   it('has the joint moves ready once what they wait on is sent', () => {

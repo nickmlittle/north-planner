@@ -53,11 +53,11 @@ describe('coverNeed', () => {
     expect(need(household({ checked: '2026-12-05T09:00:00.000Z' }), tv, '2026-12-04')).toBeNull()
     expect(need(household({ checked: '2026-12-05T09:00:00.000Z' }), tv, '2026-12-05')).toMatchObject({ pence: 299 })
   })
-  it('leaves it to Payday for the week after this month’s pay lands', () => {
-    // December's pay lands on Monday 30 November, so its moves are live until 7 December.
+  it('leaves it to Payday for the 14 days after this month’s pay lands', () => {
+    // December's pay lands on Monday 30 November, so its moves are live until 13 December.
     const late = household({ payday: 30, checked: '2026-12-01T09:00:00.000Z' })
-    expect(need(late, tv, '2026-12-04', '2026-12-04')).toBeNull()
-    expect(need(late, tv, '2026-12-08', '2026-12-08')).toMatchObject({ pence: 299 })
+    expect(need(late, tv, '2026-12-13', '2026-12-13')).toBeNull()
+    expect(need(late, tv, '2026-12-14', '2026-12-14')).toMatchObject({ pence: 299 })
   })
   it('asks when nobody’s pay has a date, so Payday never says the month is behind', () => {
     expect(need(household({ payday: null }))).toMatchObject({ pence: 299 })

@@ -111,7 +111,7 @@ const partSent = () => ticked(confirmed(), ['ada:fund:joint', 'ada:fund:saving',
 
 it('never calls unsent moves done once the month is behind us', () => {
   // February is live, so January's open moves are behind.
-  const end = transfersEnd(partSent(), MONTH, 'ada', '2027-01-02')
+  const end = transfersEnd(partSent(), MONTH, 'ada', '2027-01-07')
   expect(end).toMatchObject({ funded: false, yoursLeft: 3, othersLeft: ['ben'], behind: true })
   expect(end.joint).not.toBe('made')
 })
