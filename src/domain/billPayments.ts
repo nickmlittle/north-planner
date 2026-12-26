@@ -1,6 +1,6 @@
 import type { BudgetDocument } from './budgetDocument'
 import { cardTracker, checkTime, localDate, monthOf, sameDestination, shiftMonth, type BillPayment, type CardTracker, type PotCheck } from './cardTracker'
-import { monthlyContributionPence, updateBudgetAtMonth, type BudgetDestination } from './monthlyBudget'
+import { monthlyContributionPence, potFirst, updateBudgetAtMonth, type BudgetDestination } from './monthlyBudget'
 import { checkedOf, isPotHere } from './potBalances'
 import { monthBills } from './recurringBills'
 
@@ -18,12 +18,13 @@ export function sourceCheck(document: Pick<BudgetDocument, 'budget' | 'card'>, s
 
 /**
  * Record it, replacing what the same bill held for that month. A correction from the same source keeps the time it was
- * first recorded, so a check made since still counts it, unless it's now to come off a balance entered since.
+ * first recorded, so a check made since still counts it, unless it's now to come off a balance entered since. An account
+ * and its main pot are the same source.
  */
 export function recordBillPayment<T extends Pick<BudgetDocument, 'budget' | 'card'>>(document: T, payment: Omit<BillPayment, 'at'>, now: Date): T {
   const before = cardTracker(document).billPayments?.find(same(payment.itemId, payment.month))
   const check = sourceCheck(document, payment.source), stamp = now.toISOString()
-  const keeps = before && before.at < stamp && sameDestination(before.source, payment.source) && (payment.inBalance || !check || checkTime(check) <= before.at)
+  const keeps = before && before.at < stamp && sameDestination(potFirst(document.budget, before.source), potFirst(document.budget, payment.source)) && (payment.inBalance || !check || checkTime(check) <= before.at)
   const tracker = cardTracker(removeBillPayment(document, payment.itemId, payment.month))
   return { ...document, card: { ...tracker, billPayments: [...tracker.billPayments ?? [], { ...payment, at: keeps ? before.at : stamp }] } }
 }
