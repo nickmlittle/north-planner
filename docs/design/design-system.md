@@ -258,7 +258,7 @@ Put a tracker that needs attention first, the soonest due first. Otherwise keep 
 A pot opened from Home answers why its card says what it does, and says each thing once:
 
 - **The answer**, in Ink: **£270 short**, **Covered**, **£140 left**, **Not checked**. It matches the card. A short one names the first bill the pot can’t pay.
-- **The sum**, whose lines are the things themselves. A bills pot: what it holds, then each bill still to come, then card spending not moved. A paced pot: its plan, then what is spent. There is no total row, because the answer is the total. A line with rows behind it opens to them.
+- **The sum**, whose lines are the things themselves. A bills pot: what it holds, then each bill still to come, then card spending not moved, or money to come back when more has moved out than is spent from it now. A paced pot: its plan, then what is spent. There is no total row, because the answer is the total. A line with rows behind it opens to them.
 - **What has gone**, one line that opens. It starts closed.
 - A tracked pot also has its [trend chart](#trend-chart) and one sentence under its figure: where it is heading, then what usually happens (“Usually about £210, from September to November”) or how many days are left. Before anything is recorded, or with no plan, there is no sentence.
 - Last and quietest, how many days of card spending are missing, and a link to the pot’s transactions when it has card rows this month: **See in Spending** on Home, **All Groceries transactions** on Spending, where the panel is the page’s own state and not in the link.
