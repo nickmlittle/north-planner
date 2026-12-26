@@ -6,7 +6,7 @@ const RealDate = Date
 const isoDay = (date: Date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
 
 beforeEach(() => { window.localStorage.clear(); window.history.replaceState(null, '', '/') })
-afterEach(() => { globalThis.Date = RealDate; document.querySelector('.review-clock')?.remove(); vi.unstubAllEnvs(); vi.resetModules() })
+afterEach(() => { vi.useRealTimers(); globalThis.Date = RealDate; document.querySelector('.review-clock')?.remove(); vi.unstubAllEnvs(); vi.resetModules() })
 
 describe('review clock', () => {
   it('accepts only real calendar days', () => {
@@ -45,6 +45,8 @@ describe('review clock', () => {
   })
 
   it('starts: takes ?today= out of the address, shifts Date and shows the chip', () => {
+    // The chip leaves out the year only while it's this year.
+    vi.setSystemTime(new Date(2026, 10, 23, 14, 30))
     window.history.replaceState(null, '', '/?view=home&today=2026-12-04')
     startReviewClock(window)
     expect(window.location.search).toBe('?view=home')
