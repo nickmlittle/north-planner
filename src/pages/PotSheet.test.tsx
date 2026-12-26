@@ -5,6 +5,7 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import { newBudgetDocument, type BudgetDocument } from '../domain/budgetDocument'
 import { BANK_MARK } from '../domain/bankRecords'
 import { emptyCardTracker, statementFor, type CardTransaction, type SplitLine } from '../domain/cardTracker'
+import { settleOutKey } from '../domain/cardStatements'
 import type { BudgetDestination } from '../domain/monthlyBudget'
 import { potBalance } from '../domain/potBalances'
 import { parseNavigation } from '../state/navigation'
@@ -272,4 +273,62 @@ it('draws a past month that is not recorded to its end like the current one, and
   setMonth(unplanned.budget, '2026-08', itemsIn(unplanned.budget, '2026-08').filter(item => item.id !== 'g'))
   sheetFor('groceries', undefined, unplanned)
   expect(screen.getByRole('dialog')).not.toHaveTextContent(/even pace|Heading for/)
+})
+
+// ——— A purchase sorted to another pot after its money moved: that money is still to come back ———
+const pence = (text: string | null | undefined) => { const [, minus, amount] = text!.match(/(−?)£([\d,.]+)/)!; return Math.round(Number(amount!.replaceAll(',', '')) * 100) * (minus ? -1 : 1) }
+/** The amounts on a list's own lines, leaving out the rows opened inside one. */
+const amountsOn = (list: HTMLElement) => [...list.children].map(line => pence(line.querySelector('.pot-row__amount')!.textContent))
+const total = (amounts: number[]) => amounts.reduce((all, amount) => all + amount, 0)
+
+/** £150 in Bills, with £30 of shopping that moved out of it before being sorted to Spare. */
+function sortedElsewhere(...more: CardTransaction[]): BudgetDocument {
+  const document = household()
+  document.card = { ...document.card!, cards: [amex], transactions: [{ ...buy('moved', '2026-12-10', 'spare', 3000), merchant: 'Hardware shop' }, ...more],
+    moves: [{ id: 'm', cardId: 'amex', at: '2026-12-12T08:00:00.000Z', transactions: [{ transactionId: 'moved', lines: [{ amountPence: 3000, destination: { kind: 'pot', potId: 'bills' } }] }] }] }
+  return document
+}
+
+it('shows money still to come back to a bills pot, so its lines add up to the figure', () => {
+  sheetFor('bills', undefined, sortedElsewhere(), '2026-12', TODAY)
+  const sheet = screen.getByRole('dialog', { name: 'Bills' }), sum = within(sheet).getByRole('list', { name: 'How this adds up' })
+  // £150 in the pot and £30 to come back, less the £420 bill.
+  expect(sheet).toHaveTextContent('£240.00 short')
+  expect(amountsOn(sum)).toEqual([15000, -42000, 3000])
+  expect(sum).not.toHaveTextContent('not moved')
+  fireEvent.click(within(sum).getByRole('button', { name: /^Amex, to come back/ }))
+  const rows = within(sum).getByRole('list', { name: 'Amex, to come back' })
+  expect(rows).toHaveTextContent('Hardware shop')
+  expect(amountsOn(rows)).toEqual([3000])
+})
+
+it('opens money to come back on rows that add up to it, with spending still to move taken off', () => {
+  sheetFor('bills', undefined, sortedElsewhere(buy('new', '2026-12-14', 'bills', 1000)), '2026-12', TODAY)
+  const sheet = screen.getByRole('dialog', { name: 'Bills' }), sum = within(sheet).getByRole('list', { name: 'How this adds up' })
+  expect(sheet).toHaveTextContent('£250.00 short')
+  expect(total(amountsOn(sum))).toBe(-25000)
+  fireEvent.click(within(sum).getByRole('button', { name: /^Amex, to come back/ }))
+  expect(amountsOn(within(sum).getByRole('list', { name: 'Amex, to come back' }))).toEqual([-1000, 3000])
+})
+
+it('still shows money to come back when no purchases account for it', () => {
+  // Moved at settle up, once for the whole bill, so North can't say which purchase it was.
+  const document = sortedElsewhere(buy('kept', '2026-12-14', 'bills', 1000))
+  document.card!.moves = []
+  document.card!.statements = { [statementFor('2026-12-10', amex)]: { cardId: 'amex', closeDate: '2026-12-24', ticks: { [settleOutKey('bills')]: { amountPence: 4000, at: '2026-12-15T08:00:00.000Z' } } } }
+  sheetFor('bills', undefined, document, '2026-12', TODAY)
+  const sheet = screen.getByRole('dialog', { name: 'Bills' }), sum = within(sheet).getByRole('list', { name: 'How this adds up' })
+  expect(sheet).toHaveTextContent('£240.00 short')
+  expect(amountsOn(sum)).toEqual([15000, -42000, 3000])
+  expect(sum).toHaveTextContent('Amex, to come back')
+  expect(within(sum).queryByRole('button', { name: /to come back/ })).not.toBeInTheDocument()
+})
+
+it('keeps calling spending still in a bills pot not moved', () => {
+  sheetFor('bills', undefined, sortedElsewhere(buy('new', '2026-12-14', 'bills', 5000)), '2026-12', TODAY)
+  const sum = screen.getByRole('list', { name: 'How this adds up' })
+  expect(screen.getByRole('dialog', { name: 'Bills' })).toHaveTextContent('£290.00 short')
+  expect(amountsOn(sum)).toEqual([15000, -42000, -2000])
+  fireEvent.click(within(sum).getByRole('button', { name: /^Amex, not moved/ }))
+  expect(amountsOn(within(sum).getByRole('list', { name: 'Amex, not moved' }))).toEqual([5000, -3000])
 })
