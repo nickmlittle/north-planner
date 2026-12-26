@@ -94,6 +94,25 @@ it('stays open once its last unmade moves are made, with more still to send, and
   expect(onClose).toHaveBeenCalledTimes(1)
 })
 
+it.each<[string, (world: World, page: { day: string }) => void]>([
+  ['the next day', (_, page) => { page.day = '2027-01-11'; onDay('2027-01-11') }],
+  ['once the next payday begins', world => world.change(document => ({ ...document, payDates: { '2027-02': { ada: '2027-01-10' } } }))],
+])('closes %s, though it was left open', async (_, then) => {
+  const world = start(), page = { day: '2027-01-10' }
+  onDay(page.day); onClose.mockReset()
+  // All but the joint pots are made, and a send has gone up since: making those leaves only that.
+  const at = open(world, (document, setDocument) => <DoTransfers document={document} setDocument={setDocument} month={MONTH} today={page.day} joint={false} onClose={onClose} onPayday={() => {}} onJoint={() => {}}/>)
+  await look(world, at)
+  act(() => { fireEvent.click(button(at, 'Your pots')!) }); await world.pass(12_000)
+  world.change(document => setStepTick(document, MONTH, 'ada:fund:joint', document.ticks![MONTH]!['ada:fund:joint']!.amountPence - 1000, NOW, 'ada'))
+  await look(world, at)
+  act(() => { fireEvent.click(button(at, 'Joint pots')!) }); await world.pass(20_000)
+  expect(at.at.getByText('£10.00 more to Joint account')).toBeInTheDocument()
+  then(world, page); act(() => at.redraw())
+  await look(world, at)
+  expect(onClose).toHaveBeenCalledTimes(1)
+})
+
 it('closes, offering nothing, on the first day of the next payday', async () => {
   const world = start()
   // Ada's February pay lands on Friday 22 January, as the 23rd is a Saturday.

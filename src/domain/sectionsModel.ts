@@ -333,22 +333,29 @@ const funded = (state: Omit<PaydayState, 'olderUnticked'>) => {
 
 /**
  * Whether a payday has a move never made that was already one of its moves when the pay came. North doesn't save when an
- * item was added, and one added part-way through a month starts from that month, so it counts only what it can be sure of:
- * a move for an item that was paid into the same place the month before, or one in a list North saved. A finished payday
- * is then never opened again by adding to the plan.
+ * item was added or changed, and one changed part-way through a month changes from that month, so it counts only what it
+ * can be sure of: a move the month before had too, for items paid into the same place in both, or one in a list North
+ * saved. A finished payday is then never opened again by changing or adding to the plan.
  */
 function hasNeverMade(document: BudgetDocument, { month, people, joint }: Omit<PaydayState, 'olderUnticked'>): boolean {
   const never = [...people.flatMap(row => row.steps), ...joint.steps].filter(step => !step.ticked).map(step => step.id)
   if (!never.length) return false
   const saved = Object.values(readPaydayLists(document)?.[month] ?? {}).flatMap(list => list.map(row => row.key))
   if (never.some(key => saved.includes(key))) return true
-  const items = document.budget.items.filter(item => {
-    const was = detailsAt(item, shiftMonth(month, -1)), is = detailsAt(item, month)
-    return !!was && !!is && was.price.entryAmountPence > 0 && sameValue([was.destination, was.split], [is.destination, is.split])
+  const before = shiftMonth(month, -1), items = document.budget.items.filter(item => {
+    const was = detailsAt(item, before), is = detailsAt(item, month)
+    return !!was && !!is && sameValue(was.destination, is.destination)
   })
-  const sure = new Set(paydaySteps(monthPaydayPlans({ ...document, budget: { ...document.budget, items } }, month).plans).map(step => step.key))
-  return never.some(key => sure.has(key))
+  const [then, now] = [before, month].map(row => new Set(paydaySteps(monthPaydayPlans({ ...document, budget: { ...document.budget, items } }, row).plans).map(step => step.key)))
+  return never.some(key => then!.has(key) && now!.has(key))
 }
+
+/** Whether the payday after a month's has begun: the first day the next pay lands for anyone with moves in either. */
+export function nextPaydayBegan(document: BudgetDocument, month: string, today: string, of = (row: string) => paydayMonth(document, row, today)): boolean {
+  const following = shiftMonth(month, 1)
+  return [...of(month).people, ...of(following).people].some(row => hasLanded(arrivalDate(document, following, row.person), today))
+}
+const hasLanded = (date: string | undefined, today: string) => !!date && date <= today
 
 /**
  * Whether a month's payday is behind one person, or behind the joint moves (`person` is `household`). While any of its
@@ -357,10 +364,8 @@ function hasNeverMade(document: BudgetDocument, { month, people, joint }: Omit<P
  * Otherwise it's behind 7 days after the pay landed, so a plan changed later in the month doesn't bring it back.
  */
 export function paydayPassed(document: BudgetDocument, month: string, person: string, today: string, of = (row: string) => paydayMonth(document, row, today)): boolean {
-  const following = shiftMonth(month, 1), isJoint = person === HOUSEHOLD
-  const landedNext = (id: string) => { const date = arrivalDate(document, following, id); return !!date && date <= today }
-  const nextBegan = () => [...of(month).people, ...of(following).people].some(row => landedNext(row.person))
-  if (isJoint ? nextBegan() : landedNext(person)) return true
+  const isJoint = person === HOUSEHOLD, nextBegan = () => nextPaydayBegan(document, month, today, of)
+  if (isJoint ? nextBegan() : hasLanded(arrivalDate(document, shiftMonth(month, 1), person), today)) return true
   // The joint moves count from the last pay, once everyone's is known.
   const dates = isJoint ? of(month).people.map(row => arrivalDate(document, month, row.person)) : [arrivalDate(document, month, person)]
   const landed = dates.every(Boolean) ? (dates as string[]).sort().at(-1) : undefined

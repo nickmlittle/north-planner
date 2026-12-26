@@ -191,11 +191,11 @@ describe('a payment after the reading, with something else recorded since', () =
   })
 
   it('isn’t taken as already out of the balance when it’s added to the plan', () => {
-    // December's moves are all made, so none of them will ask for it once the day of the last tick is over.
-    const before = applyBank(paidDay(document), data, '2026-12-10')
+    // December's moves are all made, so none of them will ask for it.
+    const before = applyBank(paidDay(document), data, TODAY)
     const item = { ...itemsIn(document.budget, '2026-12').find(row => row.id === 'item-08')!, id: 'new', entryAmountPence: 5000, amountPence: 5000 }
-    expect(coverNeed(before, before, item, '2026-12-08', '2026-12-10')).toMatchObject({ potId: 'bills', known: true })
-    expect(coverNeed(before, before, item, '2026-12-06', '2026-12-10')).toBeNull()
+    expect(coverNeed(before, before, item, '2026-12-08', TODAY)).toMatchObject({ potId: 'bills', known: true })
+    expect(coverNeed(before, before, item, '2026-12-06', TODAY)).toBeNull()
   })
 })
 

@@ -10,9 +10,11 @@ import { householdState } from './householdState'
 import { updateBudgetAtMonth } from './monthlyBudget'
 import { monthPaydayPlans } from './monthStages'
 import { confirmPay } from './payConfirmation'
-import { paydayMonths } from './sectionsModel'
+import { paydayMonths, paydayPassed } from './sectionsModel'
 import { canSend, transfersEnd } from './transfersRun'
 import { paydaySteps, setStepTick } from './transferTicks'
+import { liveOnExample } from '../test/liveOnExample'
+import { setMonth } from '../test/months'
 
 /** January's pay lands on 23 and 24 December, and February's on 27 and 28 January. */
 const MONTH = '2027-01'
@@ -123,4 +125,58 @@ it('gives someone paid just before the next payday begins the week they have now
   const document = confirm(seed({ [MONTH]: { ada: '2026-12-28', ben: '2026-12-01' }, '2027-02': { ada: '2027-01-28', ben: '2027-01-01' } }), 'ada', 'ben')
   expect(tasks(document, '2027-01-03', 'ada')).toContain(`send:${MONTH}:ada`)
   expect(tasks(document, '2027-01-04', 'ada')).not.toContain(`send:${MONTH}:ada`)
+})
+
+/** Ada pays £50 into Ben's account and Ben £40 into Ada's, so one £10 send stands for both, and they share a joint pot. */
+const netted = (): BudgetDocument => {
+  const document = liveOnExample(null), own = { categoryId: 'home', frequency: 'monthly', funding: 'single' } as const
+  document.budget.items = []
+  setMonth(document.budget, '2026-12', [
+    { id: 'rent', name: 'Rent', categoryId: 'home', entryAmountPence: 100000, amountPence: 100000, frequency: 'monthly', funding: 'fixed', contributions: [{ personId: 'ada', amountPence: 60000 }, { personId: 'ben', amountPence: 40000 }], destination: { kind: 'pot', potId: 'rent' } },
+    { id: 'phone', name: 'Phone', entryAmountPence: 5000, amountPence: 5000, singleFunderId: 'ada', destination: { kind: 'account', accountId: 'bens' }, ...own },
+    { id: 'club', name: 'Club', entryAmountPence: 4000, amountPence: 4000, singleFunderId: 'ben', destination: { kind: 'account', accountId: 'pay' }, ...own },
+  ])
+  return confirm({ ...document, payDates: PAY_DATES }, 'ada', 'ben')
+}
+const fromJanuary = (document: BudgetDocument, id: string, change: Partial<BudgetItem>) => ({ ...document, budget: updateBudgetAtMonth(document.budget, MONTH, items => items.map(item => item.id === id ? { ...item, ...change } : item)) })
+
+it('doesn’t bring a finished payday back when a new price turns a send between the two of you round', () => {
+  const made = tick(netted(), () => true), document = fromJanuary(made, 'club', { entryAmountPence: 7000, amountPence: 7000 })
+  expect(steps(made).map(step => step.key)).toContain('ada:fund:bens')
+  expect(steps(document).map(step => step.key)).toContain('ben:fund:pay')
+  expect(tasks(document, '2027-01-10')).toEqual([])
+})
+
+it.each<[string, Partial<BudgetItem>]>([
+  ['fixed amounts go up', { entryAmountPence: 105000, amountPence: 105000, contributions: [{ personId: 'ada', amountPence: 65000 }, { personId: 'ben', amountPence: 40000 }] }],
+  ['it’s split another way', { funding: 'proportional', contributions: undefined }],
+])('keeps a payday nobody has made when %s from its month', (_, change) => {
+  // Only the joint pot, so nothing else keeps it.
+  const document = fromJanuary(netted(), 'rent', change)
+  document.budget.items = document.budget.items.filter(item => item.id === 'rent')
+  expect(tasks(document, '2027-01-02')).toEqual([`joint:${MONTH}`, `send:${MONTH}:ada`, `send:${MONTH}:ben`])
+})
+
+it('doesn’t bring a finished payday back when it’s split another way after', () => {
+  const alone = netted()
+  alone.budget = updateBudgetAtMonth(alone.budget, '2026-12', items => items.map(item => item.id === 'rent' ? { ...item, funding: 'single', singleFunderId: 'ada', contributions: undefined } : item))
+  const document = fromJanuary(tick(alone, () => true), 'rent', { funding: 'equal', singleFunderId: undefined })
+  expect(steps(document).map(step => step.key)).toContain('ben:fund:joint')
+  expect(tasks(document, '2027-01-10')).toEqual([])
+})
+
+it('is behind once the next pay lands, though the plan has no moves that month', () => {
+  const document = netted()
+  for (const item of document.budget.items) item.spans.at(-1)!.to = MONTH
+  const passed = (today: string) => ['ada', 'ben', 'household'].map(who => paydayPassed(document, MONTH, who, today))
+  expect(passed('2027-01-26')).toEqual([false, false, false])
+  expect(passed('2027-01-27')).toEqual([true, true, true])
+})
+
+it('doesn’t keep the pay of someone with no moves in Coming up', () => {
+  const document = netted()
+  document.budget.items = document.budget.items.filter(item => item.id === 'phone')
+  delete document.payConfirmations![MONTH]!.ben
+  expect(steps(document).some(step => step.personId === 'ben')).toBe(false)
+  expect(comingUp(document, '2027-01-10', 'ada').find(row => row.kind === 'pay' && row.personId === 'ben')).toMatchObject({ month: '2027-02' })
 })
