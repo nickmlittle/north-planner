@@ -7,7 +7,7 @@ import { payDateOverride } from './payConfirmation'
 import { paydaySteps } from './transferTicks'
 import { sameValue, undoing, type Press } from './undo'
 import { moneyArrives } from './workingDays'
-import { DEFAULT_REMIND_WEEKS, monthlyContributionPence, resolveBudget, updateBudgetAtMonth, type BillDay, type BillPaidBy, type BudgetDestination, type BudgetItem, type RecurringBill } from './monthlyBudget'
+import { DEFAULT_REMIND_WEEKS, monthlyContributionPence, potFirst, resolveBudget, updateBudgetAtMonth, type BillDay, type BillPaidBy, type BudgetDestination, type BudgetItem, type MonthlyBudget, type RecurringBill } from './monthlyBudget'
 
 /**
  * Recurring bills: plan items that come out on a set date. The details live on the
@@ -135,7 +135,7 @@ export type PotBillTotals = {
   count: number
 }
 
-export function potBillTotals(bills: readonly MonthBill[], potId: string): PotBillTotals {
+export function potBillTotals(budget: Pick<MonthlyBudget, 'pots'>, bills: readonly MonthBill[], potId: string): PotBillTotals {
   const totals: PotBillTotals = { assumedPaidPence: 0, duePence: 0, assumedDuePence: 0, soFarPence: 0, allPence: 0, count: 0 }
   for (const bill of bills) {
     if (bill.destination.kind !== 'pot' || bill.destination.potId !== potId) continue
@@ -144,7 +144,8 @@ export function potBillTotals(bills: readonly MonthBill[], potId: string): PotBi
     if (bill.state === 'paid') {
       totals.soFarPence += bill.amountPence
       // Paid from somewhere else, the pot keeps its money.
-      const elsewhere = bill.payment && !(bill.payment.source.kind === 'pot' && bill.payment.source.potId === potId)
+      const source = bill.payment && potFirst(budget, bill.payment.source)
+      const elsewhere = source && !(source.kind === 'pot' && source.potId === potId)
       if (!bill.tracked && !elsewhere) totals.assumedPaidPence += bill.amountPence
     } else {
       totals.duePence += bill.amountPence

@@ -3,7 +3,7 @@ import type { NamedMove } from './bankMoveNames'
 import { BANK_MARK, isFromBank } from './bankRecords'
 import type { BudgetDocument } from './budgetDocument'
 import { daysBetween, localDate, monthOf, shiftMonth, type BillPayment } from './cardTracker'
-import { resolveBudget } from './monthlyBudget'
+import { potFirst, resolveBudget } from './monthlyBudget'
 import { monthBills } from './recurringBills'
 
 /**
@@ -40,7 +40,7 @@ function planBills({ budget, card }: Pick<BudgetDocument, 'budget' | 'card'>) {
     const known = months.get(month)
     if (known) return known
     const bills = monthBills(plan, month, '').flatMap((bill): Bill[] => {
-      const own = recorded.find(row => row.itemId === bill.itemId && row.month === month), { kind, ...source } = own?.source ?? bill.destination
+      const own = recorded.find(row => row.itemId === bill.itemId && row.month === month), { kind, ...source } = potFirst(budget, own?.source ?? bill.destination)
       if (bill.tracked || kind !== 'pot') return []
       return [{ answer: { kind: 'planned', month, itemId: bill.itemId }, key: `${bill.itemId}:${month}`, name: bill.name, potId: (source as { potId: string }).potId, date: own?.date ?? bill.date, pence: own?.pence ?? bill.amountPence, isRecorded: !!own }]
     })
