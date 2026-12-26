@@ -20,7 +20,7 @@ import { useToast } from '../components/ui/useToast'
 import { longDay, longDayDate } from '../formatting/date'
 import { formatMonth, monthName, nearMonth } from '../formatting/month'
 import { timeWhen } from '../formatting/time'
-import { useBankCheck } from '../state/useBankCheck'
+import { usePaydayCheck } from '../state/useBankCheck'
 import { rememberPaydaySender, usePaydaySender, useViewerPerson } from '../state/transferPerson'
 import type { AppTarget } from '../state/targets'
 import { useMonthBudget } from './budget/useMonthBudget'
@@ -80,7 +80,7 @@ export function PaydayFlow({ document, setDocument, month, person: routePerson, 
   /** Whoever is at this device: its person, or the desk's sender. Their steps are "your", and their ticks are theirs. */
   const deviceId = device === 'both' ? sender : device
   const { state, hold } = useHeldMonth(document, month, today)
-  const check = useBankCheck(document, today, { asks: true }), moved = check.moved(month)
+  const check = usePaydayCheck(document, today, { asks: true }), moved = check.moved(month)
   const apartOf = (step: PaydayStepLine) => movedApart(document, step, moved)
   const name = (personId: string) => adults.find(adult => adult.id === personId)?.name ?? 'Person'
   const label = (accountId: string) => shortLabels.get(accountId) ?? 'Account'

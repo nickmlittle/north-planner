@@ -71,9 +71,9 @@ export function outcomeText(outcome: PressOutcome, bank: string, { viewer, left,
     case 'unsaved': return 'Your last change hasn’t saved yet, so this press moved nothing. Try again.'
     case 'already-moving': return outcome.wait ? 'North is still checking an earlier move, so your press moved nothing. Press again in a few minutes.' : `One of these is already on its way, so your press moved nothing.${rest}`
     case 'one-is-yours': return `${outcome.only ? 'This one' : 'One of these'} is yours to move, so nothing moved. It’s listed below.`
-    case 'over-day': return 'That’s more than you can move today, so nothing moved.'
-    case 'off': return 'Moving money has been turned off, so nothing moved.'
-    case 'unavailable': return `North can’t move money for you right now, so this press moved nothing. ${left ? `Copy ${left === 1 ? 'this' : 'these'}, or come back later.` : 'Try again later.'}`
+    case 'over-day': return outcome.some ? 'The rest is more than you can move today, so it didn’t move.' : 'That’s more than you can move today, so nothing moved.'
+    case 'off': return `Moving money has been turned off, so ${outcome.some ? 'the rest didn’t move' : 'nothing moved'}.`
+    case 'unavailable': return `North can’t move money for you right now, so ${outcome.some ? 'the rest didn’t move' : 'this press moved nothing'}. ${left ? `Copy ${left === 1 ? 'this' : 'these'}, or come back later.` : 'Try again later.'}`
     case 'not-yet': return outcome.leaving ? `North is still checking the ${pounds(outcome.pence)} with ${bank}. Press ${outcome.leaving} again in a few minutes.` : `North is still checking the ${pounds(outcome.pence)} with ${bank}. Press again in a minute.`
     case 'no-answer': return 'North couldn’t be reached, so money may or may not have moved. Press again: nothing moves twice.'
     case 'not-reached': return `${bank} couldn’t be reached, so ${outcome.some ? 'the rest didn’t move' : 'this press moved nothing'}. Try again.`

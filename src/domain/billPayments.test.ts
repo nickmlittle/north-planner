@@ -75,6 +75,19 @@ describe('marking a bill as paid', () => {
     for (const payment of [paid(false), paid(true)]) expect(at(recordBillPayment(takenOff, payment, new Date(first)))).toBe(first)
   })
 
+  it('keeps when it was first recorded when the account it was paid from now has a main pot, which is the same place', () => {
+    const first = '2026-12-01T09:00:00.000Z', source = { kind: 'account' as const, accountId: 'joint' }
+    const document = recordBillPayment(household(), { ...paid(false), source }, new Date(first))
+    document.budget.pots.push({ id: 'main', name: 'Main', accountId: 'joint', main: true })
+    document.card!.accounts = { joint: { checkedBalance: { pence: 80000, at: '2026-12-18T08:00:00.000Z' } } }
+    // The check made since already has it taken off, so it isn't taken off again or used to explain the check.
+    const next = recordBillPayment(document, paid(true, 'main'), NOW)
+    expect(next.card!.billPayments).toMatchObject([{ source: { kind: 'pot', potId: 'main' }, at: first }])
+    expect([holds(document, 'main'), holds(next, 'main')]).toEqual([80000, 80000])
+    // Another pot is still a new source.
+    expect(recordBillPayment(document, paid(true, 'spare'), NOW).card!.billPayments![0]!.at).toBe(NOW.toISOString())
+  })
+
   it('answers “was it already out?” from the dates, and not on the day of the check', () => {
     const at = '2026-12-18T08:00:00.000Z'
     expect([alreadyInBalance('2026-12-17', at), alreadyInBalance('2026-12-19', at), alreadyInBalance(TODAY, at)]).toEqual([true, false, undefined])

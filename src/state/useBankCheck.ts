@@ -3,6 +3,7 @@ import { bankName, closedText, isClosed, movedByStep, NO_POTS, stalePots } from 
 import { nameMoves } from '../domain/bankMoveNames'
 import type { BudgetDocument } from '../domain/budgetDocument'
 import { cantText } from '../domain/freshness'
+import { isOnItsWay } from '../domain/paydayMoves'
 import { useBank } from './bank'
 import { useViewerPerson } from './transferPerson'
 
@@ -71,4 +72,13 @@ export function useBankCheck(document: BudgetDocument, today: string, { asks = f
     return cantText(old ? 'reach' : 'check', name, last, today)
   }
   return { stale, checking, moved, line: say([...stale]), ...[...stale].every(id => isClosed(document, id)) ? { allClosed: true as const } : {}, lineFor: potId => stale.has(potId) ? say([potId]) : undefined }
+}
+
+/** The same for payday's screens. While North's money may be on its way to a pot, or out of one, nobody is asked to move it too. */
+export function usePaydayCheck(document: BudgetDocument, today: string, options?: { asks?: boolean }): BankCheck & { /** Without North's own. */ unread: BankCheck['stale'] } {
+  const check = useBankCheck(document, today, options), unread = check.stale, rows = useBank()?.rows
+  const ends = new Set((rows?.transfers?.list ?? []).filter(row => row.process === 'payday' && isOnItsWay(row)).flatMap(row => [row.from.sourceId, row.to.sourceId]))
+  const moving = (rows?.pots ?? []).flatMap(pot => ends.has(pot.id) && pot.northPotId ? [pot.northPotId] : []), line = 'North is moving money'
+  if (!moving.length) return { ...check, unread }
+  return { ...check, unread, stale: new Set([...check.stale, ...moving]), line: check.line ?? line, lineFor: potId => check.lineFor(potId) ?? (moving.includes(potId) ? line : undefined) }
 }

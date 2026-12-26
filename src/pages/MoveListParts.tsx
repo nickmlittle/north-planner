@@ -36,7 +36,7 @@ export function MoveWhy({ move, names, list, ...words }: { move: ListedMove; nam
   return why ? <span className="step__why">{why}</span> : null
 }
 
-function Marker({ is }: { is: NorthIs }) {
+export function Marker({ is }: { is: NorthIs }) {
   if (is === 'held') return <CircleDashed {...contentIcon}/>
   return LOOKS[is] === 'stuck' ? <CircleAlert {...contentIcon}/> : <LoaderCircle {...contentIcon} className="turning"/>
 }

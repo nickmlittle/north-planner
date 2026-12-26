@@ -8,6 +8,7 @@ import { validBillsState, type BillsState } from './recurringBills'
 import { readBankMoveAnswers, type BankMoveAnswers } from './bankMoveAnswers'
 import { readByHandSeen, type ByHandSeen } from './byHandSeen'
 import { itemVersions } from './datedItems'
+import type { PaydayLists } from './paydayMoves'
 import { defaultMonthlyBudget, dropBadGoals, validCopiedBudget, validDestination, validMonthlyBudget, type BudgetItem, type CopiedBudget, type IncomePolicyValue, type MonthlyBudget } from './monthlyBudget'
 import { copiesFromItems, itemsFromCopies, sameEveryMonth, type MonthlyCopies } from './monthlyCopies'
 
@@ -64,6 +65,8 @@ export interface BudgetDocument {
   bankMoveAnswers?: BankMoveAnswers
   /** How far someone has answered for what was moved by hand, by list. Optional like `card`. */
   byHandSeen?: ByHandSeen
+  /** What North was asked to move on each payday. Optional like `card`. Never dropped when it can't be read: North then moves nothing (`readPaydayLists`). */
+  paydayMoves?: PaydayLists
   /** In memory only: the saved ticks `applyBank` took off, for `withoutBank` to put back. */
   uncountedTicks?: UncountedTick[]
 }

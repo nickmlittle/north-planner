@@ -3,8 +3,10 @@ import { useState } from 'react'
 import { afterEach, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { newBudgetDocument, type BudgetDocument } from '../domain/budgetDocument'
+import { BANK_MARK } from '../domain/bankRecords'
 import { emptyCardTracker, statementFor, type CardTransaction, type SplitLine } from '../domain/cardTracker'
 import { settleOutKey } from '../domain/cardStatements'
+import type { BudgetDestination } from '../domain/monthlyBudget'
 import { potBalance } from '../domain/potBalances'
 import { parseNavigation } from '../state/navigation'
 import { Home } from './Home'
@@ -164,6 +166,48 @@ it('picks the answer from the date, takes another source, and offers a changed p
   fireEvent.click(within(sheet).getByRole('button', { name: 'Not paid after all' }))
   expect(saved!.card!.billPayments).toBeUndefined()
   expect(sheet).toHaveTextContent('£270.00 short')
+})
+
+/** Car insurance, recorded as paid from this source on 10 December, with its form open. */
+function changePayment(source: BudgetDestination, prepare: (document: BudgetDocument) => void) {
+  const initial = household(), payment = { itemId: 'insurance', month: '2026-12', date: '2026-12-10', pence: 42000, source, inBalance: false, at: '2026-12-10T09:00:00.000Z' }
+  initial.card!.billPayments = [payment]
+  prepare(initial)
+  const page = { initial, payment, saved: initial, sheet: undefined as unknown as HTMLElement }
+  render(<Live initial={initial} onChange={next => { page.saved = next }}/>)
+  page.sheet = openBills()
+  fireEvent.click(within(page.sheet).getByRole('button', { name: /^Gone out/ }))
+  fireEvent.click(within(page.sheet).getByRole('button', { name: 'Change Car insurance' }))
+  return page
+}
+const joint: BudgetDestination = { kind: 'account', accountId: 'joint' }
+const addMain = (checkedAt: string) => (document: BudgetDocument) => {
+  document.budget.pots.push({ id: 'main', name: 'Main', accountId: 'joint', main: true })
+  document.card!.accounts = { joint: { checkedBalance: { pence: 80000, at: checkedAt } } }
+}
+
+it.each([['before', '2026-12-05T08:00:00.000Z'], ['after', '2026-12-18T08:00:00.000Z']])('keeps a payment from an account on its main pot when it’s saved untouched, with the balance entered %s it', (_, checkedAt) => {
+  const page = changePayment(joint, addMain(checkedAt))
+  expect(within(page.sheet).getByLabelText('Paid from')).toHaveValue('pot:main')
+  fireEvent.click(within(page.sheet).getByRole('button', { name: 'Save' }))
+  expect(page.saved.card!.billPayments).toMatchObject([{ date: page.payment.date, pence: page.payment.pence, source: { kind: 'pot', potId: 'main' }, at: page.payment.at }])
+  for (const potId of ['main', 'bills', 'spare']) expect(potBalance(page.saved, potId, TODAY).balancePence).toBe(potBalance(page.initial, potId, TODAY).balancePence)
+  // Undo puts back exactly what was there.
+  fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
+  expect(page.saved.card!.billPayments).toEqual([page.payment])
+})
+
+it('keeps a payment on a pot that has since closed at the bank, and offers that pot for no other payment', () => {
+  const close = (document: BudgetDocument) => { document.card!.pots.spare!.checkedBalance = { pence: 0, at: '2026-12-18T08:00:00.000Z', by: BANK_MARK, closed: true } }
+  const page = changePayment({ kind: 'pot', potId: 'spare' }, close)
+  expect(within(page.sheet).getByLabelText('Paid from')).toHaveValue('pot:spare')
+  fireEvent.click(within(page.sheet).getByRole('button', { name: 'Save' }))
+  expect(page.saved.card!.billPayments).toMatchObject([{ source: { kind: 'pot', potId: 'spare' }, at: page.payment.at }])
+  cleanup()
+  const other = household()
+  close(other)
+  render(<Live initial={other}/>)
+  expect(within(within(startMarking()).getByLabelText('Paid from')).queryByRole('option', { name: /Spare/ })).not.toBeInTheDocument()
 })
 
 /** Nothing is chosen for you: take the first source unless one already is. */

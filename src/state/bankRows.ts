@@ -5,6 +5,7 @@ import type { BudgetDocument } from '../domain/budgetDocument'
 import { potFirst, type BudgetDestination } from '../domain/monthlyBudget'
 import type { AskedMove, MoveEnd, Way } from '../domain/northMoves'
 import type { LinkedPot } from '../domain/freshness'
+import { madeForSteps } from '../domain/paydayMoves'
 import { undoEffect } from '../domain/setup/afterwards'
 import type { SetupData } from '../domain/setup/setupData'
 import type { AccountConnection, AccountRows, MoveRow, ReadingRow, SetupRows, SourceAccountRow, SourcePotRow, SourceRef } from './accountsApi'
@@ -39,7 +40,8 @@ function closedAt(rows: AccountRows, source: Source): string {
  * The linked pots, their readings and their moves. The database's times come in its own form, and records are compared
  * by their times as text, so each is put in the form North's own records use.
  */
-export function accountDataFor(rows: AccountRows, document: Budget): AccountData {
+export function accountDataFor(rows: AccountRows, document: Budget & Pick<BudgetDocument, 'paydayMoves'>): AccountData {
+  const madeFor = madeForSteps(document, rows.transfers?.list ?? [])
   const links = linkedSources(rows, document).flatMap((source): PotLink[] => { const { potId, row, account } = source; return row.countsFrom ? [{
     potId, provider: row.provider, sourceId: row.id, countsFrom: isoTime(row.countsFrom), movedBeforePence: row.movedBeforePence ?? 0,
     heldAtStartPence: 'heldAtStartPence' in row ? row.heldAtStartPence ?? 0 : 0, unexplainedPence: 'unexplainedPence' in row ? row.unexplainedPence : 0, ...account?.missingFrom ? { hasGap: true as const } : {},
@@ -50,7 +52,7 @@ export function accountDataFor(rows: AccountRows, document: Budget): AccountData
   return {
     links,
     readings: readingsOf(rows.readings.filter(row => linked.has(row.sourceId))),
-    moves: movesOf(rows.moves.filter(row => linked.has(row.potId))),
+    moves: movesOf(rows.moves.filter(row => linked.has(row.potId))).map(move => { const step = madeFor.get(`${move.sourceAccountId}:${move.providerId}`); return step ? { ...move, madeFor: step } : move }),
   }
 }
 
@@ -156,10 +158,13 @@ export type Viewer = Pick<HouseholdBudgetScope, 'membershipId' | 'adultId'>
 /** Two places money moves between, as the server knows them, and whether this adult can have North move it. */
 export function moveEnds(rows: AccountRows, document: Budget, viewer: Viewer, from: BudgetDestination, to: BudgetDestination): Pick<AskedMove, 'from' | 'to' | 'way' | 'held'> {
   const sources = linkedSources(rows, document)
-  const [a, b] = [from, to].map(end => {
-    const at = potFirst(document.budget, end)
-    if (at.kind === 'pot') return sources.find(source => source.potId === at.potId)
-    const row = rows.accounts.find(account => account.northAccountId === at.accountId)
+  const [a, b] = [from, to].map((end, index) => {
+    const at = potFirst(document.budget, end), linked = at.kind === 'pot' ? sources.find(source => source.potId === at.potId) : undefined
+    if (linked || end.kind === 'pot') return linked
+    // An account is linked only for its main pot, and may have none. A pot of its own at the other end is in the same one at the bank.
+    const other = [to, from][index]!, isOwn = other.kind === 'pot' && document.budget.pots.some(pot => pot.id === other.potId && pot.accountId === end.accountId)
+    const pot = isOwn ? sources.find(source => source.potId === other.potId)?.row : undefined
+    const row = rows.accounts.find(account => account.northAccountId === end.accountId || !!pot && 'accountId' in pot && account.id === pot.accountId)
     return row && { row, account: row }
   })
   if (!a || !b || a.row.closed || b.row.closed) return { way: 'not-linked' }
